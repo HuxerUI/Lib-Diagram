@@ -18,6 +18,7 @@ export namespace huxerui::diagram {
   using huxerui::diagram::DiagramErrorMode;
   using huxerui::diagram::DiagramLanguage;
   using huxerui::diagram::DiagramLayout;
+  using huxerui::diagram::DiagramLayoutMode;
   using huxerui::diagram::DiagramLayoutOptions;
   using huxerui::diagram::DiagramOverflow;
   using huxerui::diagram::DiagramPalette;

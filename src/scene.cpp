@@ -34,7 +34,7 @@ void Validate(Color c) {
 void Validate(const DiagramLayoutOptions& o) {
   if (!std::isfinite(o.font_size) || o.font_size <= 0) throw std::invalid_argument("Invalid diagram font size");
   for (float v : {o.node_spacing, o.edge_spacing, o.rank_spacing, o.padding.top, o.padding.left, o.padding.bottom,
-                  o.padding.right})
+                  o.padding.right, o.edge_corner_radius})
     if (!std::isfinite(v) || v < 0) throw std::invalid_argument("Invalid diagram spacing");
   if (o.palette) {
     const auto& p = *o.palette;

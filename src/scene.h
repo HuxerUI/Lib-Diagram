@@ -34,7 +34,12 @@ struct Label {
 struct GraphRoute {
   std::vector<Point> points;
   Point label;
+  bool orthogonal = false;
+  bool returning = false;
 };
+
+void RouteGraph(const Graph& graph, std::span<const Rect> nodes, std::span<GraphRoute> routes,
+                std::vector<Rect> obstacles, const DiagramLayoutOptions& options);
 
 struct HitRegion {
   std::vector<Point> line;

@@ -321,6 +321,9 @@ private:
       for (auto p : out.edges[i].points) route.points.push_back(point(p));
       if (ReverseForRanking(g.edges[arcs[i]])) std::reverse(route.points.begin(), route.points.end());
       if (route.points.size() < 2) throw std::runtime_error("Edge routing failed");
+      const auto delta = Center(nodes[End(g.edges[arcs[i]], false)]) - Center(nodes[End(g.edges[arcs[i]], true)]);
+      const float advance = vertical ? delta.y : delta.x;
+      route.returning = reverse ? advance > 0 : advance < 0;
       route.label = out.edges[i].has_label ? point(out.edges[i].label) : route.points[route.points.size() / 2];
     }
   }
@@ -409,8 +412,10 @@ void DrawEdge(Builder& b, const Model& model, const Placement& layout, std::size
     } else
       port = anchor;
   };
-  connect(true);
-  connect(false);
+  if (!route.orthogonal) {
+    connect(true);
+    connect(false);
+  }
   const auto& palette = b.palette;
   b.PathLine(path, palette.edge, edge.style == LineStyle::Thick ? 3.2F : 1.6F, edge.style == LineStyle::Dotted);
   const Relation* rel = model.kind == DiagramType::Class ? &model.relations.at(index) : nullptr;
@@ -621,6 +626,8 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
 void Builder::DrawGraph(const Model& model) {
   const auto& graph = model.graph;
   Placement layout(*this, model);
+  const bool route = options.layout_mode == DiagramLayoutMode::Orthogonal && model.kind == DiagramType::Flowchart;
+  std::vector<Rect> obstacles;
   for (std::size_t i = 0; i < graph.subgraphs.size(); ++i) {
     const auto& group = graph.subgraphs[i];
     if (group.region || UsesLanes(model)) continue;
@@ -635,6 +642,7 @@ void Builder::DrawGraph(const Model& model) {
     const float titleX = inset ? r.x + em + heading.width / 2 : Center(r).x;
     const float titleY = r.y + em * (group.component ? 1.35F : .75F) + heading.height / 2;
     Text(group.title, {titleX, titleY}, style.text.value_or(palette.text), true);
+    if (route) obstacles.push_back(Pad(Centered({titleX, titleY}, heading), em * .35F));
     if (group.component)
       ComponentSymbol(*this, {r.x + r.width - em * 1.35F, titleY}, style.fill.value_or(palette.group_fill),
                       style.text.value_or(palette.node_border), 1.4F);
@@ -661,6 +669,17 @@ void Builder::DrawGraph(const Model& model) {
         PathLine({{r.x, y}, {r.x + r.width, y}}, palette.group_border, 1.5F, true);
       }
     }
+  }
+  if (route) {
+    for (std::size_t i = 0; i < graph.nodes.size(); ++i) {
+      const auto center = Center(layout.nodes[i]);
+      for (auto box : layout.noteBoxes[i]) {
+        box.x += center.x;
+        box.y += center.y;
+        obstacles.push_back(Pad(box, em * .35F));
+      }
+    }
+    RouteGraph(graph, layout.nodes, layout.routes, std::move(obstacles), options);
   }
   for (std::size_t i = 0; i < graph.edges.size(); ++i) DrawEdge(*this, model, layout, i);
   for (std::size_t i = 0; i < graph.nodes.size(); ++i) {

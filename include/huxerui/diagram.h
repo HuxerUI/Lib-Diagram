@@ -56,6 +56,10 @@ struct DiagramStyle {
   DiagramErrorMode error_mode = DiagramErrorMode::FallbackSource;
   /// Optional shared cache. Without one, each view keeps its most recent document and layout.
   std::shared_ptr<DiagramCache> cache{};
+  /// Preferred routing policy for supported graphs.
+  DiagramLayoutMode layout_mode = DiagramLayoutMode::Classic;
+  /// Maximum radius of orthogonal bends in DIPs. Use zero for sharp corners.
+  float edge_corner_radius = 8.F;
 
   /// @brief Supplies the environment default when no DiagramStyle is provided.
   /// @return A style that resolves typography and colors during composition.
@@ -162,6 +166,20 @@ public:
   /// @param spacing Gap in DIPs along the graph direction.
   /// @throws std::invalid_argument If the spacing is negative or nonfinite.
   Diagram RankSpacing(float spacing) &&;
+
+  /// @brief Sets the spacing between connectors or sequence rows.
+  /// @param spacing Finite, nonnegative gap in DIPs.
+  /// @throws std::invalid_argument If the gap is negative or nonfinite.
+  Diagram EdgeSpacing(float spacing) &&;
+
+  /// @brief Overrides the graph routing policy inherited from the style.
+  /// @param mode Preferred layout for supported graphs.
+  Diagram LayoutMode(DiagramLayoutMode mode) &&;
+
+  /// @brief Sets the maximum radius for bends in orthogonal connections.
+  /// @param radius Radius in DIPs, or zero for sharp corners.
+  /// @throws std::invalid_argument If the radius is negative or nonfinite.
+  Diagram EdgeCornerRadius(float radius) &&;
 
   /// @brief Overrides how the diagram fits its parent.
   /// @param overflow Scaling, scrolling or clipping policy.

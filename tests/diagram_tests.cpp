@@ -80,6 +80,61 @@ Point Middle(Rect r) {
   return {r.x + r.width / 2, r.y + r.height / 2};
 }
 
+const huxerui::diagram::detail::HitRegion& EdgeHit(const DiagramLayout& layout, std::size_t index) {
+  const auto& scene = huxerui::diagram::detail::LayoutAccess::Get(layout);
+  for (std::size_t i = 0; i < scene.elements.size(); ++i)
+    if (scene.elements[i].id == "edge:" + std::to_string(index)) return scene.hits[i];
+  throw std::runtime_error("Missing edge geometry");
+}
+
+void OrthogonalFlow() {
+  DiagramLayoutOptions options{.layout_mode = DiagramLayoutMode::Orthogonal, .edge_corner_radius = 0};
+  for (std::string dir : {"LR", "RL", "TB", "BT"}) {
+    const auto source = "flowchart " + dir + R"(
+      Draft([Draft]) --> Review{Review}
+      Review -->|Approved| Publish([Publish])
+      Review -->|Changes| Edit[Edit]
+      Edit --> Review)";
+    const auto graph = Render(source, options);
+    Check(graph.ToSvg() == Render(source, options).ToSvg(), "Repeatable flow routing");
+    for (int i = 0; i < 4; ++i) {
+      const auto& line = EdgeHit(graph, i).line;
+      for (std::size_t j = 1; j < line.size(); ++j) {
+        const auto d = line[j] - line[j - 1];
+        Check(std::abs(d.x) < .01F || std::abs(d.y) < .01F, "Axis-aligned connection");
+      }
+    }
+    const auto& back = EdgeHit(graph, 3).line;
+    Check(back.size() >= 4 && back.front() != EdgeHit(graph, 2).line.back(), "Separate return track");
+    const auto hit = graph.HitTest((back[1] + back[2]) / 2);
+    Check(hit && hit->id == "edge:3", "Return track hit");
+    auto rounded = options;
+    rounded.edge_corner_radius = 1000.F;
+    const auto smooth = Render(source, rounded);
+    const auto& bend = EdgeHit(smooth, 3).line;
+    Check(bend.size() > back.size(), "Round the return bends");
+    const auto corner = smooth.HitTest(bend[3]);
+    Check(corner && corner->id == "edge:3", "Rounded bend hit");
+  }
+  const auto loops = Render("graph LR; A --> B; A --> B; B --> B; B --> B", options);
+  Check(EdgeHit(loops, 0).line != EdgeHit(loops, 1).line && EdgeHit(loops, 2).line != EdgeHit(loops, 3).line,
+        "Separate parallel edges and loops");
+  const auto bypass = Render("graph LR; A --> B; B --> C; A --> C", options);
+  const auto middle = Find(bypass, "B").bounds;
+  const auto& path = EdgeHit(bypass, 2).line;
+  for (std::size_t i = 1; i < path.size(); ++i)
+    for (int step = 0; step <= 16; ++step)
+      Check(!middle.Contains(path[i - 1] + (path[i] - path[i - 1]) * (step / 16.F)), "Avoid intermediate node");
+  Render("flowchart TD\nsubgraph s [Nested]\nA --> B\nend\nB --> C\nC --> A", options);
+  const auto seq = "sequenceDiagram\nA->>B: hello";
+  Check(Render(seq, options).ToSvg() == Render(seq).ToSvg(), "Preserve specialized layout");
+  try {
+    Diagram("graph LR; A --> B").EdgeCornerRadius(-1);
+    Check(false, "Negative radius accepted");
+  } catch (const std::invalid_argument&) {
+  }
+}
+
 void Languages() {
   const auto flow = "flowchart TD\nA --> B";
   const auto uml = "\xEF\xBB\xBF ' comment\r\n/'multi\r\nline'/\r\n @startuml sample\r\n@enduml";
@@ -1640,6 +1695,7 @@ int main() {
   };
   run("Languages", Languages);
   run("Flowcharts", Flowcharts);
+  run("Orthogonal flow", OrthogonalFlow);
   run("Sequences", Sequences);
   run("PlantUML compatibility", PlantCompatibility);
   run("PlantUML syntax", PlantSyntax);

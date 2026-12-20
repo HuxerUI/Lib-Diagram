@@ -54,6 +54,14 @@ struct DiagramPalette {
   bool operator==(const DiagramPalette&) const = default;
 };
 
+/// @brief Routing policy for graph connections.
+enum class DiagramLayoutMode {
+  /// Keep the original layout and label positions.
+  Classic,
+  /// Prefer horizontal and vertical segments, falling back to the original path when blocked.
+  Orthogonal
+};
+
 /// @brief Text, geometry and colors used to measure a document.
 ///
 /// Distances are in device-independent pixels (DIPs). Spacing and padding must
@@ -75,6 +83,10 @@ struct DiagramLayoutOptions {
   std::optional<DiagramPalette> palette{};
   /// Locale tag passed to the text shaper. Leave empty for the platform default.
   std::string locale{};
+  /// Routing policy for supported graphs. Other diagram types keep their native layout.
+  DiagramLayoutMode layout_mode = DiagramLayoutMode::Classic;
+  /// Maximum radius of orthogonal bends in DIPs. Use zero for sharp corners.
+  float edge_corner_radius = 8.F;
 
   bool operator==(const DiagramLayoutOptions&) const = default;
 };

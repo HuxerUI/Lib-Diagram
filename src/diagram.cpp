@@ -16,7 +16,8 @@ using SelectionRequest = std::function<void(std::optional<DiagramElementKey>)>;
 struct DiagramConfig {
   std::variant<std::string, DiagramDocument, DiagramLayout> source;
   std::optional<DiagramStyle> style{};
-  std::optional<float> font_size{}, node_spacing{}, rank_spacing{};
+  std::optional<float> font_size{}, node_spacing{}, rank_spacing{}, edge_spacing{}, edge_corner_radius{};
+  std::optional<DiagramLayoutMode> layout_mode{};
   std::optional<DiagramOverflow> overflow{};
   HorizontalAlignment align = HorizontalAlignment::Center;
   bool zoomable = false;
@@ -249,10 +250,12 @@ View Interactive(View canvas, const Presentation& p, const State<Navigation>& na
         .font_size = config->font_size.value_or(style.font_size.value_or(theme.typography.body_medium)),
         .node_spacing = config->node_spacing.value_or(style.node_spacing),
         .rank_spacing = config->rank_spacing.value_or(style.rank_spacing),
-        .edge_spacing = style.edge_spacing,
+        .edge_spacing = config->edge_spacing.value_or(style.edge_spacing),
         .font_family = style.font_family.value_or(theme.typography.family),
         .palette = style.palette.value_or(DiagramPalette::FromTheme(theme)),
-        .locale = std::string(UseEnvironment<Locale>().LanguageTag())};
+        .locale = std::string(UseEnvironment<Locale>().LanguageTag()),
+        .layout_mode = config->layout_mode.value_or(style.layout_mode),
+        .edge_corner_radius = config->edge_corner_radius.value_or(style.edge_corner_radius)};
     auto placed = cache->Layout(doc, options, &UseTextMeasurer());
     if (!placed.Succeeded()) {
       const auto mode = config->error_mode.value_or(style.error_mode);
@@ -388,7 +391,8 @@ Diagram Diagram::Style(DiagramStyle style) && {
                     .node_spacing = style.node_spacing,
                     .rank_spacing = style.rank_spacing,
                     .edge_spacing = style.edge_spacing,
-                    .palette = style.palette});
+                    .palette = style.palette,
+                    .edge_corner_radius = style.edge_corner_radius});
   return Change([&](auto& c) { c.style = std::move(style); });
 }
 
@@ -405,6 +409,20 @@ Diagram Diagram::NodeSpacing(float spacing) && {
 Diagram Diagram::RankSpacing(float spacing) && {
   detail::Validate({.rank_spacing = spacing});
   return Change([&](auto& c) { c.rank_spacing = spacing; });
+}
+
+Diagram Diagram::EdgeSpacing(float spacing) && {
+  detail::Validate({.edge_spacing = spacing});
+  return Change([&](auto& c) { c.edge_spacing = spacing; });
+}
+
+Diagram Diagram::LayoutMode(DiagramLayoutMode mode) && {
+  return Change([&](auto& c) { c.layout_mode = mode; });
+}
+
+Diagram Diagram::EdgeCornerRadius(float radius) && {
+  detail::Validate({.edge_corner_radius = radius});
+  return Change([&](auto& c) { c.edge_corner_radius = radius; });
 }
 
 Diagram Diagram::Overflow(DiagramOverflow overflow) && {
