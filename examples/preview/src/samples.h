@@ -291,19 +291,19 @@ left side
     PlantSample{11, R"(@startuml
 start
 :Scan card;
-partition "Validation" {
+partition "Member check" {
   :Check account;
   note right: Card and expiry
 }
 switch (Valid?)
 case (Yes)
   fork
-    #d1fae5:Record loan;
+    #d1fae5:Save loan;
   fork again
     #dbeafe:Send receipt;
   end fork
 case (No)
-  #ffedd5:Request renewal;
+  #ffedd5:Renew card;
 endswitch
 stop
 @enduml)"},

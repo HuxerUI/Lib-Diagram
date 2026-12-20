@@ -101,7 +101,7 @@ void GraphCapabilities() {
   for (const auto& sample : preview::kPlantSamples) {
     const auto doc = ParseDiagram(sample.source);
     const bool supported = doc.Type() == DiagramType::Component || doc.Type() == DiagramType::Class ||
-                           doc.Type() == DiagramType::State;
+                           doc.Type() == DiagramType::State || doc.Type() == DiagramType::Activity;
     Check(SupportsLayoutMode(doc.Type(), DiagramLayoutMode::Orthogonal) == supported &&
               SupportsAppearance(doc, DiagramAppearance::Layered) == supported, "PlantUML capabilities");
   }
@@ -848,6 +848,35 @@ void PlantActivityBlocks() {
   PlantError("partition A {\nswitch (X)\ncase (Y)\n:Y;\nendswitch\n}", DiagramErrorCode::LimitExceeded,
              {.max_nesting = 1});
   PlantError("start\nnote right: Hi\nstop", DiagramErrorCode::LimitExceeded, {.max_nodes = 2});
+}
+
+void ActivityRouting() {
+  const auto activity = CheckGraphPresets(preview::kPlantSamples[6].source);
+  const auto& graph = huxerui::diagram::detail::DocumentAccess::Get(activity.Document()).graph;
+  int branches = 0;
+  for (std::size_t i = 0; i < graph.edges.size(); ++i) {
+    const auto& edge = graph.edges[i];
+    const auto& hit = EdgeHit(activity, i);
+    if (!edge.label.empty()) {
+      const auto label = activity.HitTest(Middle(hit.label));
+      Check(label && label->id == "edge:" + std::to_string(i), "Selectable branch label");
+    }
+    if (graph.nodes[edge.src].label != "fork" && graph.nodes[edge.dst].label != "join") continue;
+    Check(hit.line.size() == 2 && std::abs(hit.line.front().x - hit.line.back().x) < .01F,
+          "Vertical branch at synchronization bar");
+    ++branches;
+  }
+  Check(branches == 4, "Fork and join both align with actions");
+  CheckGraphPresets("@startuml\nstart\nwhile (More?) is (yes)\n:Read;\nendwhile (no)\nstop\n@enduml");
+  const auto lanes = "@startuml\n|Reader|\nstart\n:Scan;\n|Desk|\n:Save;\nstop\n@enduml";
+  const auto original = Render(lanes);
+  const auto& doc = original.Document();
+  Check(SupportsLayoutMode(doc, DiagramLayoutMode::Classic) && SupportsAppearance(doc, DiagramAppearance::Classic) &&
+            !SupportsLayoutMode(doc, DiagramLayoutMode::Orthogonal) &&
+            !SupportsAppearance(doc, DiagramAppearance::Layered), "Lane-specific activity capabilities");
+  Check(original.ToSvg() == Render(lanes, {.layout_mode = DiagramLayoutMode::Orthogonal,
+                                          .appearance = DiagramAppearance::Layered}).ToSvg(),
+        "Preserve activity lane routing and colors");
 }
 
 void PlantActivities() {
@@ -1677,6 +1706,7 @@ void Preview() {
   ui.Find(UiSelector::Text("Activity")).Tap();
   ui.Pump();
   Check(ui.Find(UiSelector::Text(":Scan card;")).Exists(), "Select a PlantUML activity");
+  Check(routing.One().enabled && colors.One().enabled, "Activity diagram options");
   samples.Tap();
   ui.Pump();
   ui.Find(UiSelector::Text("Class")).Tap();
@@ -1942,6 +1972,7 @@ int main() {
   run("PlantUML ports", PlantPorts);
   run("PlantUML components", PlantComponents);
   run("PlantUML activity blocks", PlantActivityBlocks);
+  run("Activity routing", ActivityRouting);
   run("PlantUML activities", PlantActivities);
   run("PlantUML entities", PlantEntities);
   run("PlantUML mind maps", PlantMindMaps);

@@ -19,7 +19,7 @@ float Distance(Point a, Point b) {
   return std::abs(a.x - b.x) + std::abs(a.y - b.y);
 }
 
-// All candidates leave and enter a shape along one of its center axes.
+// Use center axes unless a flat face offers a straight connection.
 Point Anchor(Rect box, Point toward) {
   const auto c = Center(box);
   if (std::abs(c.x - toward.x) < kTolerance)
@@ -42,14 +42,15 @@ struct Search {
   float best = std::numeric_limits<float>::infinity();
   std::vector<Point> path{};
 
-  void Try(std::initializer_list<Point> bends, float penalty = 0, std::optional<Point> start = {}) {
+  void Try(std::initializer_list<Point> bends, float penalty = 0, std::optional<Point> start = {},
+           std::optional<Point> finish = {}) {
     std::vector<Point> points{Center(from)};
     for (Point p : bends)
       if (Distance(points.back(), p) > kTolerance) points.push_back(p);
     if (Distance(points.back(), Center(to)) > kTolerance) points.push_back(Center(to));
     if (points.size() < 2) return;
-    const auto first = start.value_or(Anchor(from, points[1]));
-    const auto last = Anchor(to, start.value_or(points[points.size() - 2]));
+    const auto first = start.value_or(Anchor(from, finish.value_or(points[1])));
+    const auto last = finish.value_or(Anchor(to, start.value_or(points[points.size() - 2])));
     auto accepts = [](Point side, Point d) {
       return side == Point{} || side.x * d.x + side.y * d.y > 0;
     };
@@ -84,7 +85,7 @@ struct Search {
     }
   }
 
-  void Connect(bool returning, bool loop, float offset, bool flat, bool acrossFirst) {
+  void Connect(bool returning, bool loop, float offset, bool flatStart, bool flatEnd, bool acrossFirst) {
     const Point a = Center(from), z = Center(to);
     const float left = std::min(from.x, to.x) - offset;
     const float right = std::max(from.x + from.width, to.x + to.width) + offset;
@@ -96,10 +97,14 @@ struct Search {
       return;
     }
     const float penalty = returning ? 12 * gap : 0;
-    if (flat && std::abs(a.x - z.x) < from.width / 2 - gap * .4F)
+    if (flatStart && std::abs(a.x - z.x) < from.width / 2 - gap * .4F)
       Try({}, penalty, Point{z.x, a.y < z.y ? from.y + from.height : from.y});
-    if (flat && std::abs(a.y - z.y) < from.height / 2 - gap * .4F)
+    if (flatStart && std::abs(a.y - z.y) < from.height / 2 - gap * .4F)
       Try({}, penalty, Point{a.x < z.x ? from.x + from.width : from.x, z.y});
+    if (flatEnd && std::abs(a.x - z.x) < to.width / 2 - gap * .4F)
+      Try({}, penalty, {}, Point{a.x, a.y < z.y ? to.y : to.y + to.height});
+    if (flatEnd && std::abs(a.y - z.y) < to.height / 2 - gap * .4F)
+      Try({}, penalty, {}, Point{a.x < z.x ? to.x : to.x + to.width, a.y});
     if (std::abs(a.x - z.x) < kTolerance || std::abs(a.y - z.y) < kTolerance) Try({}, penalty);
     const Point across{z.x, a.y}, along{a.x, z.y};
     Try({acrossFirst ? across : along}, penalty);
@@ -249,7 +254,8 @@ void RouteGraph(Builder& builder, const Model& model, std::span<const Rect> node
     const float offset = gap * (1.6F + parallel[std::minmax(a, z)]++);
     Search search{nodes[a], nodes[z], obstacles, used, options.font_size, portSide(a, z), portSide(z, a)};
     const auto shape = a < count ? graph.nodes[a].shape : NodeShape::Rect;
-    bool acrossFirst = false;
+    const auto target = z < count ? graph.nodes[z].shape : NodeShape::Rect;
+    bool acrossFirst = model.kind == DiagramType::Activity && shape == NodeShape::Diamond;
     if (model.kind == DiagramType::State) {
       const int parent = a < count ? graph.nodes[a].subgraph : graph.subgraphs[a - count].parent;
       if (parent >= 0) {
@@ -268,7 +274,8 @@ void RouteGraph(Builder& builder, const Model& model, std::span<const Rect> node
       acrossFirst = vertical ? shape == NodeShape::Choice :
                               z < count && graph.nodes[z].shape == NodeShape::Final;
     }
-    search.Connect(route.returning, a == z, offset, shape == NodeShape::Component, acrossFirst);
+    search.Connect(route.returning, a == z, offset, shape == NodeShape::Component || shape == NodeShape::Bar,
+                   target == NodeShape::Bar, acrossFirst);
     if (search.path.empty()) continue;
     route.orthogonal = true;
     float longest = 0;

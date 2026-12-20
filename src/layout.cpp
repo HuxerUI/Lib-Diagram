@@ -8,11 +8,12 @@ namespace {
 
 bool SupportsGraphOptions(DiagramType type) {
   return type == DiagramType::Flowchart || type == DiagramType::Component || type == DiagramType::Class ||
-         type == DiagramType::State;
+         type == DiagramType::State || type == DiagramType::Activity;
 }
 
-bool CanDisplay(const DiagramDocument& document) {
-  return !document.Empty() && !document.HasErrors();
+bool CanDisplay(const DiagramDocument& document, bool classic) {
+  if (document.Empty() || document.HasErrors()) return false;
+  return classic || !detail::DocumentAccess::Get(document).graph.lanes;
 }
 
 }  // namespace
@@ -23,7 +24,7 @@ bool SupportsLayoutMode(DiagramType type, DiagramLayoutMode mode) noexcept {
 }
 
 bool SupportsLayoutMode(const DiagramDocument& document, DiagramLayoutMode mode) noexcept {
-  return CanDisplay(document) && SupportsLayoutMode(document.Type(), mode);
+  return CanDisplay(document, mode == DiagramLayoutMode::Classic) && SupportsLayoutMode(document.Type(), mode);
 }
 
 bool SupportsAppearance(DiagramType type, DiagramAppearance appearance) noexcept {
@@ -32,7 +33,8 @@ bool SupportsAppearance(DiagramType type, DiagramAppearance appearance) noexcept
 }
 
 bool SupportsAppearance(const DiagramDocument& document, DiagramAppearance appearance) noexcept {
-  return CanDisplay(document) && SupportsAppearance(document.Type(), appearance);
+  return CanDisplay(document, appearance == DiagramAppearance::Classic) &&
+         SupportsAppearance(document.Type(), appearance);
 }
 
 DiagramPalette DiagramPalette::Light() {

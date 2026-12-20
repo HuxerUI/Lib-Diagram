@@ -9,7 +9,7 @@ no WebView, JavaScript diagram engine or external rendering service.
 
 ## Gallery
 
-Select a diagram to open the full-size SVG exported by Lib-Diagram. The flowchart, component, class and state
+Select a diagram to open the full-size SVG exported by Lib-Diagram. The flowchart, component, class, state and activity
 examples use [orthogonal routing and layered colors](#routing-and-graph-styles).
 
 <table>
@@ -66,7 +66,7 @@ examples use [orthogonal routing and layered colors](#routing-and-graph-styles).
   <tr valign="top">
     <td align="center">
       <strong>Activity diagram</strong><br>
-      <a href="docs/activity.svg"><img src="docs/activity.svg" width="196" alt="Card validation with parallel loan and receipt actions"></a>
+      <a href="docs/activity.svg"><img src="docs/activity.svg" width="214" alt="Member check with parallel loan and receipt actions"></a>
     </td>
     <td align="center">
       <strong>Component diagram</strong><br>
@@ -276,6 +276,11 @@ parallel branches. Use `switch (status)`, `case (value)` and `endswitch` for mul
 A `break` exits the innermost loop. Attach `note right: text` or a multiline `note left` block to the preceding step.
 Group steps in nested `partition "Name" {` blocks or switch responsible parties with `|lane|`.
 Use one grouping mode per diagram. The document type is `DiagramType::Activity`.
+
+For activities without lanes, orthogonal routing extends fork and join bars across parallel actions
+where space permits. Layered styling highlights decisions, synchronization bars and partition titles.
+Activities with `|lane|` use their lane positions and colors. Query the parsed document to distinguish
+these cases when exposing controls.
 
 ```text
 @startuml
@@ -569,7 +574,7 @@ const bool canRoute = SupportsLayoutMode(document, DiagramLayoutMode::Orthogonal
 const bool canStyle = SupportsAppearance(document, DiagramAppearance::Layered);
 ```
 
-Flowcharts, component diagrams, class diagrams and state diagrams support two independent options. Both default to
+Flowcharts, component, class, state and lane-free activity diagrams support two independent options. Both default to
 `Classic`. Other diagram types keep their existing layout and drawing rules.
 
 - `DiagramLayoutMode::Orthogonal` prefers horizontal and vertical segments. It separates return paths,

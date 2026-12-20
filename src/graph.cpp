@@ -106,9 +106,12 @@ public:
         if (!g.nodes[i].notes.empty()) nodes[i] = Centered(Center(nodes[i]), NodeSize(b, g, g.nodes[i]));
     } else {
       Place(-1);
-      if ((model.kind == DiagramType::Flowchart || model.kind == DiagramType::State) &&
-          b.options.layout_mode == DiagramLayoutMode::Orthogonal)
-        AlignReturns();
+      if (b.options.layout_mode == DiagramLayoutMode::Orthogonal) {
+        if (model.kind == DiagramType::Flowchart || model.kind == DiagramType::State ||
+            model.kind == DiagramType::Activity)
+          AlignReturns();
+        if (model.kind == DiagramType::Activity) SpanBars();
+      }
     }
   }
 
@@ -342,6 +345,42 @@ private:
   }
 
   // The ranker reserves a separate track for each direction of a cycle.
+  // Span parallel actions only when the longer bar clears its neighbors and their notes.
+  void SpanBars() {
+    for (int id = 0; id < Group(0); ++id) {
+      if (g.nodes[id].shape != NodeShape::Bar || !noteBoxes[id].empty()) continue;
+      const bool fork = g.nodes[id].label == "fork";
+      Rect bar = nodes[id];
+      const bool horizontal = bar.width > bar.height;
+      float& start = horizontal ? bar.x : bar.y;
+      float& length = horizontal ? bar.width : bar.height;
+      float end = start + length;
+      for (const auto& edge : g.edges) {
+        if ((fork ? edge.src : edge.dst) != id) continue;
+        const int peer = fork ? edge.dst : edge.src;
+        if (Parent(peer) != Parent(id)) continue;
+        const auto p = Center(nodes[peer]);
+        const float axis = horizontal ? p.x : p.y;
+        start = std::min(start, axis - b.em);
+        end = std::max(end, axis + b.em);
+      }
+      length = end - start;
+      const auto area = Pad(bar, b.em * .5F);
+      bool clear = true;
+      for (int i = 0; i < static_cast<int>(nodes.size()) && clear; ++i) {
+        if (i == id || Parent(i) != Parent(id)) continue;
+        clear = !area.Intersects(nodes[i]);
+        if (i >= Group(0)) continue;
+        for (auto note : noteBoxes[i]) {
+          note.x += Center(nodes[i]).x;
+          note.y += Center(nodes[i]).y;
+          if (area.Intersects(note)) clear = false;
+        }
+      }
+      if (clear) nodes[id] = bar;
+    }
+  }
+
   // Align nearby ranks as a unit before assigning the outside return track.
   void AlignReturns() {
     if (!g.subgraphs.empty()) return;
@@ -796,7 +835,8 @@ void Builder::DrawGraph(const Model& model) {
     auto r = layout.nodes[graph.nodes.size() + i];
     auto style = graph.Style(group.id);
     if (model.language == DiagramLanguage::PlantUml && style.fill) style.text = LabelInk(*style.fill);
-    const bool band = model.kind == DiagramType::State && options.appearance == DiagramAppearance::Layered;
+    const bool band = (model.kind == DiagramType::State || model.kind == DiagramType::Activity) &&
+                      options.appearance == DiagramAppearance::Layered;
     const auto border = style.stroke.value_or(palette.group_border);
     const float width = style.width.value_or(1.2F);
     RectBox(r, style.fill.value_or(palette.group_fill), border, em * .6F, width);
