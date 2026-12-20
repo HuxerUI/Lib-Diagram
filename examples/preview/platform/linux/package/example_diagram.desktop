@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=diagram Preview
+Exec=example_diagram
+Icon=example_diagram
+Categories=Utility;
+Terminal=false

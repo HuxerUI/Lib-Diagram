@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="490.04517" height="142.76999" viewBox="0 0 490.04517 142.76999" stroke-linejoin="round" stroke-linecap="round">
+<rect width="100%" height="100%" fill="rgb(255,255,255)"/>
+<path d="M92.48262 92L120.48262 92L148.48264 92" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<path d="M148.48264 92L138.96263 87.430397L138.96263 96.569603Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
+<path d="M230.86833 77.580414L318.43997 35.650002L383.85648 35.650002" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<path d="M383.85648 35.650002L374.33649 31.080399L374.33649 40.219601Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
+<rect x="285.02347" y="23.200001" width="66.833008" height="24.9" rx="4" fill="rgb(238,244,255)"/>
+<text xml:space="preserve" x="288.02347" y="41.446877" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Approved</text>
+<path d="M253.02347 92L318.43997 92L400.57581 102.98144" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<path d="M400.57581 102.98144L391.74533 97.190559L390.53421 106.24915Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
+<rect x="288.86868" y="79.550003" width="59.142578" height="24.9" rx="4" fill="rgb(238,244,255)"/>
+<text xml:space="preserve" x="291.86868" y="97.796875" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Changes</text>
+<path d="M400.57581 110.46856L318.43997 121.45L238.50748 101.44768" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<path d="M238.50748 101.44768L246.63341 108.19162L248.85201 99.32579Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
+<rect x="16.75" y="73.099998" width="75.73262" height="37.799999" rx="18.9" fill="rgb(238,244,255)" stroke="rgb(83,116,191)" stroke-width="1.5"/>
+<text xml:space="preserve" x="39.150002" y="97.796875" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Draft</text>
+<path d="M200.75305 57.980003L253.02348 92L200.75305 126.02L148.48264 92Z" fill="rgb(238,244,255)" stroke="rgb(83,116,191)" stroke-width="1.5"/>
+<text xml:space="preserve" x="179.3429" y="97.796875" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Review</text>
+<rect x="383.85648" y="16.75" width="89.438675" height="37.799999" rx="18.9" fill="rgb(238,244,255)" stroke="rgb(83,116,191)" stroke-width="1.5"/>
+<text xml:space="preserve" x="406.25647" y="41.446877" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Publish</text>
+<rect x="400.57581" y="87.824997" width="56" height="37.799999" rx="0" fill="rgb(238,244,255)" stroke="rgb(83,116,191)" stroke-width="1.5"/>
+<text xml:space="preserve" x="416.84534" y="112.52188" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Edit</text>
+</svg>

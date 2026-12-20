@@ -1,0 +1,470 @@
+#include <huxerui/diagram.h>
+#include <huxerui/huxerui.h>
+#include <huxerui/testing/ui_test.h>
+
+#include "preview.h"
+#include "samples.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <iostream>
+#include <stdexcept>
+#if defined(__EMSCRIPTEN__)
+#include <emscripten/emscripten.h>
+#endif
+
+using namespace huxerui;
+using namespace huxerui::diagram;
+using huxerui::testing::UiSelector;
+using huxerui::testing::UiTest;
+
+namespace {
+
+void Check(bool ok, std::string_view why) {
+  if (!ok) throw std::runtime_error(std::string(why));
+}
+
+#if defined(__ANDROID__)
+// An adb shell process has no Activity. Borrow UiTest's reference measurer in composition.
+std::function<void(TextMeasurer*)> measure;
+
+[[huxerui::composable]] View MeasureContent() {
+  measure(&UseTextMeasurer());
+  return Text("Measured");
+}
+
+void WithMeasurer(std::function<void(TextMeasurer*)> work) {
+  const Application app(MeasureContent, {.show_debug_overlay = false});
+  measure = std::move(work);
+  try {
+    UiTest ui(app);
+  } catch (...) {
+    measure = {};
+    throw;
+  }
+  measure = {};
+}
+#else
+void WithMeasurer(const std::function<void(TextMeasurer*)>& work) {
+  work(nullptr);
+}
+#endif
+
+DiagramLayout Render(std::string_view text, DiagramLayoutOptions options = {}) {
+  const auto doc = ParseMermaid(text);
+  DiagramLayout result;
+  WithMeasurer([&](TextMeasurer* measurer) {
+    auto placed = LayoutDiagram(doc, options, measurer);
+    if (!placed.Succeeded()) throw std::runtime_error(placed.Error().message + " in " + std::string(text));
+    result = placed.Value();
+  });
+  const auto size = result.MeasuredSize();
+  Check(size.width > 0 && size.height > 0 && !result.Empty(), "Empty output");
+  for (const auto& item : result.Elements()) {
+    Check(item.source_range.begin < item.source_range.end && item.source_range.end <= text.size(),
+          "Missing source range for " + item.id);
+    Check(item.bounds.width > 0 && item.bounds.height > 0, "Missing bounds for " + item.id);
+  }
+  return result;
+}
+
+DiagramElement Find(const DiagramLayout& layout, std::string_view id) {
+  for (const auto& item : layout.Elements())
+    if (item.id == id) return item;
+  throw std::runtime_error("Missing element " + std::string(id));
+}
+
+Point Middle(Rect r) {
+  return {r.x + r.width / 2, r.y + r.height / 2};
+}
+
+void Flowcharts() {
+  Render(
+      "\xEF\xBB\xBF"
+      "graph LR; A --> B; style A fill:#123456; B --> C");
+  auto flow = Render("%% review\nflowchart LR; A[提交] --> B{Review}; B -->|Yes| C([Done]); B -->|No| A; C --> C");
+  Check(flow.Document().Type() == DiagramType::Flowchart, "Flow type");
+  Check(flow.Elements().size() == 7, "Flow nodes and edges");
+  Check(Find(flow, "A").bounds.x < Find(flow, "C").bounds.x, "LR direction");
+  const auto hit = flow.HitTest(Middle(Find(flow, "A").bounds));
+  Check(hit && hit->id == "A" && hit->label == "提交", "Node hit");
+  Check(!flow.HitTest({-1, -1}), "Hit outside");
+  Check(flow.ToSvg().find("Yes") != std::string::npos, "Missing edge label");
+  auto nested = Render(R"(graph TB
+    subgraph One [Group]
+      direction RL
+      subgraph Two
+        X --> Y
+      end
+      Z --> Two
+    end
+    Y --> Out
+    Out --> One)");
+  Check(Find(nested, "One").bounds.Contains(Middle(Find(nested, "X").bounds)), "Nested group");
+  auto grouped = Render("flowchart BT\nA & B --> C & D");
+  Check(grouped.Elements().size() == 8, "Expanded edges");
+  Check(Find(grouped, "A").bounds.y > Find(grouped, "C").bounds.y, "BT direction");
+  auto styled = Render(
+      "flowchart RL\n A[\"x <script> & y\"]:::good -.-> B\nclassDef good fill:#12ab34,stroke-width:3px\nclick A "
+      "\"unused\"");
+  auto svg = styled.ToSvg({.scale = 2});
+  Check(svg.find("rgb(18,171,52)") != std::string::npos && svg.find("stroke-dasharray") != std::string::npos,
+        "Flow styles");
+  Check(svg.find("<script>") == std::string::npos && svg.find("&lt;script&gt; &amp;") != std::string::npos,
+        "XML escaping");
+  Check(!styled.Document().Diagnostics().empty() && !styled.Document().HasErrors(), "Ignored directive warning");
+  Check(Find(styled, "A").bounds.x > Find(styled, "B").bounds.x, "RL direction");
+}
+
+void Sequences() {
+  const auto block = Render("sequenceDiagram\nparticipant A\nalt Long heading\nA->>A: Wait\nend").ToSvg();
+  const auto first = block.find("stroke-dasharray");
+  Check(first != std::string::npos && block.find("stroke-dasharray", first + 1) != std::string::npos,
+        "Lifeline must leave a gap behind the heading");
+  auto layout = Render(R"(sequenceDiagram
+    actor C as Client
+    participant DB as Storage
+    autonumber
+    C->>+DB: Read
+    alt available
+      Note over C,DB: Shared
+      loop retry
+        DB->>DB: Validate
+      end
+    else offline
+      Note right of DB: Failure
+    end
+    DB-->>-C: Reply)");
+  Check(layout.Document().Type() == DiagramType::Sequence, "Sequence type");
+  Check(Find(layout, "C").label == "Client", "Actor alias");
+  Check(Find(layout, "note:1").kind == DiagramElementKind::Note, "Sequence note");
+  auto self = Find(layout, "message:2");
+  Check(self.bounds.height > 12, "Self message");
+  auto hit = layout.HitTest({self.bounds.x + 6, self.bounds.y + 5});
+  Check(hit && hit->id == self.id, "Path hit");
+  auto svg = layout.ToSvg();
+  for (auto label : {"1. Read", "2. Validate", "3. Reply", "offline", "Shared", "stroke-dasharray"})
+    Check(svg.find(label) != std::string::npos, label);
+  Render("sequenceDiagram\nparticipant A\nactivate A\nopt empty\nend\ndeactivate A");
+}
+
+void Classes() {
+  auto layout = Render(R"(classDiagram
+    direction LR
+    class Vehicle {
+      +String name
+      +move()*
+      +create()$
+    }
+    Vehicle <|-- Car
+    Car "1" *-- "4" Wheel : contains
+    Car ..> Driver : uses
+    note for Wheel "Replacement")");
+  Check(layout.Document().Type() == DiagramType::Class, "Class type");
+  Check(Find(layout, "Vehicle").kind == DiagramElementKind::Class, "Compartment box");
+  auto svg = layout.ToSvg();
+  for (auto part : {"move()", "italic", "underline", ">4<", "contains", "Replacement", "stroke-dasharray"})
+    Check(svg.find(part) != std::string::npos, part);
+  Render("classDiagram\nnamespace Store {\nclass Order\nclass Item\n}\nOrder o-- Item");
+}
+
+void Diagnostics() {
+  auto fails = [](std::string_view input, DiagramErrorCode code, DiagramParseOptions opts = {}) {
+    const auto doc = ParseMermaid(input, opts);
+    Check(doc.HasErrors() && doc.Diagnostics().back().code == code,
+          "Unexpected diagnostic for " + std::string(input));
+    Check(!LayoutDiagram(doc).Succeeded(), "Invalid source laid out");
+    return doc.Diagnostics().back().range;
+  };
+  fails("", DiagramErrorCode::EmptyDiagram);
+  fails("pie\n\"A\":1", DiagramErrorCode::UnsupportedDiagram);
+  fails("graph TD\nA[\xC0\xA0]", DiagramErrorCode::InvalidUtf8);
+  fails("graph TD\nA", DiagramErrorCode::InputTooLarge, {.max_input_bytes = 4});
+  fails("graph TD\nA --> B", DiagramErrorCode::LimitExceeded, {.max_nodes = 1});
+  fails("graph TD\nA & B --> C & D", DiagramErrorCode::LimitExceeded, {.max_edges = 3});
+  fails("sequenceDiagram\nparticipant A\nactor B", DiagramErrorCode::LimitExceeded, {.max_nodes = 1});
+  fails("sequenceDiagram\nalt A\nloop B", DiagramErrorCode::LimitExceeded, {.max_nesting = 1});
+  fails("sequenceDiagram\nA-->>-B: error", DiagramErrorCode::InvalidSyntax);
+  fails("classDiagram\nclass A {\n+start()", DiagramErrorCode::InvalidSyntax);
+  fails("flowchart LR\nsubgraph group\nA --> B", DiagramErrorCode::InvalidSyntax);
+  fails("classDiagram\n<<interface>>", DiagramErrorCode::InvalidSyntax);
+  fails("classDiagram\nnote \"One\"\nnote \"Two\"", DiagramErrorCode::LimitExceeded, {.max_nodes = 1});
+  fails("sequenceDiagram\nautonumber 2 3 x\nA->>B: Test", DiagramErrorCode::InvalidSyntax);
+  std::string row = "flowchart LR; A --> B; B -->";
+  auto failure = fails(row, DiagramErrorCode::InvalidSyntax);
+  Check(row.substr(failure.begin, failure.end - failure.begin) == "B -->", "Semicolon diagnostic range");
+  std::string text = "graph TD\r\n  A --> B\r\n  B -->";
+  auto range = fails(text, DiagramErrorCode::InvalidSyntax);
+  Check(text.substr(range.begin, range.end - range.begin) == "B -->", "Input byte range");
+  bool threw = false;
+  try {
+    ParseMermaid("graph LR", {.max_nodes = 0});
+  } catch (const std::invalid_argument&) {
+    threw = true;
+  }
+  Check(threw, "Invalid limits");
+}
+
+void CacheAndExport() {
+  DiagramCache cache(1);
+  const std::string text = "flowchart TD\nA[Start] --> B[Finish]";
+  const auto doc = cache.Parse(text);
+  Check(doc == cache.Parse(text), "Cache reuse");
+  DiagramLayout layout;
+  WithMeasurer([&](TextMeasurer* measurer) {
+    auto place = [&](DiagramLayoutOptions options = {}) {
+      return cache.Layout(doc, options, measurer);
+    };
+    auto a = place();
+    Check(a.Succeeded() && a.Value() == place().Value(), "Scene reuse");
+    auto big = place({.font_size = 24, .palette = DiagramPalette::Dark()});
+    Check(big.Succeeded() && big->MeasuredSize().height > a->MeasuredSize().height && a->ToSvg() != big->ToSvg(),
+          "Resolved style cache key");
+    Check(place().Value() != a.Value(), "Placement eviction");
+    Check(cache.Parse(text, {.max_nodes = 1}).HasErrors(), "Parse cache limits");
+    cache.Clear();
+    Check(doc != cache.Parse(text), "Clear");
+    layout = a.Value();
+  });
+  Check(layout.ToSvg() == Render(text).ToSvg(), "Deterministic render");
+  Check(!layout.ToDrawing().Commands().empty(), "No drawing commands");
+#if !defined(__ANDROID__)
+  const auto image = layout.RenderBitmap(2.F, Color::White());
+  Check(image.Succeeded(), "Bitmap rendering failed");
+  Check(std::abs(image->PixelWidth() - 2 * layout.MeasuredSize().width) <= 1, "Pixel scale");
+  const auto pixels = image->Pixels();
+  Check(pixels.size() > 16 && pixels.front() == std::byte{255}, "White background");
+  Check(std::any_of(pixels.begin(), pixels.end(), [](auto b) { return b != std::byte{255}; }), "No diagram ink");
+#endif
+  const DiagramLayout empty;
+  Check(empty.Empty() && empty.ToSvg().empty() && !empty.RenderBitmap().Succeeded(), "Empty export");
+  bool threw = false;
+  try {
+    layout.ToSvg({.scale = 0});
+  } catch (const std::invalid_argument&) {
+    threw = true;
+  }
+  Check(threw, "Invalid scale");
+}
+
+void ViewInteractions() {
+  static std::string selected;
+  static const auto layout = Render("flowchart LR\nA[Open] --> B[Close]");
+  const auto root = []() -> View {
+    return FlatTheme {
+      Column {
+        Diagram(layout)
+          .Zoomable()
+          .OnElementClick([](const DiagramElement& e) { selected = e.id; })
+          .With(Frame{.width = 132.F})
+          .Key("scaled"),
+        Diagram(layout.Document())
+          .Overflow(DiagramOverflow::HorizontalScroll)
+          .With(Frame{.width = 132.F})
+          .Key("scroll"),
+        Diagram("graph TD\nA -->").ErrorMode(DiagramErrorMode::ShowDiagnostics),
+      }.With(CrossAlign(CrossAxisAlignment::Start))
+    };
+  };
+  const Application app(root, {.show_debug_overlay = false});
+  UiTest ui(app, {.viewport = {320, 480}});
+  auto region = ui.Find(UiSelector::Key("scaled")).One().bounds;
+  Check(region.height < ui.Find(UiSelector::Key("scroll")).One().size.height, "Scale and scroll");
+  auto pos =
+      Middle(Find(layout, "A").bounds) * (region.width / layout.MeasuredSize().width) + Point{region.x, region.y};
+  auto tap = [&](Point at) {
+    PointerEvent event{.type = PointerEventType::Down,
+                       .pointer_id = 7,
+                       .position = at,
+                       .device_kind = PointerDeviceKind::Touch,
+                       .changed_button = PointerButton::Primary,
+                       .pressed_buttons = PointerButton::Primary};
+    ui.SendPointer(event);
+    event.type = PointerEventType::Up;
+    event.pressed_buttons = PointerButton::None;
+    ui.SendPointer(event);
+    ui.Pump();
+  };
+  tap(pos);
+  Check(selected == "A", "Scaled hit callback");
+  auto before = ui.CaptureSnapshot();
+  ui.SendScroll({.position = pos, .delta_y = -120});
+  ui.Pump();
+  Check(ui.CaptureSnapshot() != before, "Scroll zoom");
+  selected.clear();
+  tap(Middle(region) + (pos - Middle(region)) * std::exp(.30F));
+  Check(selected == "A", "Zoomed hit callback");
+  ui.SetWindowMetrics({.viewport = {960, 540}});
+  ui.Pump();
+}
+
+void Themes() {
+  static const auto body = []() -> View {
+    return ProvideEnvironment(
+      DiagramStyle{.font_size = 15.F},
+      Column {
+        Diagram("graph LR\nA --> B").Key("base"),
+        Diagram("graph LR\nA --> B").FontSize(30).Key("large"),
+      }
+    );
+  };
+  const Application light([]() -> View { return FlatTheme {body()}; }, {.show_debug_overlay = false});
+  const Application dark([]() -> View { return FlatDarkTheme {body()}; }, {.show_debug_overlay = false});
+  UiTest first(light, {.viewport = {900, 480}});
+  UiTest second(dark, {.viewport = {900, 480}});
+  Check(first.CaptureSnapshot() != second.CaptureSnapshot(), "Theme adaptation");
+  Check(first.Find(UiSelector::Key("large")).One().size.height >
+            first.Find(UiSelector::Key("base")).One().size.height,
+        "Font override");
+}
+
+// UiTest has no platform host to open the preview's compiled SVG icons.
+struct PreviewResources final : PlatformResources {
+  ResourceConfiguration Configuration() const override { return {}; }
+
+  std::optional<InputStream> OpenRead(std::string_view path) override {
+    auto stream = File(PREVIEW_RESOURCES "/" + std::string(path)).OpenRead();
+    if (!stream.Succeeded()) return std::nullopt;
+    return std::move(stream).Value();
+  }
+};
+
+void Preview() {
+  for (const auto source : preview::kSamples) {
+    auto diagram = Render(source);
+    Check(!diagram.ToSvg().empty(), "Preview SVG");
+  }
+  const Application app(preview::Workspace, {.show_debug_overlay = false});
+  UiTest ui(app, {.viewport = {360, 800}, .resource_provider = std::make_shared<PreviewResources>()});
+  Check(ui.Find(UiSelector::Key("diagram")).Exists(), "Missing preview diagram");
+  const auto before = ui.CaptureSnapshot();
+  ui.Find(UiSelector::Key("dark")).Tap();
+  Check(before != ui.CaptureSnapshot(), "Dark toggle");
+  ui.SetWindowMetrics({.viewport = {1024, 768}});
+  ui.Pump();
+  const auto source = ui.Find(UiSelector::Key("source"));
+  Check(source.Exists(), "Missing source panel");
+  const auto grid = ui.Find(UiSelector::Key("grid"));
+  const auto dotted = ui.CaptureSnapshot();
+  grid.Tap();
+  Check(dotted != ui.CaptureSnapshot(), "Grid toggle");
+  const auto expand = ui.Find(UiSelector::Key("expand"));
+  expand.Tap();
+  Check(!source.Exists() && ui.Find(UiSelector::Key("diagram")).Exists(), "Expanded preview");
+  expand.Tap();
+  ui.Find(UiSelector::Key("edit")).Tap();
+  const auto editor = ui.Find(UiSelector::Key("editor"));
+  ui.Pump();
+  Check(editor.One().focused, "Edit did not focus the input");
+  editor.ReplaceText("invalid");
+  Check(ui.Find(UiSelector::Key("diagnostic")).Exists(), "Missing live diagnostic");
+  editor.ReplaceText("sequenceDiagram\nAlice->>Bob: Hi");
+  Check(ui.Find(UiSelector::Key("diagram")).Exists(), "Live preview did not recover");
+  ui.Find(UiSelector::Key("edit")).Tap();
+  Check(ui.Find(UiSelector::Key("listing")).Exists(), "Missing formatted source");
+  ui.Find(UiSelector::Key("reset")).Tap();
+  Check(ui.Find(UiSelector::Text("flowchart TD")).Exists(), "Reset source");
+  ui.SetWindowMetrics({.viewport = {360, 800}});
+  ui.Pump();
+  ui.Find(UiSelector::Key("edit")).Tap();
+  ui.SetWindowMetrics({.viewport = {360, 480}});
+  ui.Pump();
+  Check(editor.One().focused && editor.One().in_viewport, "Compact editor focus");
+  editor.ReplaceText("flowchart TD\nA --> B" + std::string(201, '\n'));
+  ui.Find(UiSelector::Key("edit")).Tap();
+  Check(ui.Find(UiSelector::Key("diagram")).One().in_viewport, "Return to compact canvas");
+}
+
+#if !defined(__ANDROID__)
+[[huxerui::composable]] View EncodeButton(std::function<Task<void>()> encode) {
+  auto scope = UseTaskScope();
+  return Button("Encode").OnClick([scope, encode] { scope.Launch(encode); }).Key("encode");
+}
+
+struct EncodingTest {
+  inline static Bytes png, jpeg;
+  inline static bool done = false;
+  inline static std::string error;
+
+  static View Root() {
+    return EncodeButton([]() -> Task<void> {
+      try {
+        auto bitmap = Render("sequenceDiagram\nA->>B: Ping").RenderBitmap();
+        Check(bitmap.Succeeded(), "Sequence bitmap");
+        png = co_await bitmap->EncodeAsync({.format = ImageFormat::Png});
+        jpeg = co_await bitmap->EncodeAsync({.format = ImageFormat::Jpeg, .jpeg_quality = 90});
+      } catch (const std::exception& ex) {
+        error = ex.what();
+      }
+      done = true;
+    });
+  }
+
+  Application app{Root, {.show_debug_overlay = false}};
+  UiTest ui{app};
+
+  EncodingTest() { ui.Find(UiSelector::Key("encode")).Tap(); }
+
+  void Verify() const {
+    Check(error.empty(), error);
+    Check(png.size() > 32 && png[0] == std::byte{137} && png[1] == std::byte{'P'} && png[2] == std::byte{'N'} &&
+              png[3] == std::byte{'G'},
+          "PNG signature");
+    Check(
+        jpeg.size() > 32 && jpeg[0] == std::byte{255} && jpeg[1] == std::byte{216} && jpeg.back() == std::byte{217},
+        "JPEG signature");
+  }
+};
+
+#if !defined(__EMSCRIPTEN__)
+void Encoders() {
+  EncodingTest test;
+  test.ui.PumpUntil([] { return EncodingTest::done; }, {.timeout = std::chrono::seconds(120)});
+  test.Verify();
+}
+#endif
+#endif
+}  // namespace
+
+#if defined(__EMSCRIPTEN__)
+// Return control to the browser between frames so image encoding can complete.
+extern "C" EMSCRIPTEN_KEEPALIVE int pollEncoding() {
+  try {
+    static EncodingTest test;
+    test.ui.Pump();
+    if (!test.done) return -1;
+    test.Verify();
+    std::cout << "PASS Encoders" << std::endl;
+    return 0;
+  } catch (const std::exception& ex) {
+    std::cerr << "FAIL Encoders " << ex.what() << std::endl;
+    return 1;
+  }
+}
+#endif
+
+int main() {
+  int failures = 0;
+  auto run = [&](const char* test, auto function) {
+    try {
+      function();
+      std::cout << "PASS " << test << std::endl;
+    } catch (const std::exception& e) {
+      std::cerr << "FAIL " << test << " " << e.what() << std::endl;
+      ++failures;
+    }
+  };
+  run("Flowcharts", Flowcharts);
+  run("Sequences", Sequences);
+  run("Classes", Classes);
+  run("Diagnostics", Diagnostics);
+  run("CacheAndExport", CacheAndExport);
+  run("ViewInteractions", ViewInteractions);
+  run("Themes", Themes);
+  run("Preview", Preview);
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+  run("Encoders", Encoders);
+#endif
+  return failures ? 1 : 0;
+}

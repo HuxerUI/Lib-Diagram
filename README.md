@@ -1,0 +1,245 @@
+# Lib-Diagram
+
+Lib-Diagram is a C++20 library for rendering Mermaid flowcharts, sequence diagrams and UML class diagrams in
+[HuxerUI](https://github.com/HuxerUI/HuxerUI). Embed a native `Diagram` view, inspect elements by their source
+ranges, or export a complete diagram as SVG, PNG or JPEG. Parsing and automatic layout run in C++ and require
+no WebView, JavaScript diagram engine or external rendering service.
+
+![Document review workflow with approval and revision paths](docs/flowchart.svg)
+
+## Integration
+
+Use CMake 3.20 or later with a HuxerUI SDK and a C++20 compiler, or use `mcpp` with C++23 modules.
+The library target is `HuxerUI::Diagram`. Its public API lives in `huxerui::diagram`.
+No application installation hook or platform plugin is required.
+
+### CMake (Git tag)
+
+After `huxerui_add_app(...)`, replace `my_app` with your application target and set `LIB_DIAGRAM_TAG` to
+the [release tag](https://github.com/HuxerUI/Lib-Diagram/tags) you want to use.
+
+```cmake
+huxerui_use_library(my_app
+    TARGET HuxerUI::Diagram
+    URL "https://github.com/HuxerUI/Lib-Diagram.git"
+    TAG "${LIB_DIAGRAM_TAG}"
+)
+```
+
+### CMake (Git commit)
+
+To pin a revision between releases, use the following call instead. Set `LIB_DIAGRAM_COMMIT` to the full
+40-character commit SHA.
+
+```cmake
+huxerui_use_library(my_app
+    TARGET HuxerUI::Diagram
+    URL "https://github.com/HuxerUI/Lib-Diagram.git"
+    COMMIT "${LIB_DIAGRAM_COMMIT}"
+)
+```
+
+### mcpp (C++23 modules)
+
+Declare the dependency in `mcpp.toml`.
+
+```toml
+[dependencies]
+huxerui.diagram = "0.1.0"
+```
+
+The [module interface](modules/diagram.cppm) exports the same public types as the C++ headers.
+
+```cpp
+import huxerui;
+import huxerui.diagram;
+```
+
+## Quick start
+
+Pass UTF-8 Mermaid source directly to `Diagram`. For diagrams embedded in Markdown, pass the contents of the
+code block without its opening and closing fences.
+
+```cpp
+#include <huxerui/diagram.h>
+#include <huxerui/huxerui.h>
+
+using namespace huxerui;
+using namespace huxerui::diagram;
+
+View ReviewFlow() {
+  return Diagram(R"(flowchart LR
+    Draft([Draft]) --> Review{Review}
+    Review -->|Approved| Publish([Publish])
+    Review -->|Changes| Edit[Edit]
+    Edit --> Review)")
+    .FontSize(15.F)
+    .Overflow(DiagramOverflow::ScaleDown)
+    .Zoomable()
+    .Key("review");
+}
+```
+
+Use the constructor that matches the data your application already owns.
+
+| Constructor | Behavior |
+| --- | --- |
+| `Diagram(source)` | Copies the source and handles parsing, measurement and rendering during composition. |
+| `Diagram(document)` | Reuses a parsed document and resolves typography, spacing and colors for the current view. |
+| `Diagram(layout)` | Reuses the measured geometry and palette, so the view and exported files share the same scene. |
+
+## Supported diagrams
+
+| Family | Mermaid syntax | Supported features |
+| --- | --- | --- |
+| Flowchart | `flowchart`, `graph` | TB, TD, BT, LR and RL directions, node shapes, grouped and chained links, labels, markers, cycles, self-loops and nested subgraphs |
+| Sequence | `sequenceDiagram` | Actors, participants, aliases, messages, replies, self-messages, numbering, activations, notes and nested `loop`, `alt`, `opt`, `par`, `critical` and `rect` blocks |
+| Class | `classDiagram`, `classDiagram-v2` | Members, visibility, generics, annotations, inheritance, realization, dependencies, aggregation, composition, multiplicities, notes and namespaces |
+
+| Sequence diagram | Class diagram |
+| --- | --- |
+| ![Book search with alternative responses](docs/sequence.svg) | ![Catalog and book classes](docs/class.svg) |
+
+Lib-Diagram implements a subset of Mermaid. Basic `style`, `classDef` and class assignments support fill,
+stroke, stroke width and text color. HTML, JavaScript actions, advanced CSS, external resources, Mermaid
+configuration directives and PlantUML syntax are outside this subset. Text metrics and routing can differ
+from Mermaid.js.
+
+## Native view
+
+### Appearance and navigation
+
+The view inherits typography and semantic colors from the active HuxerUI theme. Use `DiagramStyle::FromTheme`
+to customize a style, then apply it with `.Style(...)` or provide it to a subtree with `ProvideEnvironment`.
+Set component options before general view modifiers such as `.With(...)` and `.Key(...)`.
+
+- `.NodeSpacing(...)` sets the gap between peers or sequence participants. `.RankSpacing(...)` controls the
+  distance between graph layers.
+- `.Overflow(DiagramOverflow::ScaleDown)` fits oversized diagrams while preserving their aspect ratio.
+  `HorizontalScroll` and `Clip` retain the original scale.
+- `.Zoomable()` enables wheel and pinch zoom from 1× to 12× and drag navigation. Panning and zooming affect
+  the viewport only. Export always includes the entire diagram.
+
+### Element selection
+
+`.OnElementClick(...)` receives the selected `DiagramElement`. Its `source_range` identifies the original
+statement using a half-open range of UTF-8 byte offsets. Copy the element or range to retain it after the
+callback. The [preview](examples/preview/src/preview.cpp) uses these offsets to highlight the source line.
+
+For custom interactions, use `DiagramLayout::Elements()` and `HitTest(point)`. Bounds and hit-test coordinates
+are in unscaled device-independent pixels (DIPs) from the top-left corner of the padded layout.
+
+## Layout and export
+
+`ParseMermaid` creates an immutable `DiagramDocument` and can run on a worker thread. `LayoutDiagram` measures
+labels and positions nodes, connectors and messages. Check the result before displaying or exporting it.
+
+```cpp
+Result<DiagramLayout, DiagramDiagnostic> RequestLayout(TextMeasurer& measurer) {
+  auto document = ParseMermaid(R"(sequenceDiagram
+    Client->>Server: Request
+    Server-->>Client: Reply)");
+  return LayoutDiagram(document, {.font_size = 16.F}, &measurer);
+}
+```
+
+In a composable, call `RequestLayout(UseTextMeasurer())`. On success, pass `result.Value()` to both
+`Diagram` and the export function. On failure, `result.Error()` contains the diagnostic and source range.
+
+### SVG, PNG and JPEG
+
+`ToSvg()` returns standalone SVG with selectable text and a logical `viewBox`. `RenderBitmap(2.F)` produces
+two physical pixels per DIP. The same bitmap can be saved in both raster formats.
+
+```cpp
+Task<bool> ExportDiagram(DiagramLayout layout, File svg, File png, File jpeg) {
+  if (layout.Empty()) co_return false;
+  if (!co_await svg.WriteStringAsync(layout.ToSvg())) co_return false;
+
+  auto bitmap = layout.RenderBitmap(2.F);
+  if (!bitmap.Succeeded()) co_return false;
+  if (!co_await bitmap->SaveAsync(png, {.format = ImageFormat::Png})) co_return false;
+  co_return co_await bitmap->SaveAsync(jpeg, {
+    .format = ImageFormat::Jpeg,
+    .jpeg_quality = 92,
+    .jpeg_background = Color::White(),
+  });
+}
+```
+
+Launch export tasks from an event callback using `TaskScope` and handle encoder exceptions. For large
+diagrams, check `MeasuredSize()` and the requested pixel scale before allocating a bitmap.
+
+- PNG preserves transparency. JPEG composites transparent pixels against `jpeg_background`.
+- Use `Bitmap::EncodeAsync` for in-memory output or `DiagramLayout::ToDrawing()` for composition with
+  other HuxerUI drawing commands.
+- SVG text uses fonts available to the viewer. Choose a bitmap when exact glyph appearance matters.
+
+### Diagnostics and caching
+
+`DiagramDocument::Diagnostics()` exposes parser warnings and errors. A parse error prevents layout.
+For views built from text or a document, `.ErrorMode(...)` selects `FallbackSource`, `ShowDiagnostics` or
+`Empty`. Invalid UTF-8 and oversized input produce diagnostic text unless `Empty` is selected.
+
+`DiagramParseOptions` defaults to 128 KiB of source, 256 nodes or participants, 512 expanded edges or message
+rows and 16 nesting levels. Pass custom limits to `ParseMermaid` or `.ParseWith(...)`. Limits must be positive.
+
+Each view caches its most recent document and layout by default. Share a `DiagramCache` with `.Cache(...)` to
+reuse work across views on the same UI thread. Clear the cache when installed fonts or the text measurement
+service change.
+
+## Headers and API overview
+
+| Header | Public API |
+| --- | --- |
+| [`<huxerui/diagram.h>`](include/huxerui/diagram.h) | `Diagram`, `DiagramStyle`, `DiagramOverflow`, `DiagramErrorMode` and the parsing and layout APIs |
+| [`<huxerui/diagram/document.h>`](include/huxerui/diagram/document.h) | `ParseMermaid`, `DiagramDocument`, `DiagramParseOptions`, `DiagramDiagnostic` and `DiagramSourceRange` |
+| [`<huxerui/diagram/layout.h>`](include/huxerui/diagram/layout.h) | `LayoutDiagram`, `DiagramLayout`, `DiagramLayoutOptions`, `DiagramPalette`, `DiagramElement`, `DiagramSvgOptions` and `DiagramCache` |
+
+## Platform support
+
+Windows, Linux, macOS, Android, iOS and Web (Emscripten) share the C++ parser, layout engine and export API.
+HuxerUI provides text measurement, painting and bitmap encoding. Use and release each layout on its measuring
+thread. Android and Web require a live application host on the application thread for platform text measurement
+and rasterization.
+
+## Preview and tests
+
+Run the [interactive preview](examples/preview) from the repository root. Replace `windows` with `linux`,
+`macos`, `android`, `ios` or `web` for the target platform.
+
+```sh
+huxerui run windows -e preview
+```
+
+Choose a [sample](examples/preview/src/samples.h), edit the source and select **Export** to save the current
+diagram. The preview grid stays out of exported files. On Web, a separate **Save** action opens the browser
+picker after encoding.
+
+### Running the test suite
+
+With `HUXERUI_HOME` set to the SDK directory, run the desktop tests in a configured compiler shell.
+
+```sh
+cmake -S . -B build/tests -G Ninja -DCMAKE_BUILD_TYPE=Release -DHUXERUI_DIAGRAM_BUILD_TESTS=ON
+cmake --build build/tests
+ctest --test-dir build/tests --output-on-failure
+```
+
+The [test suite](tests) covers parsing, layout, source ranges, diagnostics, hit testing, caching, image
+encoding and preview interactions.
+
+- **Web** uses Emscripten, Node.js and a Chromium browser. Configure the standalone test project with
+  `emcmake cmake -S tests -B build/web-tests -G Ninja -DCMAKE_BUILD_TYPE=Release`, then build and run
+  CTest in `build/web-tests`. Set `DIAGRAM_NODE` and `DIAGRAM_BROWSER` if discovery fails.
+- **Android** uses the NDK toolchain for the target ABI. Copy `diagram_tests` and its adjacent
+  `diagram_tests.resources` directory to the same folder on the device or emulator. Run `./diagram_tests`
+  from that folder in `adb shell`. The shell suite uses the `UiTest` reference measurer. Use the preview
+  to exercise native bitmap export.
+
+## License
+
+Lib-Diagram is distributed under the [MIT License](LICENSE). The parser adapts code from `imgui_rich_md`.
+Graph layout adapts the Dagre port in `mermaid.cpp`. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+for source revisions, attribution and license texts to retain when redistributing the library.
+The HuxerUI SDK carries its own license and Unicode data notices. The preview's Gradle Wrapper is Apache-2.0.

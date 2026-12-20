@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="348.10352" height="423.45001" viewBox="0 0 348.10352 423.45001" stroke-linejoin="round" stroke-linecap="round">
+<rect width="100%" height="100%" fill="rgb(255,255,255)"/>
+<rect x="16.5" y="229.66" width="315.10352" height="154.03999" rx="4.9000001" fill="rgb(235,240,249)" fill-opacity="0.56" stroke="rgb(157,175,202)" stroke-width="1"/>
+<rect x="16.5" y="229.66" width="30.023438" height="32.900002" rx="4.2000003" fill="rgb(238,244,255)" stroke="rgb(157,175,202)" stroke-width="1"/>
+<text xml:space="preserve" x="23.5" y="251.90688" font-size="14" font-weight="600" font-family="sans-serif" fill="rgb(51,87,185)">alt</text>
+<text xml:space="preserve" x="55.623436" y="251.90688" font-size="14" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Matches</text>
+<path d="M16.5 306.67999L331.60352 306.67999" fill="none" stroke="rgb(157,175,202)" stroke-width="1" stroke-dasharray="5 5"/>
+<text xml:space="preserve" x="30.5" y="328.92688" font-size="14" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Empty</text>
+<path d="M63.073242 83.300003L63.073242 229.66" fill="none" stroke="rgb(157,175,202)" stroke-width="1.3" stroke-dasharray="5 5"/>
+<path d="M63.073242 262.56L63.073242 306.67999" fill="none" stroke="rgb(157,175,202)" stroke-width="1.3" stroke-dasharray="5 5"/>
+<path d="M63.073242 339.58002L63.073242 406.79999" fill="none" stroke="rgb(157,175,202)" stroke-width="1.3" stroke-dasharray="5 5"/>
+<path d="M70.073242 23.800003L70.039536 24.486122L69.938736 25.165634L69.771828 25.831997L69.540398 26.478786L69.246689 27.099781L68.893532 27.688995L68.484314 28.240757L68.022987 28.749752L67.513992 29.211075L66.962234 29.620293L66.373016 29.973454L65.752029 30.267159L65.105232 30.498585L64.438873 30.665501L63.759361 30.766296L63.073242 30.800003L62.387123 30.766296L61.707611 30.665501L61.041248 30.498585L60.394459 30.267159L59.773464 29.97345L59.18425 29.620289L58.632488 29.211075L58.123493 28.749752L57.66217 28.240757L57.252953 27.688995L56.899792 27.099781L56.606087 26.478786L56.37466 25.831997L56.207745 25.165634L56.106949 24.486122L56.073242 23.800003L56.106949 23.113884L56.207745 22.434368L56.37466 21.768009L56.606087 21.12122L56.899796 20.500225L57.252956 19.911011L57.66217 19.359249L58.123497 18.850258L58.632488 18.388931L59.184254 17.979713L59.773464 17.626556L60.394459 17.332848L61.041252 17.101418L61.707611 16.934509L62.387123 16.83371L63.073242 16.800003L63.759365 16.83371L64.438873 16.934509L65.10524 17.101425L65.752029 17.332848L66.373016 17.626556L66.962234 17.979713L67.513992 18.388931L68.022995 18.850258L68.484314 19.359253L68.893532 19.911011L69.246689 20.500229L69.540398 21.12122L69.771828 21.768013L69.938736 22.434372L70.039536 23.113884Z" fill="rgb(238,244,255)" stroke="rgb(83,116,191)" stroke-width="1.6"/>
+<path d="M63.073242 30.800003L63.073242 44.800003" fill="none" stroke="rgb(83,116,191)" stroke-width="1.5"/>
+<path d="M53.273243 36.400002L72.873245 36.400002" fill="none" stroke="rgb(83,116,191)" stroke-width="1.5"/>
+<path d="M54.673241 54.600006L63.073242 44.800003L71.473244 54.600006" fill="none" stroke="rgb(83,116,191)" stroke-width="1.5"/>
+<text xml:space="preserve" x="41" y="76.146881" font-size="14" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Reader</text>
+<path d="M167.28809 83.300003L167.28809 406.79999" fill="none" stroke="rgb(157,175,202)" stroke-width="1.3" stroke-dasharray="5 5"/>
+<rect x="131.14648" y="44.800003" width="72.283203" height="38.5" rx="7.7000003" fill="rgb(238,244,255)" stroke="rgb(83,116,191)" stroke-width="1.4"/>
+<text xml:space="preserve" x="145.14648" y="69.846878" font-size="14" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Library</text>
+<path d="M282.69238 83.300003L282.69238 406.79999" fill="none" stroke="rgb(157,175,202)" stroke-width="1.3" stroke-dasharray="5 5"/>
+<rect x="244.28125" y="44.800003" width="76.822266" height="38.5" rx="7.7000003" fill="rgb(238,244,255)" stroke="rgb(83,116,191)" stroke-width="1.4"/>
+<text xml:space="preserve" x="258.28125" y="69.846878" font-size="14" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Catalog</text>
+<rect x="162.24808" y="129.52" width="10.08" height="242.28" rx="1.4" fill="rgb(238,244,255)" stroke="rgb(83,116,191)" stroke-width="1.4"/>
+<rect x="277.6524" y="173.64001" width="10.08" height="44.120003" rx="1.4" fill="rgb(238,244,255)" stroke="rgb(83,116,191)" stroke-width="1.4"/>
+<path d="M63.073242 129.52L167.28809 129.52" fill="none" stroke="rgb(75,94,128)" stroke-width="1.5"/>
+<path d="M167.28809 129.52L157.76808 124.95041L157.76808 134.0896Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
+<text xml:space="preserve" x="84.268555" y="120.54688" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Find book</text>
+<path d="M167.28809 173.64001L282.69238 173.64001" fill="none" stroke="rgb(75,94,128)" stroke-width="1.5"/>
+<path d="M282.69238 173.64001L273.17236 169.0704L273.17236 178.20961Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
+<text xml:space="preserve" x="181.28809" y="164.66689" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Search by title</text>
+<path d="M282.69238 217.76001L167.28809 217.76001" fill="none" stroke="rgb(75,94,128)" stroke-width="1.5" stroke-dasharray="5 5"/>
+<path d="M167.28809 217.76001L176.80809 222.32961L176.80809 213.19041Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
+<text xml:space="preserve" x="203.37842" y="208.78688" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Results</text>
+<path d="M167.28809 294.78003L63.073242 294.78003" fill="none" stroke="rgb(75,94,128)" stroke-width="1.5" stroke-dasharray="5 5"/>
+<path d="M63.073242 294.78003L72.593246 299.34961L72.593246 290.21042Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
+<text xml:space="preserve" x="88.834961" y="285.80688" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Book list</text>
+<path d="M167.28809 371.79999L63.073242 371.79999" fill="none" stroke="rgb(75,94,128)" stroke-width="1.5" stroke-dasharray="5 5"/>
+<path d="M63.073242 371.79999L72.593246 376.36963L72.593246 367.23041Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
+<text xml:space="preserve" x="77.524902" y="362.8269" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Suggestions</text>
+</svg>

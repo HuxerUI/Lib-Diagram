@@ -1,0 +1,153 @@
+// Adapted from imgui_rich_md. Copyright (c) 2022-2026 Pascal Thomet. MIT, see THIRD_PARTY_NOTICES.md.
+#pragma once
+
+#include <huxerui/color.h>
+#include <huxerui/diagram/document.h>
+
+#include <map>
+#include <optional>
+#include <utility>
+#include <vector>
+
+namespace huxerui::diagram::detail {
+
+enum class NodeShape {
+  Rect,
+  Rounded,
+  Stadium,
+  Subroutine,
+  Cylinder,
+  Circle,
+  DoubleCircle,
+  Diamond,
+  Hexagon,
+  Parallelogram,
+  ParallelogramAlt,
+  Trapezoid,
+  TrapezoidAlt,
+  Asymmetric,
+  Note
+};
+enum class LineStyle { Solid, Dotted, Thick, Invisible };
+enum class EdgeEnd { None, Arrow, Circle, Cross };
+enum class Marker { None, Triangle, Diamond, DiamondFilled, Arrow, Lollipop };
+enum class SequenceArrow { None, Filled, Open, Cross };
+
+struct ClassLine {
+  std::string text;
+  bool isStatic = false, isAbstract = false;
+};
+
+struct Node {
+  std::string id, label;
+  NodeShape shape = NodeShape::Rect;
+  int subgraph = -1;
+  std::vector<std::vector<ClassLine>> compartments;
+  DiagramSourceRange range;
+};
+
+struct Edge {
+  int src = 0, dst = 0;
+  std::string label;
+  EdgeEnd start = EdgeEnd::None, end = EdgeEnd::Arrow;
+  LineStyle style = LineStyle::Solid;
+  int srcBox = -1, dstBox = -1;
+  DiagramSourceRange range;
+};
+
+struct Subgraph {
+  std::string id, title;
+  int parent = -1;
+  bool hasDirection = false, vertical = true, reversed = false;
+  DiagramSourceRange range;
+};
+
+struct NodeStyle {
+  std::optional<Color> fill, stroke, text;
+  std::optional<float> width;
+  void Merge(const NodeStyle& other);
+};
+
+struct Graph {
+  bool vertical = true, reversed = false;
+  std::vector<Node> nodes;
+  std::vector<Edge> edges;
+  std::vector<Subgraph> subgraphs;
+  std::map<std::string, NodeStyle> definitions, styles;
+  std::map<std::string, std::vector<std::string>> classes;
+  DiagramSourceRange current;
+  DiagramParseOptions limits;
+  NodeStyle Style(const std::string& id) const;
+};
+
+struct Relation {
+  Marker markerSrc = Marker::None, markerDst = Marker::None;
+  bool dashed = false;
+  std::string cardinalitySrc, cardinalityDst;
+};
+
+struct SequenceRow {
+  bool isNote = false;
+  int src = 0, dst = 0;
+  bool dashed = false;
+  SequenceArrow arrowStart = SequenceArrow::None, arrowEnd = SequenceArrow::Filled;
+  int number = 0;
+  std::vector<int> over;
+  int notePlacement = 0;
+  std::string text;
+  DiagramSourceRange range;
+};
+
+struct SequenceFrame {
+  std::string kind, label;
+
+  std::optional<Color> color;
+  int depth = 0;
+  DiagramSourceRange range;
+};
+
+struct FrameEvent {
+  enum class Kind { Begin, Section, End };
+  Kind kind;
+  std::size_t row;
+  int frame;
+  std::string label;
+};
+
+struct SequenceActivation {
+  int participant = 0;
+  int startRow = -1, endRow = -1;
+};
+
+struct Sequence {
+  std::size_t maxParticipants = 0;
+  std::vector<std::string> participantIds, participantLabels;
+  std::vector<DiagramSourceRange> ranges;
+  std::vector<bool> participantIsActor;
+  std::vector<SequenceRow> rows;
+  std::vector<SequenceFrame> frames;
+  std::vector<FrameEvent> events;
+  std::vector<SequenceActivation> activations;
+  DiagramSourceRange current;
+};
+
+struct Model {
+  std::string source;
+  DiagramType kind = DiagramType::Unknown;
+  Graph graph;
+  std::vector<Relation> relations;
+  Sequence sequence;
+  std::vector<DiagramDiagnostic> diagnostics;
+};
+
+struct DocumentAccess {
+  static const Model& Get(const DiagramDocument& doc) { return *doc.data_; }
+
+  static DiagramDocument Make(std::shared_ptr<const Model> data) { return DiagramDocument(std::move(data)); }
+};
+
+void Parse(Model& model);
+void ReadStyle(Model& model, std::string_view statement);
+std::optional<Color> ParseColor(std::string_view text);
+
+}  // namespace huxerui::diagram::detail

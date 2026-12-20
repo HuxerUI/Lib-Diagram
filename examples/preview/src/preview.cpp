@@ -1,0 +1,505 @@
+#include "preview.h"
+
+#include "samples.h"
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <functional>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include <app_resources.h>
+
+#include <huxerui/diagram.h>
+#include <huxerui/huxerui.h>
+
+using namespace huxerui;
+using namespace huxerui::diagram;
+
+namespace preview {
+namespace {
+
+namespace icons = app::images;
+
+TextStyle Label(float size, Color color, FontWeight weight = FontWeight::Medium) {
+  return {Font::System(size).WithWeight(weight), color};
+}
+
+ThemeDefinition PreviewTheme(bool dark) {
+  auto theme = dark ? FlatDarkThemeSpec() : FlatLightThemeSpec();
+  auto& c = theme.colors;
+  c.background = dark ? Color::Rgb(17, 19, 28) : Color::Rgb(244, 245, 250);
+  c.surface = dark ? Color::Rgb(27, 30, 42) : Color::White();
+  c.on_surface = dark ? Color::Rgb(239, 240, 251) : Color::Rgb(29, 33, 52);
+  c.on_surface_variant = dark ? Color::Rgb(168, 175, 198) : Color::Rgb(99, 107, 132);
+  c.outline = dark ? Color::Rgb(54, 59, 77) : Color::Rgb(224, 227, 237);
+  c.primary = dark ? Color::Rgb(174, 164, 255) : Color::Rgb(91, 72, 211);
+  c.primary_container = dark ? Color::Rgb(50, 46, 83) : Color::Rgb(239, 237, 255);
+  c.secondary = dark ? Color::Rgb(104, 223, 194) : Color::Rgb(14, 128, 108);
+
+  auto definition = FlatThemeDefinition(theme);
+  auto tabs = SegmentedButtonStyle::Default();
+  tabs.background = c.background;
+  tabs.border = {Color::Transparent(), 0.F};
+  tabs.selected_background = c.primary_container;
+  tabs.selected_border = tabs.border;
+  tabs.label_style = Label(13.F, c.on_surface_variant, FontWeight::SemiBold);
+  tabs.selected_label = c.primary;
+  tabs.icon_size = 16.F;
+  tabs.icon_spacing = 6.F;
+  tabs.minimum_height = 36.F;
+  tabs.padding = EdgeInsets::Symmetric(10.F, 8.F);
+  definition.Set(tabs);
+
+  auto icon = IconButtonStyle::Default();
+  icon.foreground = c.on_surface_variant;
+  icon.icon_size = 18.F;
+  icon.corner_radius = 8.F;
+  definition.Set(icon);
+
+  auto field = TextFieldStyle::Default();
+  field.show_label = false;
+  field.text_style = {Font::Monospace(14.F), c.on_surface};
+  field.selection = c.primary_container;
+  field.caret = c.primary;
+  field.border_width = field.focused_border_width = 0.F;
+  field.padding = EdgeInsets::All(16.F);
+  definition.Set(field);
+  return definition;
+}
+
+View Glyph(const ImageResource& icon, Color tint, float size = 18.F) {
+  return Image(icon).Tint(tint).With(Frame{.width = size, .height = size});
+}
+
+View Rule(Color color) {
+  return Row {}.With(Frame{.height = 1.F}, Background(color));
+}
+
+View Panel(View heading, View body, View footer, const ColorScheme& colors) {
+  return Column {
+    std::move(heading),
+    Rule(colors.outline),
+    std::move(body).With(Grow()),
+    Rule(colors.outline),
+    std::move(footer),
+  }.With(
+    CrossAlign(CrossAxisAlignment::Stretch),
+    Background(colors.surface),
+    Border{colors.outline},
+    CornerRadius(14.F),
+    ClipChildren()
+  );
+}
+
+struct Format {
+  const char* label;
+  const char* extension;
+  const char* mime;
+};
+
+constexpr std::array<Format, 3> kFormats = {{
+    {"SVG", "svg", "image/svg+xml"},
+    {"PNG", "png", "image/png"},
+    {"JPEG", "jpg", "image/jpeg"},
+}};
+
+struct Prepared {
+  DiagramLayout layout;
+  std::size_t format;
+  File file;
+
+  Prepared(DiagramLayout diagram, std::size_t type, File path)
+      : layout(std::move(diagram)), format(type), file(std::move(path)) {}
+
+  ~Prepared() { file.Delete(); }
+};
+
+Task<std::shared_ptr<Prepared>> Prepare(DiagramLayout layout, std::size_t format, Color background) {
+  const auto folder = UseApplication().Directories().temporary_directory;
+  const auto id = std::chrono::steady_clock::now().time_since_epoch().count();
+  auto file = folder.Child("diagram-" + std::to_string(id) + "." + kFormats[format].extension);
+  auto output = std::make_shared<Prepared>(layout, format, file);
+  bool written = false;
+  if (format == 0) {
+    written = co_await file.WriteStringAsync(layout.ToSvg({.background = background}));
+  } else {
+    const auto size = layout.MeasuredSize();
+    if (size.width * size.height > 4000000.F || std::max(size.width, size.height) > 8192.F) {
+      throw std::runtime_error("This diagram is too large for a 2x bitmap. Try SVG.");
+    }
+    auto bitmap = layout.RenderBitmap(2.F, background);
+    if (!bitmap.Succeeded()) throw std::runtime_error("Could not render the diagram.");
+    const ImageEncodeOptions options{.format = format == 1 ? ImageFormat::Png : ImageFormat::Jpeg};
+    written = co_await bitmap->SaveAsync(file, options);
+  }
+  if (!written) throw std::runtime_error("Could not prepare the file.");
+  co_return output;
+}
+
+[[huxerui::composable]] View ExportButton(DiagramLayout layout) {
+  const auto tasks = UseTaskScope();
+  const auto picker = UseService<FilePicker>();
+  const auto menu = UseMenu();
+  const auto target = UseViewHandle();
+  const auto toast = UseToast();
+  const auto background = UseTheme().colors.surface;
+  auto busy = UseState(false);
+  auto prepared = UseState(std::shared_ptr<Prepared>{});
+  const std::shared_ptr<Prepared> output = prepared;
+  const bool ready = output && output->layout == layout;
+  const bool enabled = picker->CanSaveFiles() && !layout.Empty() && !busy;
+
+  auto save = [=](std::size_t format) {
+    busy = true;
+    tasks.Launch([=]() -> Task<void> {
+      try {
+        auto file = output;
+        if (!ready || file->format != format) {
+          file = co_await Prepare(layout, format, background);
+#ifdef __EMSCRIPTEN__
+          // The browser needs a fresh user gesture after the asynchronous encoding step.
+          prepared = file;
+          busy = false;
+          co_return;
+#endif
+        }
+        const auto type = kFormats[format];
+        const SaveFileOptions options{
+            .suggested_name = std::string("diagram.") + type.extension,
+            .filter = {.name = "Diagram", .extensions = {type.extension}, .content_types = {type.mime}},
+        };
+        if (co_await picker->SaveFileAsync(file->file, options)) toast.Show("Diagram exported");
+        prepared = std::shared_ptr<Prepared>{};
+      } catch (const std::exception& error) {
+        toast.Show(std::string(error.what()));
+      }
+      busy = false;
+    });
+  };
+
+  const std::string label = busy ? "Working…" : ready ? std::string("Save ") + kFormats[output->format].label : "Export";
+  return Row {
+    Glyph(icons::download, Color::White(), 16.F),
+    Text(label).Style(Label(13.F, Color::White(), FontWeight::SemiBold)),
+    ready || busy ? View{} : Glyph(icons::down, Color::White(), 14.F),
+  }.With(
+    CrossAlign(CrossAxisAlignment::Center),
+    Spacing(7.F),
+    Padding(EdgeInsets::Symmetric(13.F, 10.F)),
+    Background(enabled ? Color::Rgb(99, 81, 224) : Color::Rgb(140, 143, 164)),
+    CornerRadius(9.F),
+    PointerCursor(PointerCursorKind::Hand),
+    Semantics{.role = SemanticRole::Button, .label = label},
+    Enabled{enabled},
+    target
+  ).OnClick([=] {
+    if (ready) {
+      save(output->format);
+      return;
+    }
+    menu.Show(target, {
+      MenuItem("SVG", [save] { save(0); }),
+      MenuItem("PNG  ·  2×", [save] { save(1); }),
+      MenuItem("JPEG  ·  2×", [save] { save(2); }),
+    });
+  }).Key("export");
+}
+
+[[huxerui::composable]] View Toolbar(State<bool> dark, State<std::size_t> sample,
+                                   std::function<void(std::size_t)> load, DiagramLayout layout) {
+  const auto& c = UseTheme().colors;
+  const bool wide = UseViewportClass() == ViewportClass::Expanded;
+  const auto tabs = [&] {
+    return SegmentedButton(std::vector<SegmentedButtonItem>{
+      {icons::flow, "Flowchart"},
+      {icons::sequence, "Sequence"},
+      {icons::model, "Class"},
+    }, sample)
+      .OnChanged(load)
+      .With(Background(c.background), CornerRadius(11.F), Padding(3.F))
+      .Key("samples");
+  };
+  return Column {
+    Row {
+      Image(icons::brand).With(Frame{.width = 36.F, .height = 36.F}),
+      Text("Lib-Diagram").Style(Label(wide ? 19.F : 17.F, c.on_surface, FontWeight::Bold)),
+      Spacer(),
+      wide ? tabs() : View{},
+      wide ? Spacer() : View{},
+      IconButton(dark ? icons::sun : icons::moon, "Toggle theme")
+        .OnClick([dark] { dark = !dark; })
+        .With(Tooltip(dark ? "Light theme" : "Dark theme"))
+        .Key("dark"),
+      ExportButton(layout),
+    }.With(CrossAlign(CrossAxisAlignment::Center), Spacing(8.F)),
+    wide ? View{} : tabs(),
+  }.With(
+    CrossAlign(CrossAxisAlignment::Stretch),
+    Spacing(12.F),
+    Padding(EdgeInsets::Symmetric(wide ? 24.F : 14.F, wide ? 15.F : 12.F)),
+    Background(c.surface)
+  );
+}
+
+// Color statement prefixes and connectors without interpreting or rewriting the source.
+AttributedText SourceLine(std::string_view line, const ColorScheme& c) {
+  const auto start = line.find_first_not_of(" \t");
+  if (start == line.npos) return AttributedText(" ");
+  if (line.substr(start).starts_with("%%")) {
+    return AttributedText{TextSpan(std::string(line)).Style({.foreground = c.on_surface_variant})};
+  }
+  const auto end = std::min(line.find_first_of(" \t[({-:", start), line.size());
+  const auto arrow = line.find_first_of("-:<", end);
+  const auto tail = arrow == line.npos ? line.npos : line.find_first_not_of("-:<>.+", arrow);
+  std::vector<TextSpan> spans;
+  spans.push_back(TextSpan(std::string(line.substr(0, end)))
+    .Style({.font_weight = FontWeight::SemiBold, .foreground = c.primary}));
+  spans.emplace_back(std::string(line.substr(end, arrow - end)));
+  if (arrow != line.npos) {
+    spans.push_back(TextSpan(std::string(line.substr(arrow, tail - arrow))).Style({.foreground = c.secondary}));
+    if (tail != line.npos) spans.emplace_back(std::string(line.substr(tail)));
+  }
+  return AttributedText(spans);
+}
+
+View SourceListing(std::string_view text, std::size_t selected, const ColorScheme& c) {
+  Views lines;
+  for (std::size_t i = 1;; ++i) {
+    const auto end = text.find('\n');
+    const auto color = selected == i ? c.primary : c.on_surface_variant;
+    lines.Add(Row {
+      Text(std::to_string(i))
+        .Style({Font::Monospace(13.F), color})
+        .Align(TextAlign::Trailing)
+        .With(Frame{.width = 26.F}),
+      Text(SourceLine(text.substr(0, end), c))
+        .Style({Font::Monospace(14.F), c.on_surface})
+        .With(Grow()),
+    }.With(
+      CrossAlign(CrossAxisAlignment::Start),
+      Spacing(14.F),
+      Padding(EdgeInsets::Symmetric(10.F, 5.F)),
+      Background(selected == i ? c.primary_container : Color::Transparent())
+    ));
+    if (end == text.npos) break;
+    text.remove_prefix(end + 1);
+  }
+  return ScrollView(
+    Column {std::move(lines)}.With(CrossAlign(CrossAxisAlignment::Stretch), Padding(EdgeInsets::Symmetric(0.F, 12.F)))
+  );
+}
+
+[[huxerui::composable]] View SourcePanel(State<TextEditingValue> input, State<std::size_t> selected,
+                                       State<bool> editing, std::function<void()> reset, bool valid) {
+  const auto& c = UseTheme().colors;
+  const auto& text = input->text;
+  const auto count = std::count(text.begin(), text.end(), '\n') + 1;
+  const auto focus = UseViewHandle();
+  Lifecycle([focus, editing] {
+    if (editing) focus.RequestFocus();
+  }, editing);
+  const auto toggle = [editing] { editing = !editing; };
+  View body;
+  if (editing) {
+    body = TextField(input)
+      .Label("Mermaid source")
+      .LineLimits(TextFieldLineLimits::MultiLine(4, 16))
+      .VerticalAlign(TextVerticalAlign::Top)
+      .OnChanged([input, selected](const TextEditingValue& value) {
+        input = value;
+        selected = 0;
+      })
+      .With(focus)
+      .Key("editor");
+  } else {
+    // Keep large pastes in one text layout instead of allocating a view per line.
+    View listing = count > 200 || text.size() > 16384
+        ? ScrollView(Text(text).Style({Font::Monospace(14.F), c.on_surface}).With(Padding(16.F)))
+        : SourceListing(text, selected, c);
+    body = std::move(listing)
+      .OnClick(toggle)
+      .With(PointerCursor(PointerCursorKind::Text))
+      .Key("listing");
+  }
+
+  auto heading = Row {
+    Glyph(icons::code, c.primary),
+    Text("Mermaid source").Style(Label(15.F, c.on_surface, FontWeight::SemiBold)),
+    Spacer(),
+    IconButton(icons::reset, "Reset source")
+      .OnClick(reset)
+      .With(Tooltip("Reset source"))
+      .Key("reset"),
+    Row {
+      Glyph(editing ? icons::check : icons::edit, c.primary, 14.F),
+      Text(editing ? "Done" : "Edit").Style(Label(13.F, c.primary, FontWeight::SemiBold)),
+    }.With(
+      Spacing(6.F),
+      Padding(EdgeInsets::Symmetric(10.F, 7.F)),
+      CrossAlign(CrossAxisAlignment::Center),
+      Background(c.primary_container),
+      CornerRadius(7.F),
+      PointerCursor(PointerCursorKind::Hand),
+      Semantics{.role = SemanticRole::Button, .label = editing ? "Done" : "Edit source"}
+    ).OnClick(toggle).Key("edit"),
+  }.With(
+    Spacing(8.F),
+    CrossAlign(CrossAxisAlignment::Center),
+    Padding(EdgeInsets::Symmetric(16.F, 7.F))
+  );
+  auto footer = Row {
+    Row {}.With(Frame{.width = 7.F, .height = 7.F}, Background(valid ? c.secondary : c.error), CornerRadius(4.F)),
+    Text(valid ? "Valid syntax" : "Check syntax").Style(Label(12.F, valid ? c.secondary : c.error)),
+    Spacer(),
+    Text::Format("{} {}", count, count == 1 ? "line" : "lines").Style(Label(12.F, c.on_surface_variant)),
+  }.With(
+    Spacing(7.F),
+    CrossAlign(CrossAxisAlignment::Center),
+    Padding(EdgeInsets::Symmetric(16.F, 12.F))
+  );
+  return Panel(std::move(heading), std::move(body), std::move(footer), c).Key("source");
+}
+
+[[huxerui::composable]] View PreviewPanel(DiagramLayout layout, std::string error,
+                                        State<std::size_t> selected, State<bool> expanded) {
+  const auto& c = UseTheme().colors;
+  auto grid = UseState(true);
+  auto heading = Row {
+    Glyph(icons::preview, c.primary, 19.F),
+    Text("Preview").Style(Label(15.F, c.on_surface, FontWeight::SemiBold)),
+    Spacer(),
+    IconButton(icons::grid, "Toggle grid")
+      .OnClick([grid] { grid = !grid; })
+      .With(Background(grid ? c.primary_container : Color::Transparent()), CornerRadius(8.F), Tooltip("Toggle grid"))
+      .Key("grid"),
+    IconButton(expanded ? icons::collapse : icons::expand, "Toggle expanded preview")
+      .OnClick([expanded] { expanded = !expanded; })
+      .With(Tooltip(expanded ? "Show source" : "Expand preview"))
+      .Key("expand"),
+  }.With(
+    Spacing(8.F),
+    CrossAlign(CrossAxisAlignment::Center),
+    Padding(EdgeInsets::Symmetric(16.F, 7.F))
+  );
+
+  View diagram;
+  if (layout.Empty()) {
+    diagram = Text(std::move(error))
+      .Align(TextAlign::Center)
+      .With(Foreground(c.error), Padding(20.F))
+      .Key("diagnostic");
+  } else {
+    diagram = Diagram(layout)
+      .Zoomable()
+      .OnElementClick([selected, layout](const DiagramElement& element) {
+        const auto prefix = layout.Document().Source().substr(0, element.source_range.begin);
+        selected = 1 + std::count(prefix.begin(), prefix.end(), '\n');
+      })
+      .Key("diagram");
+  }
+  const bool visible = grid;
+  auto body = Stack {
+    Canvas([visible, dot = c.outline](PaintContext& context, Size size) {
+      if (!visible) return;
+      for (float y = 10.F; y < size.height; y += 20.F)
+        for (float x = 10.F; x < size.width; x += 20.F)
+          context.DrawCircle({x, y}, 1.F, dot);
+    }),
+    Stack {std::move(diagram)}.With(Align(HorizontalAlignment::Center, VerticalAlignment::Center)),
+  }.With(Align(HorizontalAlignment::Stretch, VerticalAlignment::Stretch), ClipChildren());
+  const auto size = layout.MeasuredSize();
+  auto footer = Row {
+    Text(selected ? "Source line " + std::to_string(selected) : "Select an element to see its source")
+      .Style(Label(12.F, selected ? c.primary : c.on_surface_variant))
+      .LineLimit(1)
+      .Overflow(TextOverflow::Ellipsis)
+      .With(Grow()),
+    Text::Format("{} × {}", std::lround(size.width), std::lround(size.height))
+      .Style({Font::Monospace(12.F), c.on_surface_variant}),
+  }.With(
+    Spacing(8.F),
+    CrossAlign(CrossAxisAlignment::Center),
+    Padding(EdgeInsets::Symmetric(16.F, 12.F))
+  );
+  return Panel(std::move(heading), std::move(body), std::move(footer), c);
+}
+
+[[huxerui::composable]] View Editor(State<bool> dark) {
+  const auto& theme = UseTheme();
+  const auto& c = theme.colors;
+  const bool wide = UseViewportClass() == ViewportClass::Expanded;
+  auto sample = UseState(std::size_t{0});
+  auto input = UseState(TextEditingValue{.text = std::string(kSamples[0])});
+  auto selected = UseState(std::size_t{0});
+  auto editing = UseState(false);
+  auto expanded = UseState(false);
+  auto cache = UseState(std::make_shared<DiagramCache>(4));
+  const std::shared_ptr<DiagramCache> diagrams = cache;
+  auto palette = DiagramPalette::FromTheme(theme);
+  palette.node_fill = c.primary_container;
+  palette.node_border = dark ? c.primary : Color::Rgb(123, 106, 223);
+  palette.edge = c.on_surface_variant;
+  palette.edge_label = c.on_surface;
+  const auto doc = diagrams->Parse(input->text);
+  const auto result = diagrams->Layout(doc, {
+    .font_size = 16.F,
+    .node_spacing = 72.F,
+    .rank_spacing = doc.Type() == DiagramType::Class ? 84.F : 54.F,
+    .font_family = theme.typography.family,
+    .palette = palette,
+    .locale = std::string(UseEnvironment<Locale>().LanguageTag()),
+  }, &UseTextMeasurer());
+  const auto layout = result.Succeeded() ? result.Value() : DiagramLayout{};
+  const auto load = [=](std::size_t index) {
+    sample = index;
+    input = TextEditingValue{.text = std::string(kSamples[index])};
+    selected = 0;
+    editing = false;
+  };
+  auto canvas = PreviewPanel(layout, result.Succeeded() ? "" : result.Error().message, selected, expanded);
+  View content;
+  if (expanded) {
+    content = std::move(canvas);
+  } else {
+    auto source = SourcePanel(input, selected, editing, [=] { load(sample); }, result.Succeeded());
+    if (wide) {
+      content = Row {
+        std::move(source).With(Grow(0.38F)),
+        std::move(canvas).With(Grow(0.62F)),
+      }.With(Spacing(18.F), CrossAlign(CrossAxisAlignment::Stretch));
+    } else if (editing) {
+      // Give the editor the remaining viewport when the software keyboard opens.
+      content = std::move(source);
+    } else {
+      content = ScrollView(
+        Column {
+          std::move(canvas).With(Frame{.height = 504.F}),
+          std::move(source).With(Frame{.height = 398.F}),
+        }.With(Spacing(14.F), CrossAlign(CrossAxisAlignment::Stretch))
+      ).FillViewport();
+    }
+  }
+
+  return Column {
+    Toolbar(dark, sample, load, layout),
+    Rule(c.outline),
+    Column {std::move(content).With(Grow())}
+      .With(Grow(), Padding(wide ? 22.F : 12.F), CrossAlign(CrossAxisAlignment::Stretch)),
+  }.With(Background(c.background), CrossAlign(CrossAxisAlignment::Stretch));
+}
+
+} // namespace
+
+[[huxerui::composable]] View Workspace() {
+  auto dark = UseState(false);
+  return Theme {PreviewTheme(dark), Editor(dark)};
+}
+
+} // namespace preview

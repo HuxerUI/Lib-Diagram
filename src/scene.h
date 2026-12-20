@@ -1,0 +1,108 @@
+#pragma once
+
+#include "parser/model.h"
+
+#include <algorithm>
+#include <cmath>
+#include <variant>
+
+#include <huxerui/diagram/layout.h>
+
+namespace huxerui::diagram::detail {
+
+struct Box {
+  Rect bounds;
+  Color fill, stroke;
+  float radius, width;
+};
+
+struct Line {
+  std::vector<Point> points;
+  Color stroke;
+  float width;
+  bool dashed;
+  std::optional<Color> fill;
+};
+
+struct Label {
+  Rect bounds;
+  Point baseline;
+  std::string text;
+  TextStyle style;
+};
+
+struct HitRegion {
+  std::vector<Point> line;
+  Rect label;
+};
+
+struct Scene {
+  DiagramDocument document;
+  Size size;
+  std::string locale;
+  std::optional<Color> background;
+  std::vector<std::variant<Box, Line, Label>> commands;
+  std::vector<DiagramElement> elements;
+  std::vector<HitRegion> hits;
+  void Paint(PaintContext& paint, Point origin, std::optional<Color> backdrop) const;
+};
+
+inline Rect Centered(Point p, Size size) {
+  return {p.x - size.width / 2, p.y - size.height / 2, size.width, size.height};
+}
+
+inline Point Center(Rect r) {
+  return {r.x + r.width / 2, r.y + r.height / 2};
+}
+
+inline Point Unit(Point delta) {
+  const float len = std::hypot(delta.x, delta.y);
+  return len > 0.001F ? delta / len : Point{1, 0};
+}
+
+inline Point Normal(Point p) {
+  return {-p.y, p.x};
+}
+
+inline Rect Pad(Rect r, float d) {
+  return {r.x - d, r.y - d, r.width + 2 * d, r.height + 2 * d};
+}
+
+Rect Bounds(const std::vector<Point>& path);
+std::vector<Point> Ellipse(Rect r);
+
+enum class Tip { None, Filled, Open, Triangle, Diamond, SolidDiamond, Circle, Cross, Lollipop };
+
+class Builder {
+public:
+  Builder(Scene& scene, TextMeasurer& measurer, const DiagramLayoutOptions& options);
+  Size Measure(std::string_view text, bool bold = false, bool italic = false) const;
+  void Text(std::string_view text, Point center, Color color, bool bold = false, bool italic = false,
+            bool underline = false, bool left = false);
+  void RectBox(Rect rect, Color fill, Color stroke, float radius = 0, float width = 1.4F);
+  void PathLine(std::vector<Point> points, Color color, float width = 1.5F, bool dashed = false,
+                std::optional<Color> fill = {});
+  void Arrow(Point tip, Point inside, Tip kind, Color color);
+  void Element(DiagramElement item, HitRegion hit = {});
+  void Finish();
+  void DrawGraph(const Model& model);
+  void DrawSequence(const Sequence& seq);
+
+  Scene& scene;
+  TextMeasurer& measurer;
+  const DiagramLayoutOptions& options;
+  const DiagramPalette palette;
+  const float em;
+  const float line_height;
+
+private:
+  Font FontFor(bool bold, bool italic) const;
+  Rect extent_{};
+  bool has_extent_ = false;
+  void Include(Rect r);
+};
+
+void Validate(const DiagramLayoutOptions& options);
+void Validate(Color color);
+
+}  // namespace huxerui::diagram::detail

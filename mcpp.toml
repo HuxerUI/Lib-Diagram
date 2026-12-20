@@ -1,0 +1,29 @@
+[package]
+namespace   = "huxerui"
+name        = "diagram"
+version     = "0.1.0"
+standard    = "c++23"
+description = "Native Mermaid diagrams and vector and bitmap export for HuxerUI"
+license     = "MIT"
+repo        = "https://github.com/HuxerUI/Lib-Diagram"
+
+[package.metadata.huxerui]
+library         = "HuxerUI::Diagram"
+resources       = "resources"
+name            = "diagram"
+id              = "org.huxerui.lib.diagram"
+namespace       = "huxerui::diagram"
+cpp_modules_gen = false
+
+[dependencies]
+huxerui.huxerui = "0.8.0"
+
+[targets.huxerui_diagram]
+kind = "lib"
+
+[lib]
+path = "modules/diagram.cppm"
+
+[build]
+sources      = []
+include_dirs = ["include"]

@@ -1,0 +1,218 @@
+#include "scene.h"
+
+namespace huxerui::diagram::detail {
+namespace {
+Tip MessageTip(SequenceArrow tip) {
+  switch (tip) {
+    case SequenceArrow::Filled:
+      return Tip::Filled;
+    case SequenceArrow::Open:
+      return Tip::Open;
+    case SequenceArrow::Cross:
+      return Tip::Cross;
+    default:
+      return Tip::None;
+  }
+}
+
+struct RowLayout {
+  std::string label;
+  Rect bounds;
+  float y = 0;
+  float loop = 0;
+};
+
+struct FrameLayout {
+  float top = 0, bottom = 0;
+  std::vector<std::pair<float, std::string>> sections;
+};
+
+void DrawActor(Builder& b, Point p) {
+  const float u = b.em;
+  const auto ink = b.palette.node_border;
+  b.PathLine(Ellipse(Centered(p, {u, u})), ink, 1.6F, false, b.palette.node_fill);
+  b.PathLine({p + Point{0, u * .5F}, p + Point{0, u * 1.5F}}, ink);
+  b.PathLine({p + Point{-u * .7F, u * .9F}, p + Point{u * .7F, u * .9F}}, ink);
+  b.PathLine({p + Point{-u * .6F, u * 2.2F}, p + Point{0, u * 1.5F}, p + Point{u * .6F, u * 2.2F}}, ink);
+}
+}  // namespace
+
+void Builder::DrawSequence(const Sequence& s) {
+  const std::size_t count = s.participantIds.size();
+  std::vector<Size> heads(count);
+  std::vector<float> x(count), gap(count);
+  for (std::size_t i = 0; i < count; ++i) {
+    auto size = Measure(s.participantLabels[i], true);
+    heads[i] = {std::max(size.width + 2 * em, 5 * em), size.height + em * (s.participantIsActor[i] ? 3.4F : 1.4F)};
+    if (i > 0) gap[i] = (heads[i - 1].width + heads[i].width) / 2 + options.node_spacing;
+  }
+
+  // Reserve horizontal space before positioning lifelines, including self messages
+  // and notes which can extend into the next participant's lane.
+  std::vector<RowLayout> rows(s.rows.size());
+  for (std::size_t i = 0; i < rows.size(); ++i) {
+    const auto& row = s.rows[i];
+    auto& r = rows[i];
+    r.label = row.number ? std::to_string(row.number) + ". " + row.text : row.text;
+    auto size = Measure(r.label);
+    if (row.isNote) {
+      size.width += 2 * em;
+      size.height += em;
+      const auto participant = row.over.front();
+      if (row.notePlacement != 0) {
+        int lane = participant + (row.notePlacement > 0 ? 1 : 0);
+        if (lane > 0 && lane < static_cast<int>(count)) gap[lane] = std::max(gap[lane], size.width + 2 * em);
+      }
+    } else if (row.src == row.dst) {
+      r.loop = std::max(3 * em, size.width + em);
+      auto lane = static_cast<std::size_t>(row.src + 1);
+      if (lane < count) gap[lane] = std::max(gap[lane], r.loop + em);
+    } else {
+      int lo = std::min(row.src, row.dst), hi = std::max(row.src, row.dst);
+      float minGap = (size.width + 2 * em) / static_cast<float>(hi - lo);
+      for (int j = lo + 1; j <= hi; ++j) gap[j] = std::max(gap[j], minGap);
+    }
+    r.bounds = {0, 0, size.width, size.height};
+  }
+  for (std::size_t i = 1; i < count; ++i) x[i] = x[i - 1] + gap[i];
+  float left = -heads.front().width / 2, right = x.back() + heads.back().width / 2;
+  float y = em;
+  std::vector<FrameLayout> frames(s.frames.size());
+  int depth = 0;
+  auto event = s.events.begin();
+  for (std::size_t i = 0; i <= rows.size(); ++i) {
+    while (event != s.events.end() && event->row == i) {
+      auto& box = frames[event->frame];
+      const auto& frame = s.frames[event->frame];
+      depth = std::max(depth, frame.depth);
+      if (event->kind == FrameEvent::Kind::End) {
+        box.bottom = y;
+        y += em * .65F;
+      } else if (event->kind == FrameEvent::Kind::Section) {
+        box.sections.emplace_back(y, event->label);
+        auto size = Measure(event->label, true);
+        right = std::max(right, left + size.width + 2 * em);
+        y += size.height + em;
+      } else {
+        box.top = y;
+        if (frame.kind != "rect") {
+          auto size = Measure(frame.label, true);
+          right = std::max(right, left + size.width + Measure(frame.kind, true).width + 3 * em);
+          y += size.height + em;
+        } else
+          y += em * .7F;
+      }
+      ++event;
+    }
+    if (i == rows.size()) break;
+    const auto& row = s.rows[i];
+    auto& r = rows[i];
+    auto& box = r.bounds;
+    y += std::max(em * .5F, options.edge_spacing * .5F);
+    box.y = y;
+    if (row.isNote) {
+      const auto [first, last] = std::minmax_element(row.over.begin(), row.over.end());
+      const float mid = (x[*first] + x[*last]) / 2;
+      if (*first != *last) box.width = std::max(box.width, x[*last] - x[*first] + em * 2);
+      box.x = mid - box.width / 2 + row.notePlacement * (box.width / 2 + em);
+      r.y = Center(box).y;
+      y += box.height;
+    } else {
+      box.x = (x[row.src] + x[row.dst] + r.loop - box.width) / 2;
+      y += box.height + .38F * em;
+      r.y = y;
+      if (r.loop > 0) y += 1.45F * em;
+    }
+    left = std::min(left, box.x);
+    right = std::max({right, box.x + box.width, x[row.src] + r.loop});
+    y += std::max(em * .85F, options.edge_spacing * .5F);
+  }
+  const float bottom = y + em;
+  std::vector<Rect> captions;
+  for (const auto& row : rows) {
+    if (!row.label.empty()) captions.push_back(Pad(row.bounds, em * .15F));
+  }
+  for (std::size_t i = 0; i < frames.size(); ++i) {
+    const auto& f = s.frames[i];
+    const auto& box = frames[i];
+    const float inset = (depth - f.depth + 1) * em * .75F;
+    Rect rect{left - inset, box.top, right - left + 2 * inset, box.bottom - box.top};
+    RectBox(rect, f.color.value_or(palette.group_fill), palette.group_border, em * .35F, 1);
+    if (f.kind != "rect") {
+      const auto title = Measure(f.label, true);
+      const float midY = rect.y + (title.height + em) / 2;
+      const float tag = Measure(f.kind, true).width + em;
+      captions.push_back({rect.x, rect.y, tag + em + title.width, title.height + em});
+      RectBox({rect.x, rect.y, tag, rect.height > line_height + em ? line_height + em : rect.height},
+              palette.node_fill, palette.group_border, em * .3F, 1);
+      Text(f.kind, {rect.x + tag / 2, rect.y + (line_height + em) / 2}, palette.accent, true);
+      Text(f.label, {rect.x + tag + em * .65F, midY}, palette.text, true, false, false, true);
+    }
+    for (const auto& [at, label] : box.sections) {
+      PathLine({{rect.x, at}, {rect.x + rect.width, at}}, palette.group_border, 1, true);
+      const auto size = Measure(label, true);
+      captions.push_back({rect.x, at, em * 1.25F + size.width, size.height + em});
+      Text(label, {rect.x + em, at + (size.height + em) / 2}, palette.text, true, false, false, true);
+    }
+    Element({DiagramElementKind::Group, "frame:" + std::to_string(i), f.label, rect, f.range});
+  }
+  // Split vertical strokes around text so transparent exports need no opaque masking rectangles.
+  std::sort(captions.begin(), captions.end(), [](Rect a, Rect b) { return a.y < b.y; });
+  auto visibleSpans = [&](float center, float radius, float top, float end, auto draw) {
+    for (const auto& box : captions) {
+      if (box.y >= end) break;
+      if (center + radius < box.x || center - radius > box.x + box.width) continue;
+      if (box.y > top) draw(top, box.y);
+      top = std::max(top, box.y + box.height);
+    }
+    if (top < end) draw(top, end);
+  };
+  for (std::size_t i = 0; i < count; ++i) {
+    const auto head = Centered({x[i], -heads[i].height / 2}, heads[i]);
+    visibleSpans(x[i], 1.F, 0.F, bottom, [&](float start, float end) {
+      PathLine({{x[i], start}, {x[i], end}}, palette.group_border, 1.3F, true);
+    });
+    if (s.participantIsActor[i]) {
+      DrawActor(*this, {x[i], head.y + em * .5F});
+      Text(s.participantLabels[i], {x[i], -Measure(s.participantLabels[i], true).height / 2 - em * .25F},
+           palette.text, true);
+    } else {
+      RectBox(head, palette.node_fill, palette.node_border, .55F * em);
+      Text(s.participantLabels[i], Center(head), palette.text, true);
+    }
+    Element({DiagramElementKind::Participant, s.participantIds[i], s.participantLabels[i], head, s.ranges[i]});
+  }
+  auto at = [&](int row) { return row < 0 ? 0.F : rows[row].y; };
+  for (const auto& activation : s.activations) {
+    const float top = at(activation.startRow);
+    const float center = x[activation.participant];
+    const float half = .36F * em;
+    visibleSpans(center, half, top, std::max(top + em, at(activation.endRow)), [&](float start, float end) {
+      RectBox({center - half, start, 2 * half, end - start}, palette.node_fill, palette.node_border, .1F * em);
+    });
+  }
+  for (std::size_t i = 0; i < rows.size(); ++i) {
+    const auto& row = s.rows[i];
+    const auto& r = rows[i];
+    if (row.isNote) {
+      RectBox(r.bounds, palette.note_fill, palette.note_border, .28F * em, 1);
+      Text(r.label, Center(r.bounds), palette.text);
+      Element({DiagramElementKind::Note, "note:" + std::to_string(i), row.text, r.bounds, row.range});
+    } else {
+      std::vector<Point> path{{x[row.src], r.y}};
+      if (r.loop > 0) {
+        path.push_back({x[row.src] + r.loop, r.y});
+        path.push_back({x[row.src] + r.loop, r.y + 1.45F * em});
+      }
+      path.push_back({x[row.dst], path.back().y});
+      PathLine(path, palette.edge, 1.5F, row.dashed);
+      Arrow(path.front(), path[1], MessageTip(row.arrowStart), palette.edge);
+      Arrow(path.back(), path[path.size() - 2], MessageTip(row.arrowEnd), palette.edge);
+      Text(r.label, Center(r.bounds), palette.edge_label);
+      const auto hitBounds = Pad(Bounds(path), 5);
+      Element({DiagramElementKind::Message, "message:" + std::to_string(i), row.text, hitBounds, row.range},
+              {std::move(path), r.bounds});
+    }
+  }
+}
+}  // namespace huxerui::diagram::detail
