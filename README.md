@@ -182,6 +182,7 @@ theme, interaction and export APIs as Mermaid. No Java runtime, Graphviz install
 | [Class](https://plantuml.com/en/class-diagram) | Classes, interfaces, enums, abstract classes, aliases, member visibility, static and abstract members, packages, notes, `extends`, `implements`, `hide empty members`, `hide circle`, aggregation, composition and multiplicity |
 | [State](https://plantuml.com/en/state-diagram) | Initial and final states, transitions, aliases, descriptions, history, composite states, choices, forks, joins and side notes |
 | [Use case](https://plantuml.com/en/use-case-diagram) | Named actors and use cases, aliases, shorthand endpoints, nested boundaries, side notes, associations, generalization, inclusion and extension |
+| [Entity relationship](https://plantuml.com/en/ie-diagram) | Entities, aliases, typed and mandatory fields, stereotypes, separators and crow's foot relationships |
 
 ```text
 @startuml
@@ -215,6 +216,21 @@ Use `:Reader: --> (Find books)` for a short use case. For larger diagrams, name 
 and cases with `usecase`. Nest `rectangle` and `package` to group cases within a system.
 Use `Renew ..> Check : <<include>>` for a required step or `Reminder ..> Renew : <<extend>>`
 for an optional extension.
+
+Use `entity` for Information Engineering diagrams. An asterisk means a mandatory field.
+Use an explicit stereotype such as `<<PK>>` for a primary key. A line containing `--` separates
+identifier fields from other fields. Relationship labels are optional.
+
+```text
+@startuml
+entity Reader {
+  * id : int <<PK>>
+  --
+  * name : string
+}
+Reader ||--o{ Loan : borrows
+@enduml
+```
 
 Use `title`, `header`, `footer` and `legend` blocks for captions. Close a block with
 `end title`, `end header`, `end footer` or `endlegend`. The first three also accept inline text.

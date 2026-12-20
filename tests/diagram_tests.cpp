@@ -540,6 +540,30 @@ Mark .> Open : <<extend>>
   PlantError(":User: --> (A)\n:User: --> (B)", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
 }
 
+void PlantEntities() {
+  auto layout = Render(preview::kPlantSamples[4].source);
+  Check(layout.Document().Type() == DiagramType::EntityRelationship && Find(layout, "Card").label == "Library card",
+        "PlantUML entity aliases");
+  const auto row = Find(layout, "Card.reader");
+  const auto hit = layout.HitTest(Middle(row.bounds));
+  Check(hit && hit->id == row.id && row.kind == DiagramElementKind::Attribute, "Mandatory field hit");
+  const auto& graph = huxerui::diagram::detail::DocumentAccess::Get(layout.Document()).graph;
+  Check(graph.nodes[0].attributes[1].keys == "*" && graph.nodes[0].attributes[1].separator,
+        "Mandatory fields are independent of keys");
+  const std::string source = "@startuml\nA }|..|| B\nentity A { * name : varchar(80) }\nentity B #LightBlue\n@enduml";
+  auto aliased = Render(source);
+  auto range = Find(aliased, "A.name").source_range;
+  Check(source.substr(range.begin, range.end - range.begin) == "* name : varchar(80)", "Inline field range");
+  Check(aliased.ToSvg().find("stroke-dasharray") != std::string::npos, "Unlabelled optional link");
+  Render("@startuml\nA |o--o{ B\nB }o--|{ C\n@enduml");
+  PlantError("entity A {\n* id :\n}");
+  PlantError("entity A {\n--\n}");
+  PlantError("entity A {\nname : string");
+  PlantError("entity A\nentity A");
+  PlantError("entity A\nA ||--o{ B", DiagramErrorCode::LimitExceeded, {.max_nodes = 1});
+  PlantError("A ||--o{ B\nA ||--o{ C", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
+}
+
 void MindMaps() {
   const std::string source = "mindmap\r\n  root((图书馆))\r\n    a[读者]\r\n      借书\r\n    b(馆员)\r\n      借书";
   const auto layout = Render(source);
@@ -1359,6 +1383,7 @@ int main() {
   run("Entities", Entities);
   run("Use cases", UseCases);
   run("PlantUML use cases", PlantUseCases);
+  run("PlantUML entities", PlantEntities);
   run("Mind maps", MindMaps);
   run("Architecture", Architecture);
   run("Gantt", Gantt);

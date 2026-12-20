@@ -1,10 +1,17 @@
 #include "syntax.h"
 
+#include <set>
+
 namespace huxerui::diagram::detail::syntax {
 namespace {
 
 int Entity(Scanner& sc, Graph& graph, int number) {
   sc.SkipSpaces();
+  if (graph.limits.language == DiagramLanguage::PlantUml) {
+    const int index = AddNode(graph, UmlToken(sc, number), -1);
+    graph.nodes[index].shape = NodeShape::Entity;
+    return index;
+  }
   std::string id;
   if (sc.Peek() == '"') {
     if (!ScanQuoted(sc, &id)) LineError(number, "Unclosed entity name");
@@ -67,6 +74,10 @@ void Relationship(Scanner& sc, Graph& graph, int src, int number) {
     LineError(number, "Expected an identifying or non-identifying relationship");
   edge.end = Cardinality(sc, false, number);
   edge.dst = Entity(sc, graph, number);
+  if (graph.limits.language == DiagramLanguage::PlantUml && sc.AtEnd()) {
+    graph.edges.push_back(std::move(edge));
+    return;
+  }
   if (!sc.Eat(":") || Trim(sc.Rest()).empty()) LineError(number, "Missing relationship label");
   sc.SkipSpaces();
   if (sc.Peek() == '"') {
@@ -137,10 +148,92 @@ void Attributes(Scanner& sc, Graph& graph, int& current, const SourceLine& line)
   }
 }
 
+Attribute UmlAttribute(Scanner& sc, const SourceLine& line, bool separator) {
+  Attribute field;
+  field.range = line.range;
+  field.separator = separator;
+  // A mandatory column need not participate in a key.
+  if (sc.Eat("*")) field.keys = "*";
+  field.name = UmlText(UmlToken(sc, line.number));
+  const bool typed = sc.Eat(":");
+  const auto suffix = sc.Rest().find("<<");
+  const auto type = Trim(sc.Rest().substr(0, suffix));
+  if (typed != !type.empty()) LineError(line.number, "Expected an attribute name or name : type");
+  field.type = type;
+  if (suffix != string_view::npos) {
+    const auto tag = sc.Rest().substr(suffix);
+    if (tag.size() < 5 || !tag.ends_with(">>")) LineError(line.number, "Invalid attribute stereotype");
+    const auto key = Trim(tag.substr(2, tag.size() - 4));
+    if (key.empty()) LineError(line.number, "Empty attribute stereotype");
+    if (!field.keys.empty()) field.keys += " ";
+    field.keys += key;
+  }
+  return field;
+}
+
+void UmlEntities(const std::vector<SourceLine>& lines, Graph& graph) {
+  int current = -1;
+  bool separator = false;
+  std::set<std::string> declared;
+  for (const auto& line : lines) {
+    graph.current = line.range;
+    Scanner sc{line.text};
+    if (current >= 0) {
+      auto& node = graph.nodes[current];
+      if (line.text == "}") {
+        if (separator) LineError(line.number, "Missing attribute after separator");
+        node.range.end = line.range.end;
+        current = -1;
+      } else if (line.text == "--") {
+        if (separator || node.attributes.empty()) LineError(line.number, "Misplaced entity separator");
+        separator = true;
+      } else {
+        node.attributes.push_back(UmlAttribute(sc, line, separator));
+        separator = false;
+      }
+    } else if (FirstWord(line.text) == "entity") {
+      sc.Eat("entity");
+      const auto name = UmlDeclaration(sc, line.number);
+      const int index = AddNode(graph, name.id, -1);
+      auto& node = graph.nodes[index];
+      if (!declared.insert(node.id).second) LineError(line.number, "Duplicate entity declaration");
+      node.shape = NodeShape::Entity;
+      node.label = UmlText(name.label);
+      node.range = line.range;
+      if (auto fill = UmlColor(sc, line.number)) graph.styles[node.id].fill = fill;
+      if (sc.Eat("{")) {
+        if (Trim(sc.Rest()).empty()) {
+          current = index;
+        } else {
+          if (!sc.Rest().ends_with('}')) LineError(line.number, "Unclosed entity");
+          const auto body = Trim(sc.Rest().substr(0, sc.Rest().size() - 1));
+          if (!body.empty()) {
+            Scanner attr{body};
+            const auto start = line.range.begin + static_cast<size_t>(body.data() - line.text.data());
+            node.attributes.push_back(UmlAttribute(attr, {line.number, body, {start, start + body.size()}}, false));
+          }
+        }
+      } else if (!sc.AtEnd()) {
+        LineError(line.number, "Unexpected entity suffix");
+      }
+    } else {
+      const int src = Entity(sc, graph, line.number);
+      Relationship(sc, graph, src, line.number);
+    }
+  }
+  if (current >= 0)
+    throw DiagramDiagnostic{DiagramErrorCode::InvalidSyntax, DiagramDiagnosticSeverity::Error,
+                            graph.nodes[current].range, "Unclosed entity"};
+}
+
 } // namespace
 
 void ParseER(const std::vector<SourceLine>& lines, Model& model) {
   auto& graph = model.graph;
+  if (model.language == DiagramLanguage::PlantUml) {
+    UmlEntities(lines, graph);
+    return;
+  }
   graph.current = lines.front().range;
   if (!AfterFirstWord(lines.front().text).empty())
     LineError(lines.front().number, "Unexpected ER diagram header suffix");

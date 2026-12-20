@@ -251,6 +251,21 @@ Renew ..> Check : <<include>>
 Lend ..> Check : <<include>>
 note right of Check : Valid card required
 @enduml)"},
+    PlantSample{4, R"(@startuml
+entity "Library card" as Card {
+  * id : int <<PK>>
+  --
+  * reader : string
+  expires : date
+}
+entity Loan {
+  * id : int <<PK>>
+  --
+  * card_id : int <<FK>>
+  * due : date
+}
+Card ||--o{ Loan : records
+@enduml)"},
 };
 
 } // namespace preview

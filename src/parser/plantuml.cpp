@@ -70,9 +70,13 @@ DiagramType Family(const std::vector<SourceLine>& lines) {
     if (word == "participant" || word == "autonumber" || word == "box" || word == "boundary" ||
         word == "control" || word == "collections") return DiagramType::Sequence;
     if (word == "database") sequence = true;
+    if (word == "entity") return DiagramType::EntityRelationship;
     if (word == "usecase" || word == "rectangle" || line.text.starts_with(':') || line.text.starts_with('('))
       return DiagramType::UseCase;
     const auto statement = LinkSyntax(line.text);
+    if (statement.find("||") != string_view::npos || statement.find("}o") != string_view::npos ||
+        statement.find("o{") != string_view::npos || statement.find("}|") != string_view::npos ||
+        statement.find("|{") != string_view::npos) return DiagramType::EntityRelationship;
     if (word == "state" || statement.find("[*]") != string_view::npos) return DiagramType::State;
     if (statement.find('(') != string_view::npos && statement.find_first_of("-.") != string_view::npos)
       return DiagramType::UseCase;
@@ -261,6 +265,8 @@ void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model) {
     ParseSequence(lines, model);
   else if (model.kind == DiagramType::Class)
     ParseClass(lines, model);
+  else if (model.kind == DiagramType::EntityRelationship)
+    ParseER(lines, model);
   else if (model.kind == DiagramType::State)
     ParseState(lines, model);
   else if (model.kind == DiagramType::UseCase)

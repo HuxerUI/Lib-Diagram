@@ -51,6 +51,7 @@ struct ClassLine {
 struct Attribute {
   std::string type, name, keys, comment;
   DiagramSourceRange range;
+  bool separator = false;
 };
 
 struct StateNote {

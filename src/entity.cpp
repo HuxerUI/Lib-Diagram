@@ -69,7 +69,8 @@ void Builder::DrawEntity(const Node& entity, Rect r, const NodeStyle& style) {
     x += table.widths[i];
   }
   for (const auto& field : entity.attributes) {
-    if (&field != &entity.attributes.front()) PathLine({{left, y}, {right, y}}, rule, 1.F);
+    if (&field != &entity.attributes.front())
+      PathLine({{left, y}, {right, y}}, field.separator ? border : rule, field.separator ? width : 1.F);
     x = left;
     const auto values = Values(field);
     for (size_t i = 0; i < values.size(); ++i) {
