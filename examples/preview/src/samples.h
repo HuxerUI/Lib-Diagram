@@ -206,6 +206,20 @@ else Empty
 end
 deactivate API
 @enduml)"},
+    PlantSample{2, R"(@startuml
+class Catalog {
+  +title : String
+  +search(query) : Book[]
+}
+class Book {
+  +isbn : String
+  +title : String
+  +borrow()
+}
+Catalog "1" o-- "*" Book : lists
+Book <|-- Ebook
+Ebook : +pages : int
+@enduml)"},
 };
 
 } // namespace preview

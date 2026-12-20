@@ -30,6 +30,7 @@ void ParseMermaidSource(std::vector<SourceLine>& lines, Model& model);
 bool HasPlantUmlHeader(string_view source);
 void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model);
 void ParseSequence(const std::vector<SourceLine>& lines, Model& model);
+void ParseClass(const std::vector<SourceLine>& lines, Model& model);
 
 // A cursor over the original statement keeps source offsets in UTF-8 bytes.
 struct Scanner {

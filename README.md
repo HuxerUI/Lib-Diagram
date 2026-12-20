@@ -179,6 +179,7 @@ theme, interaction and export APIs as Mermaid. No Java runtime, Graphviz install
 | Family | Supported PlantUML syntax |
 | --- | --- |
 | [Sequence](https://plantuml.com/en/sequence-diagram) | Participants, actors, aliases, forward and reverse arrows, replies, self-messages, notes, activation, numbering and grouped messages |
+| [Class](https://plantuml.com/en/class-diagram) | Classes, interfaces, enums, abstract classes, aliases, member visibility, static and abstract members, packages, notes, inheritance, realization, aggregation, composition and multiplicity |
 
 ```text
 @startuml
@@ -195,6 +196,11 @@ deactivate API
 auto document = ParsePlantUml("Reader -> API : Find book");
 auto view = Diagram(document).Zoomable();
 ```
+
+Declare a class before using an ambiguous association such as `A --> B`. Without a type declaration
+or a distinguishing marker, a message arrow selects a sequence diagram. Use `class Book {` to open
+a member block and `}` on its own line to close it. The member prefixes `{static}` and `{abstract}`
+apply underline and italic styling.
 
 Use one statement per line. Full-line apostrophe comments and standalone `/' ... '/` comment blocks
 are skipped. Titles and single-line `skinparam` settings generate warnings. Preprocessor commands

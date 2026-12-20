@@ -33,13 +33,32 @@ void ReadLines(string_view source, Visitor visit) {
 }
 
 DiagramType Family(const std::vector<SourceLine>& lines) {
-  bool sequence = false;
+  bool sequence = false, relation = false;
+  bool note = false;
   for (const auto& line : lines) {
     const auto word = FirstWord(line.text);
+    if (note) {
+      note = line.text != "end note";
+      continue;
+    }
+    if (word == "note") {
+      note = line.text.find(':') == string_view::npos;
+      continue;
+    }
+    if (word == "class" || word == "interface" || word == "abstract" || word == "enum")
+      return DiagramType::Class;
+    const auto statement = line.text.substr(0, line.text.find(':'));
+    // Only a standalone 'o' at the connector is an aggregation marker.
+    if (statement.find(" o--") != string_view::npos || statement.find("--o ") != string_view::npos ||
+        (statement.find(" -- ") != string_view::npos && statement.find('<') == string_view::npos &&
+         statement.find('>') == string_view::npos)) relation = true;
+    for (auto token : {"<|", "|>", "*--", "--*", "..>"})
+      if (statement.find(token) != string_view::npos) relation = true;
     if (word == "participant" || word == "actor" || word == "autonumber" ||
         line.text.find("->") != string_view::npos || line.text.find("<-") != string_view::npos)
       sequence = true;
   }
+  if (relation) return DiagramType::Class;
   return sequence ? DiagramType::Sequence : DiagramType::Unknown;
 }
 
@@ -118,6 +137,8 @@ void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model) {
       Reject(line, DiagramErrorCode::UnsupportedDiagram, "Unsupported PlantUML directive");
     } else if (word.starts_with('!')) {
       Reject(line, DiagramErrorCode::UnsupportedFeature, "PlantUML preprocessing is disabled");
+    } else if (line.text == "left to right direction" || line.text == "top to bottom direction") {
+      model.graph.vertical = word == "top";
     } else if (word == "title" || (word == "skinparam" && !line.text.ends_with('{'))) {
       model.diagnostics.push_back({DiagramErrorCode::UnsupportedFeature, DiagramDiagnosticSeverity::Warning,
                                    line.range, "PlantUML presentation directive ignored"});
@@ -131,6 +152,8 @@ void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model) {
   model.kind = Family(lines);
   if (model.kind == DiagramType::Sequence)
     ParseSequence(lines, model);
+  else if (model.kind == DiagramType::Class)
+    ParseClass(lines, model);
   else
     Reject(lines.front(), DiagramErrorCode::UnsupportedDiagram, "Unsupported PlantUML diagram");
 }

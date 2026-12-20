@@ -209,6 +209,8 @@ void PlantSequences() {
   Check(seq.activations.size() == 1 && seq.activations[0].endRow == 3 && seq.rows[3].src == 1 &&
             seq.rows[3].dst == 0 && seq.rows[1].arrowEnd == huxerui::diagram::detail::SequenceArrow::Open,
         "Reverse message direction and activation");
+  Check(Render("@startuml\nFoo-->Bar : a..>b\n@enduml").Document().Type() == DiagramType::Sequence,
+        "An identifier ending in o is not an aggregation marker");
   auto body = ParsePlantUml("Alice -> Bob : Ping");
   Check(!body.HasErrors() && body.Type() == DiagramType::Sequence, "Explicit body");
   Check(ParseMermaid(input).HasErrors(), "Mermaid parser stays strict");
@@ -239,6 +241,45 @@ void Classes() {
   for (auto part : {"move()", "italic", "underline", ">4<", "contains", "Replacement", "stroke-dasharray"})
     Check(svg.find(part) != std::string::npos, part);
   Render("classDiagram\nnamespace Store {\nclass Order\nclass Item\n}\nOrder o-- Item");
+}
+
+void PlantClasses() {
+  const auto demo = Render(preview::kPlantSamples[1].source);
+  Check(demo.Document().Type() == DiagramType::Class && Find(demo, "Book").kind == DiagramElementKind::Class,
+        "Class sample");
+  const std::string source = R"(@startuml
+left to right direction
+package "借阅系统" as library {
+  interface Readable
+  abstract class "电子书" as Book <<resource>> {
+    -isbn : String
+    {abstract} +read() : void
+    {static} +open() : Book
+  }
+  enum Kind { PDF }
+}
+Readable <|.. Book
+Book "1" *-- "4" Page : contains
+Book ..> Kind
+note right of Page : Printed
+@enduml)";
+  const auto layout = Render(source);
+  const auto book = Find(layout, "Book");
+  Check(book.label == "电子书" && Find(layout, "library").label == "借阅系统", "PlantUML class aliases");
+  const auto block = source.substr(book.source_range.begin, book.source_range.end - book.source_range.begin);
+  Check(block.starts_with("abstract class") && block.ends_with("  }"), "Class body range");
+  const auto svg = layout.ToSvg();
+  for (auto part : {"interface", "abstract", "resource", "enum", "italic", "underline", ">4<",
+                    "contains", "Printed", "stroke-dasharray"})
+    Check(svg.find(part) != std::string::npos, part);
+  Check(Render("@startuml\nBase <|-- Child\n@enduml").Document().Type() == DiagramType::Class,
+        "Implicit inheritance");
+  Render("@startuml\nclass List<T>\nList : +add(value : T)\nList --> Book\n@enduml");
+  PlantError("class Missing {\n+method()");
+  PlantError("class X\nX -->");
+  PlantError("class X\nX *-- Y", DiagramErrorCode::LimitExceeded, {.max_nodes = 1});
+  PlantError("class X\nX ..> Y\nY ..> Z", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
+  PlantError("package A {\npackage B {\nclass X\n}\n}", DiagramErrorCode::LimitExceeded, {.max_nesting = 1});
 }
 
 void States() {
@@ -962,12 +1003,17 @@ void Preview() {
   ui.Pump();
   Check(ui.Find(UiSelector::Text("@startuml")).Exists() && ui.Find(UiSelector::Text("Valid syntax")).Exists(),
         "Switch to PlantUML");
+  const auto samples = ui.Find(UiSelector::Key("samples"));
+  samples.Tap();
+  ui.Pump();
+  ui.Find(UiSelector::Text("Class")).Tap();
+  ui.Pump();
+  Check(ui.Find(UiSelector::Text("class Catalog {")).Exists(), "Select a PlantUML class");
   languages.Tap();
   ui.Pump();
   ui.Find(UiSelector::Text("Mermaid")).Tap();
   ui.Pump();
-  Check(ui.Find(UiSelector::Text("sequenceDiagram")).Exists(), "Keep the diagram family on language change");
-  const auto samples = ui.Find(UiSelector::Key("samples"));
+  Check(ui.Find(UiSelector::Text("classDiagram")).Exists(), "Keep the diagram family on language change");
   samples.Tap();
   ui.Pump();
   ui.Find(UiSelector::Text("Swimlane")).Tap();
@@ -1146,6 +1192,7 @@ int main() {
   run("Sequences", Sequences);
   run("PlantUML sequences", PlantSequences);
   run("Classes", Classes);
+  run("PlantUML classes", PlantClasses);
   run("States", States);
   run("Entities", Entities);
   run("Use cases", UseCases);
