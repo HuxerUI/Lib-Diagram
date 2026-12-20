@@ -9,7 +9,8 @@ no WebView, JavaScript diagram engine or external rendering service.
 
 ## Gallery
 
-Select a diagram to open the full-size SVG exported by Lib-Diagram.
+Select a diagram to open the full-size SVG exported by Lib-Diagram. The flowchart, component and class
+examples use [orthogonal routing and layered colors](#routing-and-graph-styles).
 
 <table>
   <tr valign="top">
@@ -147,6 +148,8 @@ View ReviewFlow() {
     Review -->|Changes| Edit[Edit]
     Edit --> Review)")
     .FontSize(15.F)
+    .LayoutMode(DiagramLayoutMode::Orthogonal)
+    .Appearance(DiagramAppearance::Layered)
     .Overflow(DiagramOverflow::ScaleDown)
     .Zoomable()
     .Key("review");
@@ -542,12 +545,54 @@ The view inherits typography and semantic colors from the active HuxerUI theme. 
 to customize a style, then apply it with `.Style(...)` or provide it to a subtree with `ProvideEnvironment`.
 Set component options before general view modifiers such as `.With(...)` and `.Key(...)`.
 
+- `.FontFamily(...)` and `.FontSize(...)` override the theme typography. `.Palette(...)` supplies diagram colors.
 - `.NodeSpacing(...)` sets the gap between peers or sequence participants. `.RankSpacing(...)` controls the
-  distance between graph layers.
+  distance between graph layers. `.EdgeSpacing(...)` sets the connector gap or sequence row spacing.
 - `.Overflow(DiagramOverflow::ScaleDown)` fits oversized diagrams while preserving their aspect ratio.
   `HorizontalScroll` and `Clip` retain the original scale.
 - `.Zoomable()` enables wheel and pinch zoom from 1× to 12× and drag navigation. Panning and zooming affect
   the viewport only. Export always includes the entire diagram.
+
+### Routing and graph styles
+
+Flowcharts, component diagrams and class diagrams support two independent options. Both default to
+`Classic`. Other diagram types keep their existing layout and drawing rules.
+
+- `DiagramLayoutMode::Orthogonal` prefers horizontal and vertical segments. It separates return paths,
+  connects ports at their final positions and places captions beside clear segments where possible.
+  Short vertical class chains with comparable widths align their boxes. When no clear route is found,
+  the affected edge retains its original path.
+- `DiagramAppearance::Layered` distinguishes terminals, decisions, ports, return edges and class headers.
+  Switching the preset alone keeps the same node positions and hit regions.
+
+Share a `DiagramStyle` across a subtree with `ProvideEnvironment`. For an application-wide default,
+provide it around the root content. A view's `.Style(...)` replaces the inherited style. Individual
+fluent options override that style regardless of call order. Explicit colors and widths in the source
+take precedence over defaults for the corresponding elements.
+
+```cpp
+View ReviewDiagrams(std::string_view workflow, std::string_view classes) {
+  DiagramStyle style{
+    .layout_mode = DiagramLayoutMode::Orthogonal,
+    .appearance = DiagramAppearance::Layered,
+    .edge_corner_radius = 8.F,
+    .edge_width = 1.6F,
+    .node_border_width = 1.5F,
+  };
+  return ProvideEnvironment(
+    style,
+    Column {
+      Diagram(workflow).EdgeCornerRadius(0.F),
+      Diagram(classes).EdgeWidth(2.F).NodeBorderWidth(1.F),
+    }
+  );
+}
+```
+
+All sizes are in DIPs. A zero corner radius keeps sharp bends. Larger radii are limited by the space
+available near arrows and adjacent bends. Stroke widths must be finite and positive. Thick connections
+use twice the base edge width. To customize role colors, set `decision_fill`, `port_fill`,
+`class_header_fill` or `return_edge` on a `DiagramPalette` created with `Light()`, `Dark()` or `FromTheme(theme)`.
 
 ### Viewport commands
 
@@ -630,6 +675,21 @@ Result<DiagramLayout, DiagramDiagnostic> RequestLayout(TextMeasurer& measurer) {
 In a composable, call `RequestLayout(UseTextMeasurer())`. On success, pass `result.Value()` to both
 `Diagram` and the export function. On failure, `result.Error()` contains the diagnostic and source range.
 
+For independent rendering, set the same options on `DiagramLayoutOptions`. A view created from an
+existing layout retains its measured geometry and colors. Reuse that layout for matching exports.
+
+```cpp
+auto palette = DiagramPalette::Light();
+palette.decision_fill = Color::Rgb(255, 239, 215);
+palette.return_edge = Color::Rgb(176, 83, 23);
+auto result = LayoutDiagram(document, {
+  .palette = palette,
+  .layout_mode = DiagramLayoutMode::Orthogonal,
+  .appearance = DiagramAppearance::Layered,
+  .edge_corner_radius = 6.F,
+}, &measurer);
+```
+
 ### SVG, PNG and JPEG
 
 `ToSvg()` returns standalone SVG with selectable text and a logical `viewBox`. `RenderBitmap(2.F)` produces
@@ -698,7 +758,10 @@ huxerui run windows -e preview
 
 Choose Mermaid or PlantUML, select a [sample](examples/preview/src/samples.h) and edit its source.
 Switching languages loads the corresponding example when available, or the sequence example otherwise.
-Use **Export** to save the current diagram. The preview grid stays out of exported files. On Web, a separate **Save** action opens the browser
+For flowcharts, components and classes, toggle **Orthogonal** and **Layered** independently. The preview
+starts with both enabled. Turn both off to compare the classic rendering.
+Use **Export** to save the current diagram with those settings. The preview grid stays out of exported files.
+On Web, a separate **Save** action opens the browser
 picker after encoding.
 
 ### Running the test suite

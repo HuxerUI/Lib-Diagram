@@ -1,29 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="197.97266" height="455.90002" viewBox="0 0 197.97266 455.90002" stroke-linejoin="round" stroke-linecap="round">
+<svg xmlns="http://www.w3.org/2000/svg" width="197.97266" height="483.90002" viewBox="0 0 197.97266 483.90002" stroke-linejoin="round" stroke-linecap="round">
 <rect width="100%" height="100%" fill="rgb(255,255,255)"/>
-<path d="M98.986328 111.25L98.986328 152.7L98.986328 194.15001" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<path d="M98.986328 111.25L98.986328 208.15001" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
 <path d="M98.986328 111.25L94.416725 118.4852L98.986328 125.7204L103.55593 118.4852Z" fill="rgb(238,244,255)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
-<text xml:space="preserve" x="80.667107" y="139.44688" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">1</text>
-<text xml:space="preserve" x="82.46154" y="177.54689" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">*</text>
-<rect x="84.283203" y="140.25" width="29.40625" height="24.9" rx="4" fill="rgb(238,244,255)"/>
-<text xml:space="preserve" x="87.283203" y="158.49687" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">lists</text>
-<path d="M98.986328 307.55002L98.986328 335.54999L98.986328 363.55002" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
-<path d="M98.986328 307.55002L94.416725 317.07001L103.55593 317.07001Z" fill="rgb(238,244,255)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
-<rect x="16.75" y="16.75" width="164.47266" height="94.5" rx="0" fill="rgb(238,244,255)" stroke="rgb(83,116,191)" stroke-width="1.5"/>
+<text xml:space="preserve" x="82.339455" y="140.49687" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">1</text>
+<text xml:space="preserve" x="84.048439" y="190.49689" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">*</text>
+<text xml:space="preserve" x="104.98633" y="165.49689" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">lists</text>
+<path d="M98.986328 321.55002L98.986328 391.55002" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<path d="M98.986328 321.55002L94.416725 331.07001L103.55593 331.07001Z" fill="rgb(238,244,255)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
+<rect x="16.75" y="16.75" width="164.47266" height="94.5" rx="0" fill="rgb(250,252,255)" stroke="rgb(124,138,164)" stroke-width="1.5"/>
+<rect x="17.5" y="17.5" width="162.97266" height="30.75" rx="0" fill="rgb(223,231,249)"/>
 <text xml:space="preserve" x="74.575195" y="38.296875" font-size="14" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Catalog</text>
-<path d="M16.75 48.25L181.22266 48.25" fill="none" stroke="rgb(83,116,191)" stroke-width="1.2"/>
+<path d="M16.75 48.25L181.22266 48.25" fill="none" stroke="rgb(187,195,209)" stroke-width="1.2"/>
 <text xml:space="preserve" x="30.75" y="69.796875" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">+String title</text>
-<path d="M16.75 79.75L181.22266 79.75" fill="none" stroke="rgb(83,116,191)" stroke-width="1.2"/>
+<path d="M16.75 79.75L181.22266 79.75" fill="none" stroke="rgb(187,195,209)" stroke-width="1.2"/>
 <text xml:space="preserve" x="30.75" y="101.29688" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">+search(query) Book[]</text>
-<rect x="47.460449" y="194.15001" width="103.05176" height="113.4" rx="0" fill="rgb(238,244,255)" stroke="rgb(83,116,191)" stroke-width="1.5"/>
-<text xml:space="preserve" x="82.723633" y="215.69688" font-size="14" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Book</text>
-<path d="M47.460449 225.65001L150.51221 225.65001" fill="none" stroke="rgb(83,116,191)" stroke-width="1.2"/>
-<text xml:space="preserve" x="61.460449" y="247.19688" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">+String isbn</text>
-<text xml:space="preserve" x="61.460449" y="266.09686" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">+String title</text>
-<path d="M47.460449 276.04999L150.51221 276.04999" fill="none" stroke="rgb(83,116,191)" stroke-width="1.2"/>
-<text xml:space="preserve" x="61.460449" y="297.59686" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">+borrow()</text>
-<rect x="51.821777" y="363.55002" width="94.329102" height="75.599998" rx="0" fill="rgb(238,244,255)" stroke="rgb(83,116,191)" stroke-width="1.5"/>
-<text xml:space="preserve" x="79.11084" y="385.09689" font-size="14" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Ebook</text>
-<path d="M51.821777 395.04999L146.15088 395.04999" fill="none" stroke="rgb(83,116,191)" stroke-width="1.2"/>
-<text xml:space="preserve" x="65.821777" y="416.59686" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">+int pages</text>
-<path d="M51.821777 426.54996L146.15088 426.54996" fill="none" stroke="rgb(83,116,191)" stroke-width="1.2"/>
+<rect x="16.75" y="208.15001" width="164.47266" height="113.4" rx="0" fill="rgb(250,252,255)" stroke="rgb(124,138,164)" stroke-width="1.5"/>
+<rect x="17.5" y="208.90001" width="162.97266" height="30.75" rx="0" fill="rgb(223,231,249)"/>
+<text xml:space="preserve" x="82.723633" y="229.69688" font-size="14" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Book</text>
+<path d="M16.75 239.65001L181.22266 239.65001" fill="none" stroke="rgb(187,195,209)" stroke-width="1.2"/>
+<text xml:space="preserve" x="30.75" y="261.1969" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">+String isbn</text>
+<text xml:space="preserve" x="30.75" y="280.09689" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">+String title</text>
+<path d="M16.75 290.04999L181.22266 290.04999" fill="none" stroke="rgb(187,195,209)" stroke-width="1.2"/>
+<text xml:space="preserve" x="30.75" y="311.59686" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">+borrow()</text>
+<rect x="16.75" y="391.55002" width="164.47266" height="75.599998" rx="0" fill="rgb(250,252,255)" stroke="rgb(124,138,164)" stroke-width="1.5"/>
+<rect x="17.5" y="392.30002" width="162.97266" height="30.75" rx="0" fill="rgb(223,231,249)"/>
+<text xml:space="preserve" x="79.11084" y="413.09689" font-size="14" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Ebook</text>
+<path d="M16.75 423.04999L181.22266 423.04999" fill="none" stroke="rgb(187,195,209)" stroke-width="1.2"/>
+<text xml:space="preserve" x="30.75" y="444.59686" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">+int pages</text>
+<path d="M16.75 454.54996L181.22266 454.54996" fill="none" stroke="rgb(187,195,209)" stroke-width="1.2"/>
 </svg>

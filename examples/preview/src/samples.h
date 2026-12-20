@@ -12,6 +12,7 @@ inline constexpr std::array<std::string_view, 11> kSamples = {
   B -->|No| D[Notify buyer]
   C --> E([Ship order])
   D --> F([Backorder])
+  F -->|Restocked| B
 
   style E fill:#cfe,stroke:#298,color:#154
   style F fill:#fec,stroke:#e93,color:#841)",

@@ -516,14 +516,15 @@ struct SourceRow {
   return Panel(std::move(heading), std::move(body), std::move(footer), c).Key("source");
 }
 
-[[huxerui::composable]] View PreviewPanel(Inspector inspector, std::string error, State<bool> expanded) {
+[[huxerui::composable]] View PreviewPanel(Inspector inspector, std::string error, State<bool> expanded,
+                                         State<bool> orthogonal, State<bool> layered) {
   const auto& layout = inspector.layout;
   const auto& controller = inspector.controller;
   const auto selected = inspector.selection;
   auto related = UseState(true);
   const auto& c = UseTheme().colors;
   auto grid = UseState(true);
-  auto heading = Row {
+  View heading = Row {
     Glyph(icons::preview, c.primary, 19.F),
     Text("Preview").Style(Label(15.F, c.on_surface, FontWeight::SemiBold)),
     Spacer(),
@@ -545,6 +546,31 @@ struct SourceRow {
     CrossAlign(CrossAxisAlignment::Center),
     Padding(EdgeInsets::Symmetric(16.F, 7.F))
   );
+
+  const auto type = layout.Document().Type();
+  if (!layout.Empty() &&
+      (type == DiagramType::Flowchart || type == DiagramType::Component || type == DiagramType::Class)) {
+    heading = Column {
+      std::move(heading),
+      Row {
+        Switch("Orthogonal", orthogonal)
+          .OnChanged([orthogonal, controller](bool enabled) {
+            orthogonal = enabled;
+            controller.ResetView();
+          })
+          .With(Tooltip("Route connections horizontally and vertically"))
+          .Key("orthogonal"),
+        Switch("Layered", layered)
+          .OnChanged([layered](bool enabled) { layered = enabled; })
+          .With(Tooltip("Emphasize node roles and class headers"))
+          .Key("layered"),
+      }.With(
+        Spacing(16.F),
+        Padding(EdgeInsets{.right = 16.F, .bottom = 8.F, .left = 16.F}),
+        CrossAlign(CrossAxisAlignment::Center)
+      ),
+    }.With(CrossAlign(CrossAxisAlignment::Stretch));
+  }
 
   View diagram;
   if (layout.Empty()) {
@@ -640,6 +666,8 @@ struct SourceRow {
   const auto controller = UseDiagramController();
   auto editing = UseState(false);
   auto expanded = UseState(false);
+  auto orthogonal = UseState(true);
+  auto layered = UseState(true);
   auto cache = UseState(std::make_shared<DiagramCache>(4));
   const std::shared_ptr<DiagramCache> diagrams = cache;
   auto palette = DiagramPalette::FromTheme(theme);
@@ -656,6 +684,9 @@ struct SourceRow {
     .font_family = theme.typography.family,
     .palette = palette,
     .locale = std::string(UseEnvironment<Locale>().LanguageTag()),
+    .layout_mode = orthogonal ? DiagramLayoutMode::Orthogonal : DiagramLayoutMode::Classic,
+    .appearance = layered ? DiagramAppearance::Layered : DiagramAppearance::Classic,
+    .edge_corner_radius = 8.F,
   }, &UseTextMeasurer());
   const auto layout = result.Succeeded() ? result.Value() : DiagramLayout{};
   const Inspector inspector{layout, controller, selected};
@@ -667,7 +698,8 @@ struct SourceRow {
     inspector.Clear();
     editing = false;
   };
-  auto canvas = PreviewPanel(inspector, result.Succeeded() ? "" : result.Error().message, expanded);
+  auto canvas = PreviewPanel(inspector, result.Succeeded() ? "" : result.Error().message,
+                             expanded, orthogonal, layered);
   View content;
   if (expanded) {
     content = std::move(canvas);
