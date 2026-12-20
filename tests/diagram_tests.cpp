@@ -94,7 +94,7 @@ void GraphCapabilities() {
     const auto type = doc.Type();
     const bool supported = type == DiagramType::Flowchart || type == DiagramType::Class ||
                            type == DiagramType::State || type == DiagramType::EntityRelationship ||
-                           type == DiagramType::Requirement;
+                           type == DiagramType::Requirement || type == DiagramType::UseCase;
     Check(SupportsLayoutMode(type, DiagramLayoutMode::Classic) &&
               SupportsAppearance(doc, DiagramAppearance::Classic), "Classic diagram capabilities");
     Check(SupportsLayoutMode(doc, DiagramLayoutMode::Orthogonal) == supported &&
@@ -104,7 +104,7 @@ void GraphCapabilities() {
     const auto doc = ParseDiagram(sample.source);
     const bool supported = doc.Type() == DiagramType::Component || doc.Type() == DiagramType::Class ||
                            doc.Type() == DiagramType::State || doc.Type() == DiagramType::Activity ||
-                           doc.Type() == DiagramType::EntityRelationship;
+                           doc.Type() == DiagramType::EntityRelationship || doc.Type() == DiagramType::UseCase;
     Check(SupportsLayoutMode(doc.Type(), DiagramLayoutMode::Orthogonal) == supported &&
               SupportsAppearance(doc, DiagramAppearance::Layered) == supported, "PlantUML capabilities");
   }
@@ -483,8 +483,8 @@ DiagramLayout CheckGraphPresets(std::string_view source) {
   const auto routed = Render(source, options);
   options.appearance = DiagramAppearance::Layered;
   const auto layered = Render(source, options);
-  Check(routed.ToSvg() != layered.ToSvg() && routed.MeasuredSize() == layered.MeasuredSize(),
-        "Layered styling preserves scene size");
+  Check(routed.ToSvg() != layered.ToSvg(), "Distinct layered styling in " + std::string(source));
+  Check(routed.MeasuredSize() == layered.MeasuredSize(), "Stable layered size in " + std::string(source));
   Check(layered.ToSvg() == Render(source, options).ToSvg(), "Repeatable graph output");
   std::size_t i = 0;
   const auto& original = huxerui::diagram::detail::LayoutAccess::Get(routed);
@@ -715,6 +715,28 @@ void Entities() {
   Check(optional.ToSvg() == alias.ToSvg(), "Equivalent cardinality spellings");
   Check(optional.ToSvg() != Render("erDiagram\nA }|..|| B : uses").ToSvg(), "Distinct cardinality markers");
   Render("erDiagram\nA }|--|| B : \"\"\nB ||--o| C : owns\nD");
+}
+
+void UseCaseRouting() {
+  const auto source = preview::kSamples[5];
+  const auto layout = CheckGraphPresets(source);
+  const auto target = Find(layout, "Check").bounds;
+  for (int i : {0, 2})
+    Check(EdgeHit(layout, i).line.front() != EdgeHit(layout, i + 1).line.front(), "Separate actor exits");
+  for (int i : {4, 5}) {
+    const auto& hit = EdgeHit(layout, i);
+    const auto p = hit.line.back() - Middle(target);
+    Check(std::abs(std::hypot(2 * p.x / target.width, 2 * p.y / target.height) - 1.F) < .001F,
+          "Dependency ends on the ellipse");
+    Check(!hit.label.Intersects(target), "Dependency caption clears the shared case");
+    for (std::size_t j = 1; j < hit.line.size(); ++j)
+      Check(!hit.label.Contains((hit.line[j - 1] + hit.line[j]) / 2), "Dependency caption beside the line");
+    const auto link = layout.HitTest(Middle(hit.label));
+    Check(link && link->id == "edge:" + std::to_string(i), "Include label selects its relationship");
+  }
+  Check(EdgeHit(layout, 4).line.back() != EdgeHit(layout, 5).line.back(), "Distinct shared use case entries");
+  CheckGraphPresets(preview::kPlantSamples[3].source);
+  CheckGraphPresets("usecase\ndirection TB\nactor A\nactor B\nB --|> A\nA -- V\nV[借阅验证]\nX ..> : extend V");
 }
 
 void UseCases() {
@@ -1827,6 +1849,7 @@ void Preview() {
   ui.Find(UiSelector::Text("Use case")).Tap();
   ui.Pump();
   Check(ui.Find(UiSelector::Text("usecase")).Exists(), "Switch to use case");
+  Check(routing.One().enabled && colors.One().enabled, "Use case layout and appearance options");
   samples.Tap();
   ui.Pump();
   ui.Find(UiSelector::Text("Mind map")).Tap();
@@ -2060,6 +2083,7 @@ int main() {
   run("Entities", Entities);
   run("Entity routing", EntityRouting);
   run("Use cases", UseCases);
+  run("Use case routing", UseCaseRouting);
   run("PlantUML use cases", PlantUseCases);
   run("PlantUML ports", PlantPorts);
   run("PlantUML components", PlantComponents);

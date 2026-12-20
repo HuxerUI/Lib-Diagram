@@ -142,7 +142,7 @@ public:
   void PlaceSwimlanes(const Graph& graph, std::span<Rect> nodes, std::span<GraphRoute> routes);
   Color SeriesColor(std::size_t index) const;
   Color LaneColor(std::size_t index) const;
-  void DrawActor(Point head);
+  void DrawActor(Point head, std::optional<Color> color = {});
   void DrawMindMap(const Graph& graph);
   void DrawArchitecture(const Architecture& diagram);
   void DrawGantt(const Schedule& schedule);

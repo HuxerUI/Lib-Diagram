@@ -50,8 +50,9 @@ struct Search {
       if (Distance(points.back(), p) > kTolerance) points.push_back(p);
     if (Distance(points.back(), Center(to)) > kTolerance) points.push_back(Center(to));
     if (points.size() < 2) return;
-    const auto first = start.value_or(Anchor(from, finish.value_or(points[1])));
-    const auto last = finish.value_or(Anchor(to, start.value_or(points[points.size() - 2])));
+    const auto first = start.value_or(Anchor(from, points.size() == 2 ? finish.value_or(points[1]) : points[1]));
+    const auto last = finish.value_or(Anchor(to, points.size() == 2 ? start.value_or(points[0]) :
+                                            points[points.size() - 2]));
     auto accepts = [](Point side, Point d) {
       return side == Point{} || side.x * d.x + side.y * d.y > 0;
     };
@@ -85,6 +86,21 @@ struct Search {
       best = cost;
       path = std::move(points);
     }
+  }
+
+  // An actor's shoulder and leg provide separate exits without crossing its name.
+  void ActorLink(bool source) {
+    const auto actor = source ? from : to;
+    const auto peer = source ? to : from;
+    const auto a = Center(actor), z = Center(peer);
+    const float sign = z.x > a.x ? 1.F : -1.F;
+    const bool above = z.y < actor.y + gap * 1.85F;
+    const Point anchor{a.x + sign * gap * (above ? .7F : .3F), actor.y + gap * (above ? 1.4F : 2.35F)};
+    const float side = z.x - sign * peer.width / 2;
+    if ((side - anchor.x) * sign < gap * 1.3F) return;
+    const float x = (side + anchor.x) / 2;
+    if (source) Try({{x, anchor.y}, {x, z.y}}, -2 * gap, anchor);
+    else Try({{x, z.y}, {x, anchor.y}}, -2 * gap, {}, anchor);
   }
 
   void Connect(bool returning, bool loop, float offset, bool flatStart, bool flatEnd, bool acrossFirst) {
@@ -279,6 +295,22 @@ void RouteGraph(Builder& builder, const Model& model, std::span<const Rect> node
     const auto shape = a < count ? graph.nodes[a].shape : NodeShape::Rect;
     const auto target = z < count ? graph.nodes[z].shape : NodeShape::Rect;
     bool acrossFirst = model.kind == DiagramType::Activity && shape == NodeShape::Diamond;
+    if (model.kind == DiagramType::UseCase) {
+      acrossFirst = !graph.vertical;
+      auto torso = [&](Rect& box) {
+        const auto name = Rect{box.x, box.y + builder.em * 2.85F, box.width, box.height - builder.em * 2.85F};
+        obstacles.push_back(name);
+        box.x = Center(box).x - builder.em * .3F;
+        box.width = builder.em * .6F;
+        box.height = builder.em * 2.7F;
+      };
+      if (!graph.vertical) {
+        if (shape == NodeShape::Actor) torso(search.from);
+        if (target == NodeShape::Actor) torso(search.to);
+        if (shape == NodeShape::Actor && target != NodeShape::Actor) search.ActorLink(true);
+        if (target == NodeShape::Actor && shape != NodeShape::Actor) search.ActorLink(false);
+      }
+    }
     if (model.kind == DiagramType::State) {
       const int parent = a < count ? graph.nodes[a].subgraph : graph.subgraphs[a - count].parent;
       if (parent >= 0) {

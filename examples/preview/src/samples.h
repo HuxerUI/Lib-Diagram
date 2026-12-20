@@ -78,7 +78,7 @@ inline constexpr std::array<std::string_view, 11> kSamples = {
   direction LR
   actor Reader
   actor Staff("Librarian")
-  systemBoundary "Library"
+  systemBoundary "Library services"
     Search("Find books")
     Renew("Renew loan")
     Lend("Issue book")

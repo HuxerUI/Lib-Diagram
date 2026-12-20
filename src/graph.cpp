@@ -112,6 +112,7 @@ public:
             model.kind == DiagramType::Activity)
           AlignReturns();
         if (model.kind == DiagramType::Activity) SpanBars();
+        if (model.kind == DiagramType::UseCase) AlignActors();
       }
     }
   }
@@ -128,6 +129,50 @@ public:
   std::vector<std::vector<Rect>> noteBoxes;
 
 private:
+  bool ClearsPeers(int id, Rect area) const {
+    for (int i = 0; i < static_cast<int>(nodes.size()); ++i) {
+      if (i == id || Parent(i) != Parent(id)) continue;
+      if (area.Intersects(nodes[i])) return false;
+      if (i >= Group(0)) continue;
+      for (auto note : noteBoxes[i]) {
+        note.x += Center(nodes[i]).x;
+        note.y += Center(nodes[i]).y;
+        if (area.Intersects(note)) return false;
+      }
+    }
+    return true;
+  }
+
+  // Center an outside actor on its associated cases without moving the system boundary.
+  void AlignActors() {
+    for (int id = 0; id < Group(0); ++id) {
+      const auto& actor = g.nodes[id];
+      if (actor.shape != NodeShape::Actor || actor.subgraph >= 0 || !actor.notes.empty()) continue;
+      float low = 0, high = 0;
+      int count = 0;
+      for (const auto& edge : g.edges) {
+        const int other = edge.src == id ? edge.dst : edge.dst == id ? edge.src : -1;
+        if (other < 0 || edge.style == LineStyle::Invisible) continue;
+        const auto shape = g.nodes[other].shape;
+        if ((shape != NodeShape::UseCase && shape != NodeShape::Rect) || edge.direction != Direction::Auto) {
+          count = 0;
+          break;
+        }
+        const auto center = Center(nodes[other]);
+        const float axis = g.vertical ? center.x : center.y;
+        low = count ? std::min(low, axis) : axis;
+        high = count ? std::max(high, axis) : axis;
+        ++count;
+      }
+      if (count < 2) continue;
+      auto box = nodes[id];
+      const float mid = (low + high) / 2;
+      if (g.vertical) box.x = mid - box.width / 2;
+      else box.y = mid - b.em * 1.85F;
+      if (ClearsPeers(id, Pad(box, b.em * .5F))) nodes[id] = box;
+    }
+  }
+
   // Equalize short class and entity chains before ranking so wider boxes cannot collide with peers.
   void AlignTables() {
     std::vector<std::vector<int>> peers(g.nodes.size());
@@ -367,19 +412,7 @@ private:
         end = std::max(end, axis + b.em);
       }
       length = end - start;
-      const auto area = Pad(bar, b.em * .5F);
-      bool clear = true;
-      for (int i = 0; i < static_cast<int>(nodes.size()) && clear; ++i) {
-        if (i == id || Parent(i) != Parent(id)) continue;
-        clear = !area.Intersects(nodes[i]);
-        if (i >= Group(0)) continue;
-        for (auto note : noteBoxes[i]) {
-          note.x += Center(nodes[i]).x;
-          note.y += Center(nodes[i]).y;
-          if (area.Intersects(note)) clear = false;
-        }
-      }
-      if (clear) nodes[id] = bar;
+      if (ClearsPeers(id, Pad(bar, b.em * .5F))) nodes[id] = bar;
     }
   }
 
@@ -575,7 +608,7 @@ void DrawEdge(Builder& b, const Model& model, const Placement& layout, std::size
   auto path = route.points;
   // Dagre routes inter-group edges to the group itself. For a direct
   // association use the actor's torso and the actual use case as endpoints.
-  if (model.kind == DiagramType::UseCase && edge.label.empty() && edge.src != edge.dst &&
+  if (!route.orthogonal && model.kind == DiagramType::UseCase && edge.label.empty() && edge.src != edge.dst &&
       model.graph.nodes[edge.src].subgraph != model.graph.nodes[edge.dst].subgraph) {
     // Each port is projected onto its own shape toward the opposite center.
     path = {Center(layout.nodes[edge.dst]), Center(layout.nodes[edge.src])};
@@ -688,22 +721,37 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
     if (!style.stroke) style.stroke = accent;
     if (!style.fill) style.fill = MixColor(b.palette.node_fill, accent, .08F);
   }
-  if (model.kind == DiagramType::UseCase && node.shape == NodeShape::UseCase) {
+  const bool layered = b.graph_style && b.options.appearance == DiagramAppearance::Layered;
+  if (model.kind == DiagramType::UseCase &&
+      (node.shape == NodeShape::UseCase || (layered && node.shape == NodeShape::Rect))) {
     const auto id = static_cast<int>(&node - graph.nodes.data());
-    size_t color = 3;
+    int owner = -1;
     for (const auto& edge : graph.edges) {
       const int other = edge.src == id ? edge.dst : edge.dst == id ? edge.src : -1;
       if (other >= 0 && graph.nodes[other].shape == NodeShape::Actor) {
-        color = std::count_if(graph.nodes.begin(), graph.nodes.begin() + other,
-                              [](const Node& n) { return n.shape == NodeShape::Actor; });
-        break;
+        if (owner >= 0 && owner != other) {
+          owner = -1;
+          break;
+        }
+        owner = other;
+        if (!layered) break;
       }
     }
-    style.stroke = b.SeriesColor(color);
-    if (!style.fill) style.fill = MixColor(b.palette.node_fill, *style.stroke, .1F);
+    const auto color = owner < 0 ? 3 : std::count_if(graph.nodes.begin(), graph.nodes.begin() + owner,
+                                                     [](const Node& n) { return n.shape == NodeShape::Actor; });
+    if (!layered || !style.stroke) style.stroke = b.SeriesColor(color);
+    if (!style.fill) {
+      const auto base = layered ? LabelInk(b.palette.text) : b.palette.node_fill;
+      style.fill = MixColor(base, *style.stroke, layered && owner < 0 ? .18F : .1F);
+    }
   }
   if (node.shape == NodeShape::Actor) {
-    b.DrawActor({Center(r).x, r.y + b.em * .5F});
+    if (layered && !style.stroke) {
+      const auto index = std::count_if(graph.nodes.data(), &node,
+                                       [](const Node& n) { return n.shape == NodeShape::Actor; });
+      style.stroke = b.SeriesColor(index);
+    }
+    b.DrawActor({Center(r).x, r.y + b.em * .5F}, layered ? style.stroke : std::nullopt);
     b.Text(node.label, {Center(r).x, r.y + r.height - b.Measure(node.label).height / 2}, b.palette.text);
     b.Element({DiagramElementKind::Actor, node.id, node.label, r, node.range});
     return;
@@ -715,7 +763,6 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
   const auto& palette = b.palette;
   const bool note = node.shape == NodeShape::Note;
   const bool styled = b.graph_style;
-  const bool layered = styled && b.options.appearance == DiagramAppearance::Layered;
   const bool decision = node.shape == NodeShape::Diamond || node.shape == NodeShape::Choice;
   const bool port = IsPort(node.shape);
   const bool terminal = node.shape == NodeShape::Stadium || node.shape == NodeShape::Interface;
@@ -874,7 +921,8 @@ void Builder::DrawGraph(const Model& model) {
     auto r = layout.nodes[graph.nodes.size() + i];
     auto style = graph.Style(group.id);
     if (model.language == DiagramLanguage::PlantUml && style.fill) style.text = LabelInk(*style.fill);
-    const bool band = (model.kind == DiagramType::State || model.kind == DiagramType::Activity) &&
+    const bool band = (model.kind == DiagramType::State || model.kind == DiagramType::Activity ||
+                       model.kind == DiagramType::UseCase) &&
                       options.appearance == DiagramAppearance::Layered;
     const auto border = style.stroke.value_or(palette.group_border);
     const float width = style.width.value_or(1.2F);
@@ -883,7 +931,9 @@ void Builder::DrawGraph(const Model& model) {
     if (band) {
       const float height = heading.height + em * 1.5F;
       if (!style.fill) Header(r, height, em * .6F, width, MixColor(palette.node_fill, palette.accent, .12F));
-      PathLine({{r.x, r.y + height}, {r.x + r.width, r.y + height}}, border, width);
+      // The frame already includes the divider stroke. Remeasuring it can round the right edge outwards.
+      scene.commands.emplace_back(Line{{{r.x, r.y + height}, {r.x + r.width, r.y + height}},
+                                       border, width, false, {}});
     }
     // Component links often enter through the center of the top border.
     const bool inset = model.kind == DiagramType::Component || model.kind == DiagramType::Activity;

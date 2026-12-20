@@ -186,9 +186,9 @@ Color Builder::SeriesColor(std::size_t index) const {
   }
 }
 
-void Builder::DrawActor(Point p) {
+void Builder::DrawActor(Point p, std::optional<Color> color) {
   const float u = em;
-  const auto ink = palette.node_border;
+  const auto ink = color.value_or(palette.node_border);
   PathLine(Ellipse(Centered(p, {u, u})), ink, 1.6F, false, palette.node_fill);
   PathLine({p + Point{0, u * .5F}, p + Point{0, u * 1.5F}}, ink);
   PathLine({p + Point{-u * .7F, u * .9F}, p + Point{u * .7F, u * .9F}}, ink);

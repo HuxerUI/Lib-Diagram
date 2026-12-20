@@ -76,7 +76,7 @@ Select a diagram to open the full-size SVG exported by Lib-Diagram. Examples use
   <tr>
     <td align="center" colspan="2">
       <strong>Use case diagram</strong><br>
-      <a href="docs/usecase.svg"><img src="docs/usecase.svg" alt="Library actions available to readers and librarians"></a>
+      <a href="docs/usecase.svg"><img src="docs/usecase.svg" alt="Reader and librarian actions sharing an account check"></a>
     </td>
   </tr>
 </table>
@@ -425,6 +425,10 @@ A [use case diagram](https://mermaid.js.org/syntax/usecase.html) accepts forward
 and cases inside or outside a single level of system boundaries. Write relationships outside the boundaries.
 Use `--` for an association and `--|>` for generalization toward a more general actor or case.
 
+Orthogonal layout separates associations at the actor and places dependency captions beside
+the line when space permits. Shared use cases can receive links on different sides of their
+ellipse. Layered styling relates actors to their cases by color and emphasizes system headings.
+
 ```text
 usecase
   direction LR
@@ -583,7 +587,7 @@ const bool canRoute = SupportsLayoutMode(document, DiagramLayoutMode::Orthogonal
 const bool canStyle = SupportsAppearance(document, DiagramAppearance::Layered);
 ```
 
-Flowcharts and diagrams of components, classes, states, entities, requirements and activities without
+Flowcharts and diagrams of components, classes, states, entities, requirements, use cases and activities without
 lanes support two independent options. Both default to `Classic`. Other diagram types keep their
 existing layout and drawing rules.
 
