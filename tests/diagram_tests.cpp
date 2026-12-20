@@ -1206,6 +1206,37 @@ void PlantGantt() {
              DiagramErrorCode::LimitExceeded, {.max_edges = 1});
 }
 
+void GanttDependencies() {
+  using huxerui::diagram::detail::DocumentAccess;
+  const std::string source = "gantt\r\n验收 :qa, after api ui, 1d\r\n接口 :api, 2026-03-02, 2d\r\n"
+                             "界面 :ui, 2026-03-02, 3d\r\n整理 :1d";
+  const auto doc = ParseDiagram(source);
+  const auto& schedule = DocumentAccess::Get(doc).schedule;
+  const auto& links = schedule.dependencies;
+  Check(!doc.HasErrors() && links.size() == 3 && links[0].from == 1 && links[1].from == 2 &&
+            links[0].to == 0 && links[1].to == 0 && links[2].implicit && links[2].from == 2,
+        "Forward references and implicit predecessor");
+  for (int i : {0, 1}) {
+    const auto& link = links[i];
+    Check(!link.implicit && !link.at_start &&
+              source.substr(link.range.begin, link.range.end - link.range.begin) == schedule.tasks[link.from].id,
+          "Distinct after references in the original source");
+  }
+  const std::string plant = "@startgantt\r\n[Import] as [A] lasts 3 days then [Check] lasts 1 day\r\n"
+                            "[Review] lasts 2 days\r\n[Review] starts at [A]'s start\r\n"
+                            "[Ship] happens at [Check]'s end\r\n@endgantt";
+  const auto uml = ParseDiagram(plant);
+  const auto& deps = DocumentAccess::Get(uml).schedule.dependencies;
+  Check(!uml.HasErrors() && deps.size() == 3 && deps[0].from == 0 && !deps[0].implicit &&
+            deps[1].at_start && deps[1].to == 2 && !deps[2].at_start, "PlantUML anchors and chaining");
+  auto reference = [&](size_t i) {
+    const auto range = deps[i].range;
+    return plant.substr(range.begin, range.end - range.begin);
+  };
+  Check(reference(0) == "[Check]" && reference(1) == "[A]'s start" && reference(2) == "[Check]'s end",
+        "Locate the reference on the constraint line");
+}
+
 void Gantt() {
   const auto source = preview::kSamples[8];
   const auto chart = Render(source);
@@ -2227,6 +2258,7 @@ int main() {
   run("Architecture", Architecture);
   run("Architecture routing", ArchitectureRouting);
   run("PlantUML Gantt", PlantGantt);
+  run("Gantt dependencies", GanttDependencies);
   run("Gantt", Gantt);
   run("Requirements", Requirements);
   run("Requirement routing", RequirementRouting);

@@ -227,6 +227,11 @@ struct ScheduledTask {
 };
 
 struct Schedule {
+  struct Dependency {
+    std::size_t from, to;
+    bool at_start, implicit;
+    DiagramSourceRange range;
+  };
   struct Section {
     std::string label;
     DiagramSourceRange range;
@@ -235,6 +240,7 @@ struct Schedule {
   bool relative = false;
   std::vector<Section> sections;
   std::vector<ScheduledTask> tasks;
+  std::vector<Dependency> dependencies;
 };
 
 struct Caption {

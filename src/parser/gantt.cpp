@@ -32,7 +32,9 @@ int Day(string_view text, int line) {
 struct Timing {
   struct Dependency {
     std::string id;
-    bool atStart;
+    bool atStart, implicit;
+    DiagramSourceRange range;
+    int line;
   };
   int line;
   int duration = -1;
@@ -75,19 +77,24 @@ void ReadTask(const SourceLine& line, Schedule& schedule, std::vector<Timing>& t
 
   auto& spec = timing.emplace_back();
   spec.line = line.number;
-  auto depends = [&](string_view id) {
+  auto depends = [&](string_view id, bool implicit) {
     CheckLimit(links >= limits.max_edges, line.range);
     ++links;
-    spec.after.push_back({std::string(id), false});
+    auto range = line.range;
+    if (!implicit) {
+      range.begin += id.data() - line.text.data();
+      range.end = range.begin + id.size();
+    }
+    spec.after.push_back({std::string(id), false, implicit, range, line.number});
   };
   if (fields.size() == 1) {
     if (schedule.tasks.size() < 2) LineError(line.number, "The first task needs a start date");
-    depends(schedule.tasks[schedule.tasks.size() - 2].id);
+    depends(schedule.tasks[schedule.tasks.size() - 2].id, true);
   } else {
     const auto start = fields[fields.size() - 2];
     if (FirstWord(start) == "after") {
       for (auto tail = AfterFirstWord(start); !tail.empty(); tail = AfterFirstWord(tail))
-        depends(FirstWord(tail));
+        depends(FirstWord(tail), false);
       if (spec.after.empty()) LineError(line.number, "Missing task dependency");
     } else {
       task.start = Day(start, line.number);
@@ -110,7 +117,7 @@ void ReadTask(const SourceLine& line, Schedule& schedule, std::vector<Timing>& t
 void Resolve(Schedule& schedule, const std::vector<Timing>& timing, Graph& graph) {
   auto& tasks = schedule.tasks;
   std::map<string_view, size_t> ids;
-  std::vector<std::vector<std::pair<size_t, bool>>> followers(tasks.size());
+  std::vector<std::vector<size_t>> followers(tasks.size());
   std::vector<size_t> pending(tasks.size()), ready;
   for (size_t i = 0; i < tasks.size(); ++i) {
     graph.current = tasks[i].range;
@@ -123,10 +130,12 @@ void Resolve(Schedule& schedule, const std::vector<Timing>& timing, Graph& graph
       ready.push_back(i);
     else
       tasks[i].start = Day("0001-01-01", timing[i].line);
-    for (const auto& [id, atStart] : timing[i].after) {
+    // Keep one entry per reference, including the non-controlling parents of a join.
+    for (const auto& [id, atStart, implicit, range, line] : timing[i].after) {
       const auto parent = ids.find(id);
-      if (parent == ids.end()) LineError(timing[i].line, "Unknown dependency '" + std::string(id) + "'");
-      followers[parent->second].emplace_back(i, atStart);
+      if (parent == ids.end()) LineError(line, "Unknown dependency '" + id + "'");
+      followers[parent->second].push_back(schedule.dependencies.size());
+      schedule.dependencies.push_back({parent->second, i, atStart, implicit, range});
     }
   }
   const auto lastDay = Day("9999-12-31", 0);
@@ -137,9 +146,11 @@ void Resolve(Schedule& schedule, const std::vector<Timing>& timing, Graph& graph
     if (timing[i].duration >= 0) task.finish = task.start + timing[i].duration;
     if (task.finish > lastDay || task.finish < task.start || (task.finish == task.start && !task.milestone))
       LineError(timing[i].line, "Invalid task interval");
-    for (const auto& [to, atStart] : followers[i]) {
-      tasks[to].start = std::max(tasks[to].start, atStart ? task.start : task.finish);
-      if (--pending[to] == 0) ready.push_back(to);
+    for (const auto index : followers[i]) {
+      const auto& link = schedule.dependencies[index];
+      auto& start = tasks[link.to].start;
+      start = std::max(start, link.at_start ? task.start : task.finish);
+      if (--pending[link.to] == 0) ready.push_back(link.to);
     }
   }
   for (size_t i = 0; i < tasks.size(); ++i) {
@@ -231,15 +242,20 @@ private:
     CheckLimit(schedule_.tasks.size() + schedule_.sections.size() >= graph_.limits.max_nodes, graph_.current);
   }
 
-  void Depend(Timing& timing, std::string name, bool atStart, int number) {
+  void Depend(Timing& timing, std::string name, bool atStart, int number, DiagramSourceRange range) {
     CheckLimit(links_ >= graph_.limits.max_edges, graph_.current);
     ++links_;
     timing.line = number;
-    timing.after.push_back({std::move(name), atStart});
+    timing.after.push_back({std::move(name), atStart, false, range, number});
   }
 
   void Task(Scanner& sc, const SourceLine& line, bool chained) {
     const int number = line.number;
+    auto range = [&](size_t start) {
+      const auto text = Trim(line.text.substr(start, sc.i - start));
+      const auto offset = line.range.begin + (text.data() - line.text.data());
+      return DiagramSourceRange{offset, offset + text.size()};
+    };
     const size_t begin = sc.i;
     auto label = TaskName(sc, number);
     const bool aliased = Take(sc, "as");
@@ -262,7 +278,7 @@ private:
     auto& dates = constraints_[index];
     if (chained) {
       if (!index) LineError(number, "Missing predecessor before then");
-      Depend(timing, schedule_.tasks[index - 1].id, false, number);
+      Depend(timing, schedule_.tasks[index - 1].id, false, number, range(begin));
     }
     do {
       if (Take(sc, "lasts") || Take(sc, "requires")) {
@@ -294,23 +310,21 @@ private:
         if (!Take(sc, "at") && !Take(sc, "on")) Take(sc, "after");
         if (dates.start) LineError(number, "Conflicting start dates");
         if (sc.Peek() == '[') {
+          const auto reference = sc.i;
           auto parent = TaskName(sc, number);
           bool atStart = false;
           if (sc.Eat("'s")) {
             atStart = Take(sc, "start");
             if (!atStart && !Take(sc, "end")) LineError(number, "Expected a task start or end");
           }
-          Depend(timing, std::move(parent), atStart, number);
+          Depend(timing, std::move(parent), atStart, number, range(reference));
         } else {
           if (!timing.after.empty()) LineError(number, "Conflicting task start constraints");
           dates.start = UmlDate(sc, number);
         }
       }
     } while (Take(sc, "and"));
-    if (inserted) {
-      const auto text = Trim(line.text.substr(begin, sc.i - begin));
-      task.range = {line.range.begin + begin, line.range.begin + begin + text.size()};
-    }
+    if (inserted) task.range = range(begin);
   }
 
   void Finish() {
