@@ -58,8 +58,14 @@ struct DiagramStyle {
   std::shared_ptr<DiagramCache> cache{};
   /// Preferred routing policy for supported graphs.
   DiagramLayoutMode layout_mode = DiagramLayoutMode::Classic;
+  /// Color treatment for flowcharts, components and classes.
+  DiagramAppearance appearance = DiagramAppearance::Classic;
   /// Maximum radius of orthogonal bends in DIPs. Use zero for sharp corners.
   float edge_corner_radius = 8.F;
+  /// Positive connector width in DIPs for supported graphs.
+  float edge_width = 1.6F;
+  /// Positive node border width in DIPs for supported graphs.
+  float node_border_width = 1.5F;
 
   /// @brief Supplies the environment default when no DiagramStyle is provided.
   /// @return A style that resolves typography and colors during composition.
@@ -149,13 +155,22 @@ public:
 
   /// @brief Replaces the environment style for this view.
   /// @param style Defaults used for options that have no explicit view override.
-  /// @throws std::invalid_argument If the font size, spacing or color channels are invalid.
+  /// @throws std::invalid_argument If a dimension or color channel is invalid.
   Diagram Style(DiagramStyle style) &&;
 
   /// @brief Sets the font size used for measurement and drawing.
   /// @param size Base text size in DIPs.
   /// @throws std::invalid_argument If the size is nonpositive or nonfinite.
   Diagram FontSize(float size) &&;
+
+  /// @brief Overrides the style's font family during measurement and painting.
+  /// @param family Font family to use for the diagram.
+  Diagram FontFamily(huxerui::FontFamily family) &&;
+
+  /// @brief Overrides the style's palette for this diagram.
+  /// @param palette Colors used where the document supplies no explicit style.
+  /// @throws std::invalid_argument If a color channel is invalid.
+  Diagram Palette(DiagramPalette palette) &&;
 
   /// @brief Sets the minimum gap between peers or adjacent sequence participants.
   /// @param spacing Gap in DIPs.
@@ -176,10 +191,24 @@ public:
   /// @param mode Preferred layout for supported graphs.
   Diagram LayoutMode(DiagramLayoutMode mode) &&;
 
+  /// @brief Overrides the visual treatment without changing the routing policy.
+  /// @param appearance Preset for flowcharts, components and classes.
+  Diagram Appearance(DiagramAppearance appearance) &&;
+
   /// @brief Sets the maximum radius for bends in orthogonal connections.
   /// @param radius Radius in DIPs, or zero for sharp corners.
   /// @throws std::invalid_argument If the radius is negative or nonfinite.
   Diagram EdgeCornerRadius(float radius) &&;
+
+  /// @brief Overrides the base connector width on supported graphs.
+  /// @param width Width in DIPs, doubled for thick connections.
+  /// @throws std::invalid_argument If the width is nonpositive or nonfinite.
+  Diagram EdgeWidth(float width) &&;
+
+  /// @brief Overrides the default node border width on supported graphs.
+  /// @param width Width in DIPs for nodes without an explicit width.
+  /// @throws std::invalid_argument If the width is nonpositive or nonfinite.
+  Diagram NodeBorderWidth(float width) &&;
 
   /// @brief Overrides how the diagram fits its parent.
   /// @param overflow Scaling, scrolling or clipping policy.

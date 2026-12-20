@@ -39,6 +39,14 @@ struct DiagramPalette {
   Color note_fill;
   /// Outline of sequence and class notes.
   Color note_border;
+  /// Optional fill for flowchart decisions.
+  std::optional<Color> decision_fill{};
+  /// Optional fill for named component ports.
+  std::optional<Color> port_fill{};
+  /// Optional fill for the class name compartment.
+  std::optional<Color> class_header_fill{};
+  /// Optional color for connections going against the rank direction.
+  std::optional<Color> return_edge{};
 
   /// @return The default palette for layout on a light surface.
   static DiagramPalette Light();
@@ -60,6 +68,14 @@ enum class DiagramLayoutMode {
   Classic,
   /// Prefer horizontal and vertical segments, falling back to the original path when blocked.
   Orthogonal
+};
+
+/// @brief Visual treatment of flowcharts, components and classes.
+enum class DiagramAppearance {
+  /// Use the original node and edge colors.
+  Classic,
+  /// Distinguish terminals, decisions, ports, return edges and class headers.
+  Layered
 };
 
 /// @brief Text, geometry and colors used to measure a document.
@@ -85,8 +101,14 @@ struct DiagramLayoutOptions {
   std::string locale{};
   /// Routing policy for supported graphs. Other diagram types keep their native layout.
   DiagramLayoutMode layout_mode = DiagramLayoutMode::Classic;
+  /// Color treatment, independent of routing.
+  DiagramAppearance appearance = DiagramAppearance::Classic;
   /// Maximum radius of orthogonal bends in DIPs. Use zero for sharp corners.
   float edge_corner_radius = 8.F;
+  /// Positive connector width in DIPs. Thick connections use twice this width.
+  float edge_width = 1.6F;
+  /// Positive node border width in DIPs unless overridden by the document.
+  float node_border_width = 1.5F;
 
   bool operator==(const DiagramLayoutOptions&) const = default;
 };
@@ -248,7 +270,7 @@ private:
 /// @param options Typography, spacing, padding and colors used to build the scene.
 /// @param measurer Borrowed for this call. Passing nullptr requests a platform text measurer.
 /// @return A measured scene, the first parse error, or a diagnostic for an empty document or layout failure.
-/// @throws std::invalid_argument If font size, colors, padding or spacing are invalid.
+/// @throws std::invalid_argument If a dimension or color channel is invalid.
 /// @code{.cpp}
 /// auto document = huxerui::diagram::ParseMermaid("flowchart LR\nA --> B");
 /// auto result = huxerui::diagram::LayoutDiagram(document, {.font_size = 16.F});
@@ -288,7 +310,7 @@ public:
   /// @param options Resolved layout options, including locale and palette.
   /// @param measurer Text measurer identified by its address, or nullptr for platform measurement.
   /// @return A cached scene or the result of LayoutDiagram(). Failures are not cached.
-  /// @throws std::invalid_argument If font size, colors, padding or spacing are invalid.
+  /// @throws std::invalid_argument If a dimension or color channel is invalid.
   Result<DiagramLayout, DiagramDiagnostic> Layout(const DiagramDocument& document,
                                                   const DiagramLayoutOptions& options = {},
                                                   TextMeasurer* measurer = nullptr);

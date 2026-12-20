@@ -52,6 +52,7 @@ struct HitRegion {
   std::string_view from{}, to{};
   std::size_t command_end = 0;
   std::array<Rect, 2> multiplicity{};
+  float line_radius = 5.F;
 };
 
 enum class Emphasis { Normal, Muted, Related, Selected };
@@ -123,7 +124,7 @@ public:
   void RectBox(Rect rect, Color fill, Color stroke, float radius = 0, float width = 1.4F);
   void PathLine(std::vector<Point> points, Color color, float width = 1.5F, bool dashed = false,
                 std::optional<Color> fill = {});
-  void Arrow(Point tip, Point inside, Tip kind, Color color);
+  void Arrow(Point tip, Point inside, Tip kind, Color color, float width = 1.6F);
   void Element(DiagramElement item, HitRegion hit = {});
   void Finish();
   Size MeasureRequirement(const Node& node);

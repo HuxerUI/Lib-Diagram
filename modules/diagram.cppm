@@ -7,6 +7,7 @@ export module huxerui.diagram;
 export import huxerui;
 
 export namespace huxerui::diagram {
+  using huxerui::diagram::DiagramAppearance;
   using huxerui::diagram::Diagram;
   using huxerui::diagram::DiagramCache;
   using huxerui::diagram::DiagramDiagnostic;

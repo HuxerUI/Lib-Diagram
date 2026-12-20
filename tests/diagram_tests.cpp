@@ -10,6 +10,7 @@
 #include <chrono>
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #if defined(__EMSCRIPTEN__)
 #include <emscripten/emscripten.h>
@@ -1439,6 +1440,66 @@ void SelectionFixture::Test() {
   Check(ui.CaptureSnapshot() == base && requests == 3, "Missing key and programmatic requests");
 }
 
+void GraphAppearance() {
+  const auto source = "flowchart LR; A([Draft]) --> B{Review}; B --> C[Edit]; C --> B";
+  DiagramLayoutOptions options{.layout_mode = DiagramLayoutMode::Orthogonal};
+  const auto plain = Render(source, options);
+  options.appearance = DiagramAppearance::Layered;
+  const auto layered = Render(source, options);
+  Check(plain.MeasuredSize() == layered.MeasuredSize() && plain.ToSvg() != layered.ToSvg(),
+        "Layered colors preserve layout");
+  for (const auto& item : plain.Elements()) {
+    const auto other = Find(layered, item.id);
+    Check(item.bounds == other.bounds && item.source_range.begin == other.source_range.begin,
+          "Appearance preserves geometry and source");
+  }
+  Check(EdgeHit(plain, 2).line == EdgeHit(layered, 2).line, "Appearance preserves routing");
+  auto palette = DiagramPalette::Dark();
+  palette.decision_fill = Color::Rgb(11, 22, 33);
+  palette.return_edge = Color::Rgb(33, 44, 55);
+  palette.class_header_fill = Color::Rgb(44, 55, 66);
+  palette.port_fill = Color::Rgb(55, 66, 77);
+  options.palette = palette;
+  options.edge_width = 2.5F;
+  options.node_border_width = 3.F;
+  const auto svg = Render(source, options).ToSvg();
+  Check(svg.find("rgb(11,22,33)") != svg.npos && svg.find("rgb(33,44,55)") != svg.npos &&
+            svg.find("stroke-width=\"2.5\"") != svg.npos && svg.find("stroke-width=\"3\"") != svg.npos,
+        "Custom decision, return and stroke settings");
+  const auto broad = Render("flowchart LR; A --> B", {.edge_width = 18.F});
+  const auto along = Middle(Find(broad, "edge:0").bounds);
+  const auto hit = broad.HitTest(along + Point{0, 8.F});
+  Check(hit && hit->id == "edge:0", "Hit the full visible width of a thick edge");
+  const auto explicitStyle = Render(std::string(source) + "; style B fill:#abcdef,stroke-width:4px", options).ToSvg();
+  Check(explicitStyle.find("rgb(171,205,239)") != svg.npos && explicitStyle.find("rgb(11,22,33)") == svg.npos &&
+            explicitStyle.find("stroke-width=\"4\"") != svg.npos, "Explicit source overrides palette and width");
+  Check(Render(preview::kSamples[2], options).ToSvg().find("rgb(44,55,66)") != svg.npos, "Class header fill");
+  const auto component = Render(preview::kPlantSamples[7].source, options).ToSvg();
+  Check(component.find("rgb(55,66,77)") != svg.npos && component.find("rgb(219,234,254)") != svg.npos,
+        "Port color preserves explicit PlantUML fill");
+  for (float bad : {-1.F, 0.F, std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN()}) {
+    try {
+      Diagram(source).EdgeWidth(bad);
+      Check(false, "Invalid connector width accepted");
+    } catch (const std::invalid_argument&) {
+    }
+    try {
+      Diagram(source).Style({.node_border_width = bad});
+      Check(false, "Invalid node border width accepted");
+    } catch (const std::invalid_argument&) {
+    }
+  }
+  WithMeasurer([&](TextMeasurer* measurer) {
+    DiagramCache cache(4);
+    auto doc = cache.Parse(source);
+    const auto first = cache.Layout(doc, options, measurer).Value();
+    options.appearance = DiagramAppearance::Classic;
+    const auto second = cache.Layout(doc, options, measurer).Value();
+    options.layout_mode = DiagramLayoutMode::Classic;
+    Check(first != second && second != cache.Layout(doc, options, measurer).Value(), "Style-aware scene cache");
+  });
+}
+
 void Themes() {
   static const auto body = []() -> View {
     return ProvideEnvironment(
@@ -1457,6 +1518,31 @@ void Themes() {
   Check(first.Find(UiSelector::Key("large")).One().size.height >
             first.Find(UiSelector::Key("base")).One().size.height,
         "Font override");
+  const Application styled([]() -> View {
+    const auto source = "graph LR; A --> B; B --> A";
+    return FlatTheme {
+      ProvideEnvironment(
+        DiagramStyle{.layout_mode = DiagramLayoutMode::Orthogonal, .appearance = DiagramAppearance::Layered},
+        Column {
+          Diagram(source).Key("inherited"),
+          Diagram(source)
+            .LayoutMode(DiagramLayoutMode::Classic)
+            .Appearance(DiagramAppearance::Classic)
+            .EdgeSpacing(16.F)
+            .EdgeCornerRadius(0.F)
+            .EdgeWidth(1.6F)
+            .NodeBorderWidth(1.5F)
+            .FontFamily(FontFamily::System())
+            .Palette(DiagramPalette::Light())
+            .Key("override"),
+        }
+      ),
+    };
+  }, {.show_debug_overlay = false});
+  UiTest overrides(styled, {.viewport = {720, 480}});
+  Check(overrides.Find(UiSelector::Key("inherited")).One().size.height >
+            overrides.Find(UiSelector::Key("override")).One().size.height,
+        "View override takes priority over environment routing");
 }
 
 // UiTest has no platform host to open the preview's compiled SVG icons.
@@ -1668,7 +1754,8 @@ struct EncodingTest {
         std::vector<std::string_view> inputs(preview::kSamples.begin(), preview::kSamples.end());
         for (const auto& sample : preview::kPlantSamples) inputs.push_back(sample.source);
         for (auto source : inputs) {
-          auto bitmap = Render(source).RenderBitmap();
+          auto bitmap = Render(source, {.layout_mode = DiagramLayoutMode::Orthogonal,
+                                        .appearance = DiagramAppearance::Layered}).RenderBitmap();
           Check(bitmap.Succeeded(), "Preview bitmap");
           png = co_await bitmap->EncodeAsync({.format = ImageFormat::Png});
           jpeg = co_await bitmap->EncodeAsync({.format = ImageFormat::Jpeg, .jpeg_quality = 90});
@@ -1770,6 +1857,7 @@ int main() {
   run("Navigation", Navigation);
   run("Selection", SelectionFixture::Test);
   run("Themes", Themes);
+  run("Graph appearance", GraphAppearance);
   run("Preview", Preview);
 #if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
   run("Encoders", Encoders);

@@ -12,6 +12,10 @@ bool UsesLanes(const Model& model) {
   return model.kind == DiagramType::Swimlane || model.graph.lanes;
 }
 
+bool SupportsGraphStyle(DiagramType type) {
+  return type == DiagramType::Flowchart || type == DiagramType::Component || type == DiagramType::Class;
+}
+
 bool Vertical(const Graph& graph, int scope) {
   if (scope >= 0 && graph.subgraphs[scope].hasDirection) return graph.subgraphs[scope].vertical;
   return graph.vertical;
@@ -536,7 +540,13 @@ void DrawEdge(Builder& b, const Model& model, const Placement& layout, std::size
     connect(false);
   }
   const auto& palette = b.palette;
-  b.PathLine(path, palette.edge, edge.style == LineStyle::Thick ? 3.2F : 1.6F, edge.style == LineStyle::Dotted);
+  const bool styled = SupportsGraphStyle(model.kind);
+  const float width = styled ? b.options.edge_width : 1.6F;
+  auto color = palette.edge;
+  if (styled && route.returning)
+    color = palette.return_edge.value_or(b.options.appearance == DiagramAppearance::Layered ? b.SeriesColor(1) : color);
+  const float stroke = edge.style == LineStyle::Thick ? 2 * width : width;
+  b.PathLine(path, color, stroke, edge.style == LineStyle::Dotted);
   const Relation* rel = model.kind == DiagramType::Class ? &model.relations.at(index) : nullptr;
   auto end = [&](bool start) {
     auto tip = start ? path.front() : path.back();
@@ -547,7 +557,7 @@ void DrawEdge(Builder& b, const Model& model, const Placement& layout, std::size
     }
     b.Arrow(tip, inside,
             rel ? MarkerTip(start ? rel->markerSrc : rel->markerDst) : ArrowTip(start ? edge.start : edge.end),
-            palette.edge);
+            color, width);
     if (rel) {
       const auto& card = start ? rel->cardinalitySrc : rel->cardinalityDst;
       if (!card.empty()) {
@@ -573,12 +583,13 @@ void DrawEdge(Builder& b, const Model& model, const Placement& layout, std::size
     if (!route.detached) b.RectBox(label, palette.background.value_or(palette.node_fill), {}, 4, 0);
     b.Text(edge.label, route.label, palette.edge_label);
   }
-  const auto hitBounds = Pad(Bounds(path), 5);
+  const float radius = std::max(5.F, stroke / 2);
+  const auto hitBounds = Pad(Bounds(path), radius);
   b.Element({DiagramElementKind::Edge, "edge:" + std::to_string(index), edge.label, hitBounds, edge.range},
             {std::move(path), label,
              edge.srcBox < 0 ? model.graph.nodes[edge.src].id : model.graph.subgraphs[edge.srcBox].id,
              edge.dstBox < 0 ? model.graph.nodes[edge.dst].id : model.graph.subgraphs[edge.dstBox].id,
-             0, route.multiplicity});
+             0, route.multiplicity, radius});
 }
 
 void ComponentSymbol(Builder& b, Point center, Color fill, Color stroke, float width) {
@@ -629,10 +640,28 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
   }
   const auto& palette = b.palette;
   const bool note = node.shape == NodeShape::Note;
-  const auto fill = style.fill.value_or(note ? palette.note_fill : palette.node_fill);
-  const auto stroke = style.stroke.value_or(note ? palette.note_border : palette.node_border);
+  const bool styled = SupportsGraphStyle(model.kind);
+  const bool layered = styled && b.options.appearance == DiagramAppearance::Layered;
+  const bool decision = node.shape == NodeShape::Diamond;
+  const bool port = IsPort(node.shape);
+  const bool terminal = node.shape == NodeShape::Stadium || node.shape == NodeShape::Interface;
+  auto surface = palette.node_fill;
+  auto outline = palette.node_border;
+  if (layered && !terminal) {
+    const auto paper = LabelInk(palette.text);
+    surface = MixColor(palette.node_fill, paper, .7F);
+    outline = MixColor(palette.edge, surface, .28F);
+    if (decision || port) {
+      outline = b.SeriesColor(1);
+      surface = MixColor(paper, outline, .16F);
+    }
+  }
+  if (styled && decision && palette.decision_fill) surface = *palette.decision_fill;
+  if (styled && port && palette.port_fill) surface = *palette.port_fill;
+  const auto fill = style.fill.value_or(note ? palette.note_fill : surface);
+  const auto stroke = style.stroke.value_or(note ? palette.note_border : outline);
   const auto text = style.text.value_or(palette.text);
-  const auto width = style.width.value_or(1.5F);
+  const auto width = style.width.value_or(styled ? b.options.node_border_width : 1.5F);
   const Point c = Center(r);
   const float l = r.x, t = r.y, right = l + r.width, bottom = t + r.height, e = b.em * 0.8F;
   auto poly = [&](std::vector<Point> points) { b.PathLine(std::move(points), stroke, width, false, fill); };
@@ -723,7 +752,15 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
     float y = t;
     for (const auto& part : node.compartments) {
       const bool heading = &part == &node.compartments.front();
-      if (!heading) b.PathLine({{l, y}, {right, y}}, stroke, width * 0.8F);
+      if (heading && !style.fill && (layered || palette.class_header_fill)) {
+        float height = b.em * .9F;
+        for (const auto& line : part) height += b.Measure(line.text, true, line.isAbstract).height;
+        const auto header = palette.class_header_fill.value_or(MixColor(palette.node_fill, palette.accent, .08F));
+        if (r.width > width && height > width)
+          b.RectBox({l + width / 2, y + width / 2, r.width - width, height - width / 2}, header, {}, 0, 0);
+      }
+      if (!heading)
+        b.PathLine({{l, y}, {right, y}}, layered ? MixColor(stroke, fill, .5F) : stroke, width * 0.8F);
       y += b.em * 0.45F;
       for (const auto& member : part) {
         const float h = b.Measure(member.text, heading, member.isAbstract).height;
@@ -751,9 +788,7 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
 void Builder::DrawGraph(const Model& model) {
   const auto& graph = model.graph;
   Placement layout(*this, model);
-  const bool route = options.layout_mode == DiagramLayoutMode::Orthogonal &&
-                     (model.kind == DiagramType::Flowchart || model.kind == DiagramType::Component ||
-                      model.kind == DiagramType::Class);
+  const bool route = options.layout_mode == DiagramLayoutMode::Orthogonal && SupportsGraphStyle(model.kind);
   std::vector<Rect> obstacles;
   for (std::size_t i = 0; i < graph.subgraphs.size(); ++i) {
     const auto& group = graph.subgraphs[i];

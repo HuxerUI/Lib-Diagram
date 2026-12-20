@@ -33,12 +33,16 @@ void Validate(Color c) {
 
 void Validate(const DiagramLayoutOptions& o) {
   if (!std::isfinite(o.font_size) || o.font_size <= 0) throw std::invalid_argument("Invalid diagram font size");
+  for (float width : {o.edge_width, o.node_border_width})
+    if (!std::isfinite(width) || width <= 0) throw std::invalid_argument("Invalid diagram stroke width");
   for (float v : {o.node_spacing, o.edge_spacing, o.rank_spacing, o.padding.top, o.padding.left, o.padding.bottom,
                   o.padding.right, o.edge_corner_radius})
     if (!std::isfinite(v) || v < 0) throw std::invalid_argument("Invalid diagram spacing");
   if (o.palette) {
     const auto& p = *o.palette;
     if (p.background) Validate(*p.background);
+    for (auto color : {p.decision_fill, p.port_fill, p.class_header_fill, p.return_edge})
+      if (color) Validate(*color);
     for (auto c : {p.text, p.node_fill, p.node_border, p.edge, p.edge_label, p.group_fill, p.group_border, p.accent,
                    p.note_fill, p.note_border})
       Validate(c);
@@ -128,32 +132,32 @@ void Builder::PathLine(std::vector<Point> points, Color color, float width, bool
   scene.commands.emplace_back(Line{std::move(points), color, width, dashed, fill});
 }
 
-void Builder::Arrow(Point tip, Point inside, Tip kind, Color color) {
+void Builder::Arrow(Point tip, Point inside, Tip kind, Color color, float width) {
   if (kind == Tip::None) return;
   const Point d = Unit(inside - tip) * std::clamp(em * 0.68F, 6.0F, 16.0F), n = Normal(d) * 0.48F;
   const auto clear = scene.background.value_or(palette.node_fill);
   switch (kind) {
     case Tip::Filled:
     case Tip::Triangle:
-      PathLine({tip, tip + d + n, tip + d - n}, color, 1.4F, false, kind == Tip::Filled ? color : clear);
+      PathLine({tip, tip + d + n, tip + d - n}, color, width * .875F, false, kind == Tip::Filled ? color : clear);
       break;
     case Tip::Open:
-      PathLine({tip + d + n, tip, tip + d - n}, color, 1.6F);
+      PathLine({tip + d + n, tip, tip + d - n}, color, width);
       break;
     case Tip::Diamond:
     case Tip::SolidDiamond:
-      PathLine({tip, tip + d * 0.76F + n, tip + d * 1.52F, tip + d * 0.76F - n}, color, 1.4F, false,
+      PathLine({tip, tip + d * 0.76F + n, tip + d * 1.52F, tip + d * 0.76F - n}, color, width * .875F, false,
                kind == Tip::SolidDiamond ? color : clear);
       break;
     case Tip::Circle:
     case Tip::Lollipop: {
       const float diameter = std::hypot(d.x, d.y);
-      PathLine(Ellipse(Centered(tip + d / 2, {diameter, diameter})), color, 1.5F, false, clear);
+      PathLine(Ellipse(Centered(tip + d / 2, {diameter, diameter})), color, width * .9375F, false, clear);
       break;
     }
     case Tip::Cross:
-      PathLine({tip + n, tip + d - n}, color, 1.6F);
-      PathLine({tip - n, tip + d + n}, color, 1.6F);
+      PathLine({tip + n, tip + d - n}, color, width);
+      PathLine({tip - n, tip + d + n}, color, width);
       break;
     default:
       break;

@@ -155,7 +155,7 @@ void PlaceLabels(Builder& b, const Model& model, std::span<GraphRoute> routes, s
     }
     const auto& line = route.points;
     for (std::size_t j = 1; j < line.size(); ++j)
-      occupied.push_back(Pad(Segment(line[j - 1], line[j]), 1.F));
+      occupied.push_back(Pad(Segment(line[j - 1], line[j]), b.options.edge_width / 2));
     for (auto p : {line.front(), line.back()}) occupied.push_back(Centered(p, {b.em, b.em}));
   }
   if (model.kind == DiagramType::Class) {
@@ -191,7 +191,8 @@ void PlaceLabels(Builder& b, const Model& model, std::span<GraphRoute> routes, s
       const bool horizontal = segment.width > segment.height;
       const float span = horizontal ? segment.width - size.width : segment.height - size.height;
       if (span <= best) continue;
-      const Point side = horizontal ? Point{0, -size.height / 2 - 6} : Point{size.width / 2 + 6, 0};
+      const float gap = std::max(6.F, 4.F + b.options.edge_width);
+      const Point side = horizontal ? Point{0, -size.height / 2 - gap} : Point{size.width / 2 + gap, 0};
       for (auto offset : {side, side * -1.F}) {
         const Point p = Center(segment) + offset;
         if (!fits(Pad(Centered(p, size), 3))) continue;
@@ -236,7 +237,8 @@ void RouteGraph(Builder& builder, const Model& model, std::span<const Rect> node
     for (int j = 0; j < static_cast<int>(nodes.size()); ++j) {
       if (j == a || j == z) continue;
       if (j >= count && (Within(graph, a, j - count) || Within(graph, z, j - count))) continue;
-      obstacles.push_back(Pad(nodes[j], options.font_size * .2F));
+      const float clearance = std::max(options.font_size * .2F, (options.edge_width + options.node_border_width) / 2);
+      obstacles.push_back(Pad(nodes[j], clearance));
     }
     auto& route = routes[i];
     const float offset = gap * (1.6F + parallel[std::minmax(a, z)]++);

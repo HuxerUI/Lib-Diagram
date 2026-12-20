@@ -130,7 +130,7 @@ std::optional<DiagramElement> DiagramLayout::HitTest(Point p) const {
       const float len = v.x * v.x + v.y * v.y;
       const float t = len ? std::clamp((v.x * q.x + v.y * q.y) / len, 0.0F, 1.0F) : 0;
       Point delta = q - v * t;
-      if (delta.x * delta.x + delta.y * delta.y <= 25) return element;
+      if (delta.x * delta.x + delta.y * delta.y <= hit.line_radius * hit.line_radius) return element;
     }
   }
   return {};
