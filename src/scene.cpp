@@ -54,6 +54,7 @@ Builder::Builder(Scene& target, TextMeasurer& measure, const DiagramLayoutOption
       measurer(measure),
       options(opts),
       palette(opts.palette.value_or(DiagramPalette::Light())),
+      graph_style(SupportsAppearance(target.document, DiagramAppearance::Layered)),
       em(opts.font_size),
       line_height(std::max(em * 1.35F, measure.Metrics(FontFor(false, false)).LineHeight())) {
   scene.locale = opts.locale;

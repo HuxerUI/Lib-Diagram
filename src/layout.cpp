@@ -4,6 +4,35 @@
 #include <stdexcept>
 
 namespace huxerui::diagram {
+namespace {
+
+bool SupportsGraphOptions(DiagramType type) {
+  return type == DiagramType::Flowchart || type == DiagramType::Component || type == DiagramType::Class;
+}
+
+bool CanDisplay(const DiagramDocument& document) {
+  return !document.Empty() && !document.HasErrors();
+}
+
+}  // namespace
+
+bool SupportsLayoutMode(DiagramType type, DiagramLayoutMode mode) noexcept {
+  if (mode == DiagramLayoutMode::Classic) return type != DiagramType::Unknown;
+  return mode == DiagramLayoutMode::Orthogonal && SupportsGraphOptions(type);
+}
+
+bool SupportsLayoutMode(const DiagramDocument& document, DiagramLayoutMode mode) noexcept {
+  return CanDisplay(document) && SupportsLayoutMode(document.Type(), mode);
+}
+
+bool SupportsAppearance(DiagramType type, DiagramAppearance appearance) noexcept {
+  if (appearance == DiagramAppearance::Classic) return type != DiagramType::Unknown;
+  return appearance == DiagramAppearance::Layered && SupportsGraphOptions(type);
+}
+
+bool SupportsAppearance(const DiagramDocument& document, DiagramAppearance appearance) noexcept {
+  return CanDisplay(document) && SupportsAppearance(document.Type(), appearance);
+}
 
 DiagramPalette DiagramPalette::Light() {
   return {{},

@@ -32,4 +32,6 @@ export namespace huxerui::diagram {
   using huxerui::diagram::ParseDiagram;
   using huxerui::diagram::ParseMermaid;
   using huxerui::diagram::ParsePlantUml;
+  using huxerui::diagram::SupportsAppearance;
+  using huxerui::diagram::SupportsLayoutMode;
 }

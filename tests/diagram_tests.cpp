@@ -88,6 +88,29 @@ const huxerui::diagram::detail::HitRegion& EdgeHit(const DiagramLayout& layout, 
   throw std::runtime_error("Missing edge geometry");
 }
 
+void GraphCapabilities() {
+  for (const auto source : preview::kSamples) {
+    const auto doc = ParseDiagram(source);
+    const auto type = doc.Type();
+    const bool supported = type == DiagramType::Flowchart || type == DiagramType::Class;
+    Check(SupportsLayoutMode(type, DiagramLayoutMode::Classic) &&
+              SupportsAppearance(doc, DiagramAppearance::Classic), "Classic diagram capabilities");
+    Check(SupportsLayoutMode(doc, DiagramLayoutMode::Orthogonal) == supported &&
+              SupportsAppearance(type, DiagramAppearance::Layered) == supported, "Mermaid capabilities");
+  }
+  for (const auto& sample : preview::kPlantSamples) {
+    const auto doc = ParseDiagram(sample.source);
+    const bool supported = doc.Type() == DiagramType::Component || doc.Type() == DiagramType::Class;
+    Check(SupportsLayoutMode(doc.Type(), DiagramLayoutMode::Orthogonal) == supported &&
+              SupportsAppearance(doc, DiagramAppearance::Layered) == supported, "PlantUML capabilities");
+  }
+  Check(!SupportsAppearance(DiagramType::Unknown, DiagramAppearance::Classic) &&
+            !SupportsLayoutMode(DiagramType::Unknown, DiagramLayoutMode::Classic), "Unknown diagram type");
+  for (const auto& doc : {DiagramDocument{}, ParseDiagram("flowchart LR\nA -->")})
+    Check(!SupportsLayoutMode(doc, DiagramLayoutMode::Classic) &&
+              !SupportsAppearance(doc, DiagramAppearance::Layered), "Invalid document capabilities");
+}
+
 void OrthogonalFlow() {
   DiagramLayoutOptions options{.layout_mode = DiagramLayoutMode::Orthogonal, .edge_corner_radius = 0};
   for (std::string dir : {"LR", "RL", "TB", "BT"}) {
@@ -1844,6 +1867,7 @@ int main() {
   };
   run("Languages", Languages);
   run("Flowcharts", Flowcharts);
+  run("Graph capabilities", GraphCapabilities);
   run("Orthogonal flow", OrthogonalFlow);
   run("Routed labels", RoutedLabels);
   run("Sequences", Sequences);

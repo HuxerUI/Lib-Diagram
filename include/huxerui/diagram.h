@@ -58,7 +58,7 @@ struct DiagramStyle {
   std::shared_ptr<DiagramCache> cache{};
   /// Preferred routing policy for supported graphs.
   DiagramLayoutMode layout_mode = DiagramLayoutMode::Classic;
-  /// Color treatment for flowcharts, components and classes.
+  /// Color treatment for supported graphs.
   DiagramAppearance appearance = DiagramAppearance::Classic;
   /// Maximum radius of orthogonal bends in DIPs. Use zero for sharp corners.
   float edge_corner_radius = 8.F;
@@ -192,7 +192,7 @@ public:
   Diagram LayoutMode(DiagramLayoutMode mode) &&;
 
   /// @brief Overrides the visual treatment without changing the routing policy.
-  /// @param appearance Preset for flowcharts, components and classes.
+  /// @param appearance Preset for supported graphs.
   Diagram Appearance(DiagramAppearance appearance) &&;
 
   /// @brief Sets the maximum radius for bends in orthogonal connections.

@@ -146,6 +146,7 @@ public:
   TextMeasurer& measurer;
   const DiagramLayoutOptions& options;
   const DiagramPalette palette;
+  const bool graph_style;
   const float em;
   const float line_height;
 

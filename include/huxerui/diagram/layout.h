@@ -70,13 +70,37 @@ enum class DiagramLayoutMode {
   Orthogonal
 };
 
-/// @brief Visual treatment of flowcharts, components and classes.
+/// @brief Visual treatment of supported graph elements.
 enum class DiagramAppearance {
   /// Use the original node and edge colors.
   Classic,
-  /// Distinguish terminals, decisions, ports, return edges and class headers.
+  /// Emphasize node roles, return edges and compartment headers.
   Layered
 };
+
+/// @brief Checks the routing modes available to a diagram family.
+/// @param type Diagram family to inspect before parsing a document.
+/// @param mode Routing policy to check.
+/// @return True when the family supports the policy. Unknown has no supported modes.
+bool SupportsLayoutMode(DiagramType type, DiagramLayoutMode mode) noexcept;
+
+/// @brief Checks the routing policy for a specific parsed document.
+/// @param document Parsed diagram, including any layout constraints in the source.
+/// @param mode Routing policy to check.
+/// @return False for empty or invalid documents and unsupported policies.
+bool SupportsLayoutMode(const DiagramDocument& document, DiagramLayoutMode mode) noexcept;
+
+/// @brief Checks the visual presets available to a diagram family.
+/// @param type Diagram family to inspect before parsing a document.
+/// @param appearance Visual preset to check.
+/// @return True when the family supports the preset. Unknown has no supported presets.
+bool SupportsAppearance(DiagramType type, DiagramAppearance appearance) noexcept;
+
+/// @brief Checks a visual preset for a specific parsed document.
+/// @param document Parsed diagram, including any presentation constraints in the source.
+/// @param appearance Visual preset to check.
+/// @return False for empty or invalid documents and unsupported presets.
+bool SupportsAppearance(const DiagramDocument& document, DiagramAppearance appearance) noexcept;
 
 /// @brief Text, geometry and colors used to measure a document.
 ///

@@ -547,9 +547,9 @@ struct SourceRow {
     Padding(EdgeInsets::Symmetric(16.F, 7.F))
   );
 
-  const auto type = layout.Document().Type();
-  if (!layout.Empty() &&
-      (type == DiagramType::Flowchart || type == DiagramType::Component || type == DiagramType::Class)) {
+  const bool canRoute = SupportsLayoutMode(layout.Document(), DiagramLayoutMode::Orthogonal);
+  const bool canStyle = SupportsAppearance(layout.Document(), DiagramAppearance::Layered);
+  if (canRoute || canStyle) {
     heading = Column {
       std::move(heading),
       Row {
@@ -558,11 +558,11 @@ struct SourceRow {
             orthogonal = enabled;
             controller.ResetView();
           })
-          .With(Tooltip("Route connections horizontally and vertically"))
+          .With(Enabled{canRoute}, Tooltip("Route connections horizontally and vertically"))
           .Key("orthogonal"),
         Switch("Layered", layered)
           .OnChanged([layered](bool enabled) { layered = enabled; })
-          .With(Tooltip("Emphasize node roles and class headers"))
+          .With(Enabled{canStyle}, Tooltip("Emphasize node roles and headers"))
           .Key("layered"),
       }.With(
         Spacing(16.F),

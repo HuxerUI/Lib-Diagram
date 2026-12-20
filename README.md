@@ -555,6 +555,16 @@ Set component options before general view modifiers such as `.With(...)` and `.K
 
 ### Routing and graph styles
 
+Use `SupportsLayoutMode(type, mode)` and `SupportsAppearance(type, appearance)` when building a diagram
+picker. Pass a parsed document instead of a type to account for the source's constraints. Empty or
+invalid documents return false for both queries.
+
+```cpp
+const auto document = ParseDiagram(source);
+const bool canRoute = SupportsLayoutMode(document, DiagramLayoutMode::Orthogonal);
+const bool canStyle = SupportsAppearance(document, DiagramAppearance::Layered);
+```
+
 Flowcharts, component diagrams and class diagrams support two independent options. Both default to
 `Classic`. Other diagram types keep their existing layout and drawing rules.
 

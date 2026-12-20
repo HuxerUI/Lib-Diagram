@@ -12,10 +12,6 @@ bool UsesLanes(const Model& model) {
   return model.kind == DiagramType::Swimlane || model.graph.lanes;
 }
 
-bool SupportsGraphStyle(DiagramType type) {
-  return type == DiagramType::Flowchart || type == DiagramType::Component || type == DiagramType::Class;
-}
-
 bool Vertical(const Graph& graph, int scope) {
   if (scope >= 0 && graph.subgraphs[scope].hasDirection) return graph.subgraphs[scope].vertical;
   return graph.vertical;
@@ -540,7 +536,7 @@ void DrawEdge(Builder& b, const Model& model, const Placement& layout, std::size
     connect(false);
   }
   const auto& palette = b.palette;
-  const bool styled = SupportsGraphStyle(model.kind);
+  const bool styled = b.graph_style;
   const float width = styled ? b.options.edge_width : 1.6F;
   auto color = palette.edge;
   if (styled && route.returning)
@@ -640,7 +636,7 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
   }
   const auto& palette = b.palette;
   const bool note = node.shape == NodeShape::Note;
-  const bool styled = SupportsGraphStyle(model.kind);
+  const bool styled = b.graph_style;
   const bool layered = styled && b.options.appearance == DiagramAppearance::Layered;
   const bool decision = node.shape == NodeShape::Diamond;
   const bool port = IsPort(node.shape);
@@ -788,7 +784,8 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
 void Builder::DrawGraph(const Model& model) {
   const auto& graph = model.graph;
   Placement layout(*this, model);
-  const bool route = options.layout_mode == DiagramLayoutMode::Orthogonal && SupportsGraphStyle(model.kind);
+  const bool route = options.layout_mode == DiagramLayoutMode::Orthogonal &&
+                     SupportsLayoutMode(scene.document, options.layout_mode);
   std::vector<Rect> obstacles;
   for (std::size_t i = 0; i < graph.subgraphs.size(); ++i) {
     const auto& group = graph.subgraphs[i];
