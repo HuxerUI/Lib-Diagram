@@ -1,7 +1,7 @@
 # Lib-Diagram
 
-Lib-Diagram is a C++20 library for rendering Mermaid flowcharts, sequence diagrams and UML class diagrams in
-[HuxerUI](https://github.com/HuxerUI/HuxerUI). Embed a native `Diagram` view, inspect elements by their source
+Lib-Diagram renders Mermaid flowcharts, sequence diagrams, UML class and state diagrams, and entity-relationship
+diagrams in [HuxerUI](https://github.com/HuxerUI/HuxerUI). Embed a native `Diagram` view, inspect elements by their source
 ranges, or export a complete diagram as SVG, PNG or JPEG. Parsing and automatic layout run in C++ and require
 no WebView, JavaScript diagram engine or external rendering service.
 
@@ -95,10 +95,61 @@ Use the constructor that matches the data your application already owns.
 | Flowchart | `flowchart`, `graph` | TB, TD, BT, LR and RL directions, node shapes, grouped and chained links, labels, markers, cycles, self-loops and nested subgraphs |
 | Sequence | `sequenceDiagram` | Actors, participants, aliases, messages, replies, self-messages, numbering, activations, notes and nested `loop`, `alt`, `opt`, `par`, `critical` and `rect` blocks |
 | Class | `classDiagram`, `classDiagram-v2` | Members, visibility, generics, annotations, inheritance, realization, dependencies, aggregation, composition, multiplicities, notes and namespaces |
+| State | `stateDiagram`, `stateDiagram-v2` | Initial and final states, labeled transitions, aliases, nested composite states, direction, choices, forks, joins, concurrent regions and side notes |
+| Entity-relationship | `erDiagram` | Entity aliases, typed attributes, key constraints, comments, cardinalities, identifying and non-identifying relationships |
 
 | Sequence diagram | Class diagram |
 | --- | --- |
 | ![Book search with alternative responses](docs/sequence.svg) | ![Catalog and book classes](docs/class.svg) |
+
+### State diagrams
+
+In a [state diagram](https://mermaid.js.org/syntax/stateDiagram.html), `[*]` starts a transition at the initial
+state or ends one at the final state. Each composite state has its own pair of symbols. A transition may
+reference a composite before its declaration. Give each state a unique ID and keep transitions within one scope.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Active
+  state Active {
+    direction LR
+    [*] --> Idle
+    Idle --> Busy : Start
+    Busy --> [*] : Finish
+  }
+  Active --> [*]
+```
+
+Use `state "Display label" as ID` or `ID : Display label` to name a state. The stereotypes `<<choice>>`,
+`<<fork>>` and `<<join>>` draw decision diamonds and synchronization bars. Attach a single-line or multiline
+note to a simple state with `note left of` or `note right of`. Use `--` to separate concurrent regions
+inside a composite. Each region has its own initial and final states.
+
+### Entity-relationship diagrams
+
+An [ER diagram](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) can declare an entity by name,
+in a relationship or with a block of attributes. Add `PK`, `FK` or `UK` after a field name. Multiple constraints
+use commas. A trailing quoted string adds a comment.
+
+```mermaid
+erDiagram
+  CUSTOMER ||--o{ ORDER : places
+  ORDER {
+    int id PK
+    int customer_id FK "Customer reference"
+    date created_at
+  }
+```
+
+Read the marker at each end from the adjacent entity. A circle means zero, a bar means one and a crow's
+foot means many. Use `--` for an identifying relationship and `..` for a non-identifying relationship.
+The renderer mirrors the markers for the two endpoints and supports `direction LR`, `RL`, `TB` and `BT`.
+
+| State diagram | Entity-relationship diagram |
+| --- | --- |
+| ![Review decision](docs/state.svg) | ![Customers and orders](docs/er.svg) |
+
+### Syntax boundaries
 
 Lib-Diagram implements a subset of Mermaid. Basic `style`, `classDef` and class assignments support fill,
 stroke, stroke width and text color. HTML, JavaScript actions, advanced CSS, external resources, Mermaid
@@ -124,7 +175,11 @@ Set component options before general view modifiers such as `.With(...)` and `.K
 
 `.OnElementClick(...)` receives the selected `DiagramElement`. Its `source_range` identifies the original
 statement using a half-open range of UTF-8 byte offsets. Copy the element or range to retain it after the
-callback. The [preview](examples/preview/src/preview.cpp) uses these offsets to highlight the source line.
+callback. Simple states and pseudostates use `DiagramElementKind::State`, while composites use `Group`.
+ER headers use `Entity`. Selecting an `Attribute` row returns its own source range and an ID such as
+`ORDER.customer_id`. Transitions and relationships use `Edge`.
+
+The [preview](examples/preview/src/preview.cpp) uses these offsets to highlight the source line.
 
 For custom interactions, use `DiagramLayout::Elements()` and `HitTest(point)`. Bounds and hit-test coordinates
 are in unscaled device-independent pixels (DIPs) from the top-left corner of the padded layout.

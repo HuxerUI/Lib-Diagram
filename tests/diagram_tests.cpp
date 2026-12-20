@@ -169,6 +169,128 @@ void Classes() {
   Render("classDiagram\nnamespace Store {\nclass Order\nclass Item\n}\nOrder o-- Item");
 }
 
+void States() {
+  const std::string input = R"(stateDiagram-v2
+  direction LR
+  [*] --> Online
+  Online : Connected
+  state Online {
+    direction TB
+    [*] --> Idle
+    state "On a call" as Busy
+    Idle --> Busy : Incoming & accepted
+    Busy --> [*]
+  }
+  Online --> [*] : Disconnect)";
+  auto layout = Render(input);
+  Check(layout.Document().Type() == DiagramType::State, "State diagram type");
+  auto online = Find(layout, "Online");
+  Check(online.kind == DiagramElementKind::Group && online.label == "Connected", "Forward composite reference");
+  auto idle = Find(layout, "Idle");
+  auto busy = Find(layout, "Busy");
+  Check(online.bounds.Contains(Middle(busy.bounds)) && idle.bounds.y < busy.bounds.y, "Local state direction");
+  Check(busy.kind == DiagramElementKind::State && busy.label == "On a call", "State alias");
+  const auto hit = layout.HitTest(Middle(busy.bounds));
+  Check(hit && hit->id == "Busy" &&
+            input.substr(hit->source_range.begin, hit->source_range.end - hit->source_range.begin) ==
+                "state \"On a call\" as Busy",
+        "State declaration range");
+  auto svg = layout.ToSvg();
+  Check(svg.find("Incoming &amp; accepted") != std::string::npos && svg.find("[*]") == std::string::npos,
+        "Transition label and graphical start and stop symbols");
+  Check(std::count_if(layout.Elements().begin(), layout.Elements().end(),
+                      [](const auto& item) {
+                        return item.kind == DiagramElementKind::State && item.label == "[*]";
+                      }) == 4,
+        "Each composite owns its initial and final states");
+
+  auto styled = Render("stateDiagram-v2\nA:::approved\nclassDef approved fill:#123456");
+  Check(styled.ToSvg().find("rgb(18,52,86)") != std::string::npos, "State style class");
+  auto parallel = Render(R"(stateDiagram-v2
+    [*] --> Running
+    state Running {
+      [*] --> Front
+      state Front {
+        [*] --> Ready
+      }
+      --
+      [*] --> Back
+      Back --> [*]
+    }
+    Running --> [*])");
+  Check(Find(parallel, "Front").bounds.Contains(Middle(Find(parallel, "Ready").bounds)), "Nested region");
+  Check(Find(parallel, "Running").bounds.Contains(Middle(Find(parallel, "Back").bounds)), "Parallel region");
+  Check(parallel.ToSvg().find("stroke-dasharray") != std::string::npos, "Region separator");
+  Check(std::count_if(parallel.Elements().begin(), parallel.Elements().end(),
+                      [](const auto& item) { return item.kind == DiagramElementKind::Group; }) == 2,
+        "Only declared composites are selectable");
+
+  auto fork = Render(R"(stateDiagram
+    direction LR
+    state fork <<fork>>
+    state join <<join>>
+    state decide <<choice>>
+    [*] --> fork
+    fork --> A
+    fork --> B
+    A --> join
+    B --> join
+    join --> decide
+    decide --> A : retry
+    decide --> [*] : done)");
+  const auto bar = Find(fork, "fork").bounds;
+  Check(bar.height > bar.width && fork.ToSvg().find(">decide<") == std::string::npos, "State symbols");
+  auto notes = Render("stateDiagram\nS : 待机\nS --> S : timeout\nnote left of S : 等待\n"
+                      "note right of S\nReady\nTo start\nend note");
+  const auto state = Find(notes, "S");
+  for (const auto& item : notes.Elements()) {
+    if (item.kind != DiagramElementKind::Note) continue;
+    Check(item.label == "等待" ? item.bounds.x + item.bounds.width < state.bounds.x
+                               : item.bounds.x > state.bounds.x + state.bounds.width,
+          "State note position");
+  }
+  Check(notes.ToSvg().find("To start") != std::string::npos, "Multiline state note");
+}
+
+void Entities() {
+  const std::string input = R"(erDiagram
+  direction LR
+  USER ||--o{ LINE-ITEM : "places & tracks"
+  USER["Account"] {
+    int id PK
+    string email UK "unique <email>"
+  }
+  LINE-ITEM {
+    int user_id PK, FK "owner"
+    decimal(10,2) total
+  }
+  LINE-ITEM }o..o| "Tax rule" : uses)";
+  auto layout = Render(input);
+  Check(layout.Document().Type() == DiagramType::EntityRelationship, "ER diagram type");
+  auto user = Find(layout, "USER");
+  auto line = Find(layout, "LINE-ITEM");
+  Check(user.kind == DiagramElementKind::Entity && user.label == "Account" && user.bounds.x < line.bounds.x,
+        "ER entity alias and direction");
+  auto field = Find(layout, "LINE-ITEM.user_id");
+  const auto hit = layout.HitTest(Middle(field.bounds));
+  Check(hit && hit->kind == DiagramElementKind::Attribute && hit->label == "user_id", "Attribute row hit");
+  const auto range = field.source_range;
+  Check(input.substr(range.begin, range.end - range.begin) == "int user_id PK, FK \"owner\"",
+        "Attribute source");
+  const auto svg = layout.ToSvg();
+  for (auto token : {"places &amp; tracks", "Tax rule", "PK, FK", "decimal(10,2)", "unique &lt;email&gt;",
+                     "stroke-dasharray", ">UK<"})
+    Check(svg.find(token) != std::string::npos, token);
+  auto self = Render("erDiagram\n员工 ||--o{ 员工 : 管理\n员工 { int *id string[] names }");
+  Check(Find(self, "员工.names").label == "names" && self.ToSvg().find(">PK<") != std::string::npos,
+        "ER self reference and inline attributes");
+  auto optional = Render("erDiagram\nA |o..|{ B : uses");
+  auto alias = Render("erDiagram\nA zero or one optionally to one or many B : uses");
+  Check(optional.ToSvg() == alias.ToSvg(), "Equivalent cardinality spellings");
+  Check(optional.ToSvg() != Render("erDiagram\nA }|..|| B : uses").ToSvg(), "Distinct cardinality markers");
+  Render("erDiagram\nA }|--|| B : \"\"\nB ||--o| C : owns\nD");
+}
+
 void Diagnostics() {
   auto fails = [](std::string_view input, DiagramErrorCode code, DiagramParseOptions opts = {}) {
     const auto doc = ParseMermaid(input, opts);
@@ -178,6 +300,24 @@ void Diagnostics() {
     return doc.Diagnostics().back().range;
   };
   fails("", DiagramErrorCode::EmptyDiagram);
+  fails("stateDiagram\nstate A {\n--\nB\n}", DiagramErrorCode::InvalidSyntax);
+  fails("stateDiagram\nA\n--\nB", DiagramErrorCode::InvalidSyntax);
+  fails("stateDiagram\nstate A {\nB", DiagramErrorCode::InvalidSyntax);
+  fails("stateDiagram-v2\n[*] -->", DiagramErrorCode::InvalidSyntax);
+  fails("stateDiagram\nstate A <<bad>>", DiagramErrorCode::InvalidSyntax);
+  fails("stateDiagram\nnote right of A\ntext", DiagramErrorCode::InvalidSyntax);
+  fails("stateDiagram\nstate A {\nstate B {\nC\n}\n}", DiagramErrorCode::LimitExceeded, {.max_nesting = 1});
+  fails("stateDiagram\n[*] --> S\nS --> [*]", DiagramErrorCode::LimitExceeded, {.max_nodes = 2});
+  fails("stateDiagram\nA --> B\nB --> C", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
+  fails("erDiagram\nA ||--|o B : bad", DiagramErrorCode::InvalidSyntax);
+  fails("erDiagram\nA ||--|{ B", DiagramErrorCode::InvalidSyntax);
+  fails("erDiagram\nA {\nint id PK", DiagramErrorCode::InvalidSyntax);
+  fails("erDiagram\nA { int id PK, BAD }", DiagramErrorCode::InvalidSyntax);
+  fails("erDiagram\nA ||..|| B : is", DiagramErrorCode::LimitExceeded, {.max_nodes = 1});
+  fails("erDiagram\nA ||--|| B : is\nB ||--|| C : is", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
+  const std::string broken = "erDiagram\r\n  TEST {\r\n  int\r\n}";
+  auto attr = fails(broken, DiagramErrorCode::InvalidSyntax);
+  Check(broken.substr(attr.begin, attr.end - attr.begin) == "int", "ER syntax error range");
   fails("pie\n\"A\":1", DiagramErrorCode::UnsupportedDiagram);
   fails("graph TD\nA[\xC0\xA0]", DiagramErrorCode::InvalidUtf8);
   fails("graph TD\nA", DiagramErrorCode::InputTooLarge, {.max_input_bytes = 4});
@@ -361,6 +501,10 @@ void Preview() {
   Check(ui.Find(UiSelector::Key("diagnostic")).Exists(), "Missing live diagnostic");
   editor.ReplaceText("sequenceDiagram\nAlice->>Bob: Hi");
   Check(ui.Find(UiSelector::Key("diagram")).Exists(), "Live preview did not recover");
+  for (auto i : {3, 4}) {
+    editor.ReplaceText(std::string(preview::kSamples[i]));
+    Check(ui.Find(UiSelector::Key("diagram")).One().in_viewport, "Native diagram preview");
+  }
   ui.Find(UiSelector::Key("edit")).Tap();
   Check(ui.Find(UiSelector::Key("listing")).Exists(), "Missing formatted source");
   ui.Find(UiSelector::Key("reset")).Tap();
@@ -371,6 +515,10 @@ void Preview() {
   ui.SetWindowMetrics({.viewport = {360, 480}});
   ui.Pump();
   Check(editor.One().focused && editor.One().in_viewport, "Compact editor focus");
+  for (auto i : {3, 4}) {
+    editor.ReplaceText(std::string(preview::kSamples[i]));
+    Check(ui.Find(UiSelector::Text("Valid syntax")).Exists(), "Compact source validation");
+  }
   editor.ReplaceText("flowchart TD\nA --> B" + std::string(201, '\n'));
   ui.Find(UiSelector::Key("edit")).Tap();
   Check(ui.Find(UiSelector::Key("diagram")).One().in_viewport, "Return to compact canvas");
@@ -390,10 +538,13 @@ struct EncodingTest {
   static View Root() {
     return EncodeButton([]() -> Task<void> {
       try {
-        auto bitmap = Render("sequenceDiagram\nA->>B: Ping").RenderBitmap();
-        Check(bitmap.Succeeded(), "Sequence bitmap");
-        png = co_await bitmap->EncodeAsync({.format = ImageFormat::Png});
-        jpeg = co_await bitmap->EncodeAsync({.format = ImageFormat::Jpeg, .jpeg_quality = 90});
+        for (auto source : preview::kSamples) {
+          auto bitmap = Render(source).RenderBitmap();
+          Check(bitmap.Succeeded(), "Preview bitmap");
+          png = co_await bitmap->EncodeAsync({.format = ImageFormat::Png});
+          jpeg = co_await bitmap->EncodeAsync({.format = ImageFormat::Jpeg, .jpeg_quality = 90});
+          Verify();
+        }
       } catch (const std::exception& ex) {
         error = ex.what();
       }
@@ -406,7 +557,7 @@ struct EncodingTest {
 
   EncodingTest() { ui.Find(UiSelector::Key("encode")).Tap(); }
 
-  void Verify() const {
+  static void Verify() {
     Check(error.empty(), error);
     Check(png.size() > 32 && png[0] == std::byte{137} && png[1] == std::byte{'P'} && png[2] == std::byte{'N'} &&
               png[3] == std::byte{'G'},
@@ -458,6 +609,8 @@ int main() {
   run("Flowcharts", Flowcharts);
   run("Sequences", Sequences);
   run("Classes", Classes);
+  run("States", States);
+  run("Entities", Entities);
   run("Diagnostics", Diagnostics);
   run("CacheAndExport", CacheAndExport);
   run("ViewInteractions", ViewInteractions);

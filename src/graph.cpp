@@ -8,8 +8,19 @@ namespace {
 
 namespace dagre = engine::dagre;
 
-Size NodeSize(Builder& b, const Node& n) {
+bool Vertical(const Graph& graph, int scope) {
+  if (scope >= 0 && graph.subgraphs[scope].hasDirection) return graph.subgraphs[scope].vertical;
+  return graph.vertical;
+}
+
+Size NodeSize(Builder& b, const Graph& graph, const Node& n) {
   const float em = b.em;
+  if (n.shape == NodeShape::Entity) return b.MeasureEntity(n);
+  if (n.shape == NodeShape::Initial) return {em * 1.15F, em * 1.15F};
+  if (n.shape == NodeShape::Final) return {em * 1.6F, em * 1.6F};
+  if (n.shape == NodeShape::Choice) return {em * 2.F, em * 2.F};
+  if (n.shape == NodeShape::Bar)
+    return Vertical(graph, n.subgraph) ? Size{em * 5, em * 0.55F} : Size{em * 0.55F, em * 5};
   if (!n.compartments.empty()) {
     Size s{em * 6, 0};
     for (const auto& part : n.compartments) {
@@ -64,8 +75,9 @@ class Placement {
 public:
   Placement(Builder& builder, const Graph& graph)
       : b(builder), g(graph), nodes(graph.nodes.size() + graph.subgraphs.size()), routes(graph.edges.size()) {
+    noteBoxes.resize(g.nodes.size());
     for (std::size_t i = 0; i < g.nodes.size(); ++i) {
-      Size s = NodeSize(b, g.nodes[i]);
+      Size s = NodeSize(b, g, g.nodes[i]);
       nodes[i] = {0, 0, s.width, s.height};
     }
     Place(-1);
@@ -80,6 +92,7 @@ public:
   const Graph& g;
   std::vector<Rect> nodes;
   std::vector<Route> routes;
+  std::vector<std::vector<Rect>> noteBoxes;
 
 private:
   int Group(int i) const { return static_cast<int>(g.nodes.size()) + i; }
@@ -111,11 +124,36 @@ private:
       }
   }
 
+  // Reserve symmetric space for side notes so the layout engine keeps edge
+  // anchors on the actual state. Store note offsets relative to its center.
+  Size Footprint(int id, bool vertical) {
+    const auto& box = nodes[id];
+    Size size{box.width, box.height};
+    if (id >= Group(0) || g.nodes[id].notes.empty()) return size;
+    float left = vertical ? 0.F : box.height / 2 + b.em;
+    float right = left;
+    for (const auto& note : g.nodes[id].notes) {
+      auto text = b.Measure(note.text);
+      const float w = text.width + b.em * 2, h = text.height + b.em;
+      auto& column = note.left ? left : right;
+      const float offset = box.width / 2 + b.em;
+      noteBoxes[id].push_back({note.left ? -offset - w : offset, column, w, h});
+      column += h + b.em * 0.5F;
+      size.width = std::max(size.width, (offset + w) * 2);
+    }
+    const float height = std::max(left, right) - b.em * 0.5F;
+    size.height = std::max(size.height, vertical ? height : height * 2);
+    if (vertical) {
+      for (auto& note : noteBoxes[id]) note.y -= ((note.x < 0 ? left : right) - b.em * 0.5F) / 2;
+    }
+    return size;
+  }
+
   void Place(int group) {
     dagre::Input input;
     const auto* box = group < 0 ? nullptr : &g.subgraphs[group];
     const bool local = box && box->hasDirection;
-    const bool vertical = local ? box->vertical : g.vertical;
+    const bool vertical = Vertical(g, group);
     const bool reverse = local ? box->reversed : g.reversed;
     using Dir = dagre::RankDir;
     input.options.rankdir = vertical ? (reverse ? Dir::BT : Dir::TB) : (reverse ? Dir::RL : Dir::LR);
@@ -127,7 +165,8 @@ private:
       if (Parent(i) != group) continue;
       if (i >= Group(0)) Place(i - Group(0));
       children.push_back(i);
-      input.nodes.push_back({std::to_string(i), nodes[i].width, nodes[i].height, {}});
+      const auto size = Footprint(i, vertical);
+      input.nodes.push_back({std::to_string(i), size.width, size.height, {}});
     }
 
     std::vector<std::size_t> arcs;
@@ -151,7 +190,9 @@ private:
     }
     const auto out = children.empty() ? dagre::Result{} : dagre::layout(input);
     Point inset{};
-    if (box) {
+    if (box && box->region) {
+      nodes[Group(group)] = {0, 0, static_cast<float>(out.width), static_cast<float>(out.height)};
+    } else if (box) {
       auto title = b.Measure(box->title, true);
       auto& frame = nodes[Group(group)];
       const float pad = b.em * 1.3F;
@@ -182,8 +223,10 @@ Point Boundary(Rect r, Point port, NodeShape shape) {
   const Point c = Center(r), d = port - c;
   float x = std::abs(d.x) * 2 / r.width, y = std::abs(d.y) * 2 / r.height;
   float factor = std::max(x, y);
-  if (shape == NodeShape::Circle || shape == NodeShape::DoubleCircle) factor = std::hypot(x, y);
-  if (shape == NodeShape::Diamond) factor = x + y;
+  if (shape == NodeShape::Circle || shape == NodeShape::DoubleCircle ||
+      shape == NodeShape::Initial || shape == NodeShape::Final)
+    factor = std::hypot(x, y);
+  if (shape == NodeShape::Diamond || shape == NodeShape::Choice) factor = x + y;
   return factor > 0.001F ? c + d / factor : c;
 }
 
@@ -245,6 +288,10 @@ void DrawEdge(Builder& b, const Model& model, const Placement& layout, std::size
   auto end = [&](bool start) {
     auto tip = start ? path.front() : path.back();
     auto inside = start ? path[1] : path[path.size() - 2];
+    if (model.kind == DiagramType::EntityRelationship) {
+      b.Cardinality(tip, inside, start ? edge.start : edge.end);
+      return;
+    }
     b.Arrow(tip, inside,
             rel ? MarkerTip(start ? rel->markerSrc : rel->markerDst) : ArrowTip(start ? edge.start : edge.end),
             palette.edge);
@@ -273,8 +320,13 @@ void DrawEdge(Builder& b, const Model& model, const Placement& layout, std::size
             {std::move(path), label});
 }
 
-void DrawNode(Builder& b, const Graph& graph, const Node& node, Rect r) {
+void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
+  const auto& graph = model.graph;
   const auto style = graph.Style(node.id);
+  if (node.shape == NodeShape::Entity) {
+    b.DrawEntity(node, r, style);
+    return;
+  }
   const auto& palette = b.palette;
   const bool note = node.shape == NodeShape::Note;
   const auto fill = style.fill.value_or(note ? palette.note_fill : palette.node_fill);
@@ -284,13 +336,30 @@ void DrawNode(Builder& b, const Graph& graph, const Node& node, Rect r) {
   const Point c = Center(r);
   const float l = r.x, t = r.y, right = l + r.width, bottom = t + r.height, e = b.em * 0.8F;
   auto poly = [&](std::vector<Point> points) { b.PathLine(std::move(points), stroke, width, false, fill); };
+  const auto symbol = style.fill.value_or(palette.edge);
+  bool showLabel = true;
   switch (node.shape) {
+    case NodeShape::Initial:
+      b.PathLine(Ellipse(r), symbol, 1.F, false, symbol);
+      showLabel = false;
+      break;
+    case NodeShape::Final:
+      b.PathLine(Ellipse(r), symbol, 1.8F, false, palette.background.value_or(palette.node_fill));
+      b.PathLine(Ellipse(Pad(r, -b.em * 0.33F)), symbol, 1.F, false, symbol);
+      showLabel = false;
+      break;
+    case NodeShape::Bar:
+      b.RectBox(r, symbol, symbol, b.em * 0.15F, 0.F);
+      showLabel = false;
+      break;
     case NodeShape::Circle:
     case NodeShape::DoubleCircle:
       poly(Ellipse(r));
       if (node.shape == NodeShape::DoubleCircle) poly(Ellipse(Pad(r, -b.em * 0.3F)));
       break;
+    case NodeShape::Choice:
     case NodeShape::Diamond:
+      showLabel = node.shape != NodeShape::Choice;
       poly({{c.x, t}, {right, c.y}, {c.x, bottom}, {l, c.y}});
       break;
     case NodeShape::Hexagon:
@@ -350,9 +419,10 @@ void DrawNode(Builder& b, const Graph& graph, const Node& node, Rect r) {
       }
       y += b.em * 0.45F;
     }
-  } else
+  } else if (showLabel)
     b.Text(node.label, c, text);
   const auto kind = note                        ? DiagramElementKind::Note
+                    : model.kind == DiagramType::State ? DiagramElementKind::State
                     : node.compartments.empty() ? DiagramElementKind::Node
                                                 : DiagramElementKind::Class;
   b.Element({kind, node.id, node.label, r, node.range});
@@ -365,6 +435,7 @@ void Builder::DrawGraph(const Model& model) {
   Placement layout(*this, graph);
   for (std::size_t i = 0; i < graph.subgraphs.size(); ++i) {
     const auto& group = graph.subgraphs[i];
+    if (group.region) continue;
     auto r = layout.nodes[graph.nodes.size() + i];
     auto style = graph.Style(group.id);
     RectBox(r, style.fill.value_or(palette.group_fill), style.stroke.value_or(palette.group_border), em * 0.6F,
@@ -372,8 +443,48 @@ void Builder::DrawGraph(const Model& model) {
     Text(group.title, {Center(r).x, r.y + em * 0.75F + Measure(group.title, true).height / 2},
          style.text.value_or(palette.text), true);
     Element({DiagramElementKind::Group, group.id, group.title, r, group.range});
+    if (model.kind != DiagramType::State) continue;
+    std::vector<Rect> regions;
+    for (std::size_t j = 0; j < graph.subgraphs.size(); ++j) {
+      const auto& child = graph.subgraphs[j];
+      if (child.region && child.parent == static_cast<int>(i)) regions.push_back(layout.nodes[graph.nodes.size() + j]);
+    }
+    const bool vertical = Vertical(graph, static_cast<int>(i));
+    std::sort(regions.begin(), regions.end(), [vertical](Rect a, Rect b) {
+      return vertical ? a.x < b.x : a.y < b.y;
+    });
+    for (std::size_t j = 1; j < regions.size(); ++j) {
+      const auto& prev = regions[j - 1];
+      if (vertical) {
+        const float x = (prev.x + prev.width + regions[j].x) / 2;
+        const float top = r.y + Measure(group.title, true).height + em * 1.5F;
+        PathLine({{x, top}, {x, r.y + r.height}}, palette.group_border, 1.5F, true);
+      } else {
+        const float y = (prev.y + prev.height + regions[j].y) / 2;
+        PathLine({{r.x, y}, {r.x + r.width, y}}, palette.group_border, 1.5F, true);
+      }
+    }
   }
   for (std::size_t i = 0; i < graph.edges.size(); ++i) DrawEdge(*this, model, layout, i);
-  for (std::size_t i = 0; i < graph.nodes.size(); ++i) DrawNode(*this, graph, graph.nodes[i], layout.nodes[i]);
+  for (std::size_t i = 0; i < graph.nodes.size(); ++i) {
+    const auto& node = graph.nodes[i];
+    const auto bounds = layout.nodes[i];
+    DrawNode(*this, model, node, bounds);
+    for (std::size_t j = 0; j < node.notes.size(); ++j) {
+      const auto& source = node.notes[j];
+      auto r = layout.noteBoxes[i][j];
+      r.x += Center(bounds).x;
+      r.y += Center(bounds).y;
+      const auto from = Boundary(bounds, Center(r), node.shape);
+      const auto to = Boundary(r, Center(bounds), NodeShape::Rect);
+      PathLine({from, to}, palette.note_border, 1.2F, true);
+      Node note;
+      note.shape = NodeShape::Note;
+      note.range = source.range;
+      note.id = "note:" + std::to_string(source.range.begin);
+      note.label = source.text;
+      DrawNode(*this, model, note, r);
+    }
+  }
 }
 }  // namespace huxerui::diagram::detail

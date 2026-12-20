@@ -85,6 +85,9 @@ public:
   void Arrow(Point tip, Point inside, Tip kind, Color color);
   void Element(DiagramElement item, HitRegion hit = {});
   void Finish();
+  Size MeasureEntity(const Node& entity);
+  void DrawEntity(const Node& entity, Rect bounds, const NodeStyle& style);
+  void Cardinality(Point tip, Point inside, EdgeEnd end);
   void DrawGraph(const Model& model);
   void DrawSequence(const Sequence& seq);
 

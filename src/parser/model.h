@@ -26,10 +26,15 @@ enum class NodeShape {
   Trapezoid,
   TrapezoidAlt,
   Asymmetric,
-  Note
+  Note,
+  Initial,
+  Final,
+  Choice,
+  Bar,
+  Entity
 };
 enum class LineStyle { Solid, Dotted, Thick, Invisible };
-enum class EdgeEnd { None, Arrow, Circle, Cross };
+enum class EdgeEnd { None, Arrow, Circle, Cross, ZeroOrOne, One, ZeroOrMany, OneOrMany };
 enum class Marker { None, Triangle, Diamond, DiamondFilled, Arrow, Lollipop };
 enum class SequenceArrow { None, Filled, Open, Cross };
 
@@ -38,11 +43,24 @@ struct ClassLine {
   bool isStatic = false, isAbstract = false;
 };
 
+struct Attribute {
+  std::string type, name, keys, comment;
+  DiagramSourceRange range;
+};
+
+struct StateNote {
+  std::string text;
+  bool left;
+  DiagramSourceRange range;
+};
+
 struct Node {
   std::string id, label;
   NodeShape shape = NodeShape::Rect;
   int subgraph = -1;
   std::vector<std::vector<ClassLine>> compartments;
+  std::vector<Attribute> attributes;
+  std::vector<StateNote> notes;
   DiagramSourceRange range;
 };
 
@@ -59,6 +77,7 @@ struct Subgraph {
   std::string id, title;
   int parent = -1;
   bool hasDirection = false, vertical = true, reversed = false;
+  bool region = false;
   DiagramSourceRange range;
 };
 

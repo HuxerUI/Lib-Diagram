@@ -91,18 +91,24 @@ struct DiagramSvgOptions {
 enum class DiagramElementKind {
   /// A flowchart node.
   Node,
-  /// A flowchart connector or class relationship.
+  /// A graph connector, state transition or relationship.
   Edge,
-  /// A subgraph, class namespace or sequence frame.
+  /// A subgraph, class namespace, composite state or sequence frame.
   Group,
   /// A sequence participant or actor header.
   Participant,
   /// A sequence message, including a self message.
   Message,
-  /// A note attached to a class or sequence participant.
+  /// A note attached to a class, state or sequence participant.
   Note,
   /// A class box with its member compartments.
-  Class
+  Class,
+  /// A simple state or a start, stop, choice, fork or join symbol.
+  State,
+  /// An entity header and its attribute table.
+  Entity,
+  /// One entity attribute row, identified by the entity ID and attribute name.
+  Attribute
 };
 
 /// @brief An object in the measured scene and its location in the original source.

@@ -20,7 +20,11 @@ enum class DiagramType {
   /// A sequence of messages between participants.
   Sequence,
   /// A UML class diagram with members and relationships.
-  Class
+  Class,
+  /// A state machine with transitions and optional composite states.
+  State,
+  /// An entity-relationship diagram with attributes and cardinalities.
+  EntityRelationship
 };
 
 /// @brief Machine-readable reason for a parser or layout diagnostic.
@@ -82,12 +86,12 @@ struct DiagramDiagnostic {
 struct DiagramParseOptions {
   /// Maximum input size in bytes before comment removal or other processing.
   std::size_t max_input_bytes = 128 * 1024;
-  /// Maximum combined count of graph nodes and groups, or number of sequence participants.
+  /// Maximum combined count of nodes, groups and notes, or number of sequence participants.
   std::size_t max_nodes = 256;
   /// Maximum edge count after expanding grouped links. In sequence diagrams the limit
   /// applies independently to message and note rows, frames and activations.
   std::size_t max_edges = 512;
-  /// Maximum nesting depth of subgraphs, class namespaces or sequence blocks.
+  /// Maximum nesting depth of subgraphs, namespaces, composite states or sequence blocks.
   std::size_t max_nesting = 16;
 
   bool operator==(const DiagramParseOptions&) const = default;

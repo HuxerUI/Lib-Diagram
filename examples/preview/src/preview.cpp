@@ -54,7 +54,7 @@ ThemeDefinition PreviewTheme(bool dark) {
   tabs.icon_size = 16.F;
   tabs.icon_spacing = 6.F;
   tabs.minimum_height = 36.F;
-  tabs.padding = EdgeInsets::Symmetric(10.F, 8.F);
+  tabs.padding = EdgeInsets::Symmetric(6.F, 8.F);
   definition.Set(tabs);
 
   auto icon = IconButtonStyle::Default();
@@ -215,13 +215,20 @@ Task<std::shared_ptr<Prepared>> Prepare(DiagramLayout layout, std::size_t format
 [[huxerui::composable]] View Toolbar(State<bool> dark, State<std::size_t> sample,
                                    std::function<void(std::size_t)> load, DiagramLayout layout) {
   const auto& c = UseTheme().colors;
-  const bool wide = UseViewportClass() == ViewportClass::Expanded;
+  const auto viewport = UseViewportClass();
+  const bool wide = viewport == ViewportClass::Expanded;
+  const bool compact = viewport == ViewportClass::Compact;
   const auto tabs = [&] {
-    return SegmentedButton(std::vector<SegmentedButtonItem>{
-      {icons::flow, "Flowchart"},
-      {icons::sequence, "Sequence"},
-      {icons::model, "Class"},
-    }, sample)
+    auto control = compact
+        ? SegmentedButton({"Flow", "Seq", "Class", "State", "ER"}, sample)
+        : SegmentedButton(std::vector<SegmentedButtonItem>{
+            {icons::flow, "Flowchart"},
+            {icons::sequence, "Sequence"},
+            {icons::model, "Class"},
+            {icons::state, "State"},
+            {icons::entity, "ER"},
+          }, sample);
+    return std::move(control)
       .OnChanged(load)
       .With(Background(c.background), CornerRadius(11.F), Padding(3.F))
       .Key("samples");
@@ -451,7 +458,7 @@ View SourceListing(std::string_view text, std::size_t selected, const ColorSchem
   const auto result = diagrams->Layout(doc, {
     .font_size = 16.F,
     .node_spacing = 72.F,
-    .rank_spacing = doc.Type() == DiagramType::Class ? 84.F : 54.F,
+    .rank_spacing = doc.Type() == DiagramType::Class || doc.Type() == DiagramType::EntityRelationship ? 84.F : 54.F,
     .font_family = theme.typography.family,
     .palette = palette,
     .locale = std::string(UseEnvironment<Locale>().LanguageTag()),

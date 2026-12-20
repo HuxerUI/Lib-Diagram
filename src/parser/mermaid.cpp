@@ -1,6 +1,6 @@
 // Part of imgui_rich_md - MIT License - Copyright (c) 2022-2026 Pascal Thomet -
 // https://github.com/pthom/imgui_rich_md
-#include "model.h"
+#include "syntax.h"
 #include <charconv>
 #include <limits>
 #include <algorithm>
@@ -10,8 +10,7 @@
 #include <string_view>
 
 namespace huxerui::diagram::detail {
-namespace {
-using std::string_view;
+namespace syntax {
 
 string_view Trim(string_view s) {
   while (!s.empty() && std::isspace((unsigned char)s.front())) s.remove_prefix(1);
@@ -27,39 +26,6 @@ bool EndsWith(string_view s, string_view suffix) {
   return s.size() >= suffix.size() && s.substr(s.size() - suffix.size()) == suffix;
 }
 
-// Identifiers: letters, digits, '_', and any non-ASCII character (UTF-8)
-bool IsWordChar(char c) {
-  return std::isalnum((unsigned char)c) || c == '_' || (unsigned char)c >= 0x80;
-}
-
-// A cursor on a line
-struct Scanner {
-  string_view s;
-  size_t i = 0;
-
-  bool AtEnd() const { return i >= s.size(); }
-
-  char Peek(size_t offset = 0) const { return i + offset < s.size() ? s[i + offset] : '\0'; }
-
-  void SkipSpaces() {
-    while (i < s.size() && std::isspace((unsigned char)s[i])) ++i;
-  }
-
-  string_view Word() {
-    size_t start = i;
-    while (i < s.size() && IsWordChar(s[i])) ++i;
-    return s.substr(start, i - start);
-  }
-
-  bool Eat(string_view token) {
-    if (s.substr(i, token.size()) != token) return false;
-    i += token.size();
-    return true;
-  }
-
-  string_view Rest() const { return i < s.size() ? s.substr(i) : string_view(); }
-};
-
 // The first word of a line, and what follows it
 string_view FirstWord(string_view line) {
   size_t n = 0;
@@ -70,12 +36,6 @@ string_view FirstWord(string_view line) {
 string_view AfterFirstWord(string_view line) {
   return Trim(line.substr(FirstWord(line).size()));
 }
-
-struct SourceLine {
-  int number;
-  string_view text;
-  DiagramSourceRange range;
-};
 
 std::vector<SourceLine> Lines(const std::string& source) {
   std::vector<SourceLine> lines;
@@ -208,17 +168,19 @@ int FindSubgraph(const Graph& graph, string_view id) {
 }
 
 // A subgraph (or a namespace), created at its first mention; its title is the last one given
-int AddSubgraph(Graph& graph, string_view id, const std::string& title, int parent = -1) {
+int AddSubgraph(Graph& graph, string_view id, const std::string& title, int parent, bool region) {
   int index = FindSubgraph(graph, id);
   if (index < 0) {
     CheckLimit(graph.subgraphs.size() + graph.nodes.size() >= graph.limits.max_nodes, graph.current);
-    size_t depth = 1;
-    for (int a = parent; a >= 0; a = graph.subgraphs[a].parent) ++depth;
+    size_t depth = region ? 0 : 1;
+    for (int a = parent; a >= 0; a = graph.subgraphs[a].parent)
+      if (!graph.subgraphs[a].region) ++depth;
     CheckLimit(depth > graph.limits.max_nesting, graph.current);
     graph.subgraphs.emplace_back();
     graph.subgraphs.back().range = graph.current;
     graph.subgraphs.back().id = std::string(id);
     graph.subgraphs.back().parent = parent;
+    graph.subgraphs.back().region = region;
     index = (int)graph.subgraphs.size() - 1;
   }
   graph.subgraphs[index].title = title;
@@ -457,6 +419,22 @@ bool ScanLink(Scanner& sc, Edge* edge) {
   return true;
 }
 
+void SetDirection(Graph& graph, int group, const SourceLine& line) {
+  const auto dir = AfterFirstWord(line.text);
+  const bool vertical = dir == "TD" || dir == "TB" || dir == "BT";
+  const bool reversed = dir == "BT" || dir == "RL";
+  if (!vertical && dir != "LR" && dir != "RL") LineError(line.number, "Invalid diagram direction");
+  if (group < 0) {
+    graph.vertical = vertical;
+    graph.reversed = reversed;
+  } else {
+    auto& box = graph.subgraphs[group];
+    box.hasDirection = true;
+    box.vertical = vertical;
+    box.reversed = reversed;
+  }
+}
+
 void ParseFlowchart(const std::vector<SourceLine>& lines, Model& d) {
   Graph& graph = d.graph;
   std::vector<int> open;  // the open subgraphs, the innermost last
@@ -498,16 +476,7 @@ void ParseFlowchart(const std::vector<SourceLine>& lines, Model& d) {
       continue;
     }
     if (word == "direction" && subgraph >= 0) {
-      Subgraph& sg = graph.subgraphs[subgraph];
-      string_view direction = AfterFirstWord(line.text);
-      if (direction == "TD" || direction == "TB" || direction == "BT")
-        sg.vertical = true, sg.reversed = direction == "BT";
-      else if (direction == "LR" || direction == "RL")
-        sg.vertical = false, sg.reversed = direction == "RL";
-      else {
-        LineError(line.number, "unknown direction `" + std::string(direction) + "`");
-      }
-      sg.hasDirection = true;
+      SetDirection(graph, subgraph, line);
       continue;
     }
     if (IsStylingLine(word)) {
@@ -1051,12 +1020,7 @@ void ParseClass(const std::vector<SourceLine>& lines, Model& d) {
     }
     if (word == "classDiagram" || word == "classDiagram-v2") continue;
     if (word == "direction") {
-      string_view direction = AfterFirstWord(line.text);
-      d.graph.vertical = direction == "TB" || direction == "TD" || direction == "BT";
-      d.graph.reversed = direction == "BT" || direction == "RL";
-      if (!d.graph.vertical && direction != "LR" && direction != "RL") {
-        LineError(line.number, "unknown direction `" + std::string(direction) + "`");
-      }
+      SetDirection(d.graph, -1, line);
       continue;
     }
     if (word == "namespace")  // namespace Name, namespace Name["Label"], namespace A.B.C (A contains B, B
@@ -1129,9 +1093,10 @@ void ParseClass(const std::vector<SourceLine>& lines, Model& d) {
     LineError(namespaces.back().second,
               "the namespace `" + d.graph.subgraphs[namespaces.back().first].id + "` is not closed");
 }
-}  // namespace
+}  // namespace syntax
 
 void Parse(Model& d) {
+  using namespace syntax;
   auto lines = Lines(d.source);
   try {
     SkipUndrawnLines(lines);
@@ -1149,6 +1114,12 @@ void Parse(Model& d) {
     } else if (type == "classDiagram" || type == "classDiagram-v2") {
       d.kind = DiagramType::Class;
       ParseClass(lines, d);
+    } else if (type == "stateDiagram" || type == "stateDiagram-v2") {
+      d.kind = DiagramType::State;
+      ParseState(lines, d);
+    } else if (type == "erDiagram") {
+      d.kind = DiagramType::EntityRelationship;
+      ParseER(lines, d);
     } else
       throw DiagramDiagnostic{DiagramErrorCode::UnsupportedDiagram, DiagramDiagnosticSeverity::Error,
                               lines.front().range, "Unsupported diagram type"};
