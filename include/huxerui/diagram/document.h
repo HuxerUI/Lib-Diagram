@@ -48,7 +48,9 @@ enum class DiagramType {
   /// A process organized by responsible party in rows or columns.
   Swimlane,
   /// A UML activity flow with decisions, loops, parallel branches and optional lanes.
-  Activity
+  Activity,
+  /// A UML component diagram showing interfaces, dependencies and containers.
+  Component
 };
 
 /// @brief Machine-readable reason for a parser or layout diagnostic.
@@ -176,7 +178,7 @@ private:
 DiagramDocument ParseDiagram(std::string_view source, const DiagramParseOptions& options = {});
 
 /// @brief Parses one PlantUML diagram, overriding options.language.
-/// @param source UTF-8 text with or without `@startuml` and `@enduml` delimiters.
+/// @param source UTF-8 text with optional `@startuml` delimiters or a complete `@startmindmap` block.
 /// @param options Resource limits as in ParseDiagram().
 /// @return A document retaining the original input even on failure.
 /// @throws std::invalid_argument If any limit is zero.

@@ -540,6 +540,36 @@ Mark .> Open : <<extend>>
   PlantError(":User: --> (A)\n:User: --> (B)", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
 }
 
+void PlantComponents() {
+  const auto demo = Render(preview::kPlantSamples[7].source);
+  const auto service = Find(demo, "Loans"), api = Find(demo, "API");
+  Check(demo.Document().Type() == DiagramType::Component && service.kind == DiagramElementKind::Component &&
+            api.kind == DiagramElementKind::Interface && Find(demo, "Library").bounds.Contains(Middle(service.bounds)),
+        "Component diagram and package");
+  auto hit = demo.HitTest(Middle(api.bounds));
+  Check(hit && hit->id == "API" && demo.ToSvg().find("stroke-dasharray") != std::string::npos, "Interface hit");
+  const std::string source = "@startuml\ninterface Reader\nnode Server {\npackage Search {\n"
+                             "component [Index service] as Index #LightBlue\n}\n}\nReader -right-> Index : lookup\n"
+                             "note right of Index : local cache\n@enduml";
+  auto nested = Render(source);
+  const auto index = Find(nested, "Index");
+  Check(index.label == "Index service" && Find(nested, "Reader").bounds.x < index.bounds.x &&
+            Find(nested, "Server").bounds.Contains(Middle(index.bounds)), "Interface before component declaration");
+  Check(source.substr(index.source_range.begin, index.source_range.end - index.source_range.begin) ==
+            "component [Index service] as Index #LightBlue", "Component declaration range");
+  Render("@startuml\n[Client] --> [Backend]\n[Backend] ..> () HTTP\n@enduml");
+  Render("@startuml\ndatabase Data\n[Server] --> Data\n@enduml");
+  Render("@startuml\nrectangle App {\n[A] --> [B]\n}\n@enduml");
+  Check(Render("@startuml\ninterface I\nclass X implements I\n@enduml").Document().Type() == DiagramType::Class,
+        "Class diagram interface disambiguation");
+  PlantError("component A\ninterface A");
+  PlantError("[Missing endpoint");
+  PlantError("node X {\n[A]");
+  PlantError("component X\nX -->");
+  PlantError("[A] --> [B]", DiagramErrorCode::LimitExceeded, {.max_nodes = 1});
+  PlantError("node A {\npackage B {\n[X]\n}\n}", DiagramErrorCode::LimitExceeded, {.max_nesting = 1});
+}
+
 void PlantActivities() {
   const auto demo = Render(preview::kPlantSamples[6].source);
   const auto action = Find(demo, "activity:1");
@@ -592,6 +622,10 @@ void PlantEntities() {
   Check(source.substr(range.begin, range.end - range.begin) == "* name : varchar(80)", "Inline field range");
   Check(aliased.ToSvg().find("stroke-dasharray") != std::string::npos, "Unlabelled optional link");
   Render("@startuml\nA |o--o{ B\nB }o--|{ C\n@enduml");
+  auto fields = Render("@startuml\nentity Document {\ntitle : string\nfooter : string\n}\n@enduml");
+  Check(Find(fields, "Document.title").label == "title" && Find(fields, "Document.footer").label == "footer",
+        "Member names do not become captions");
+  Render("@startuml\nA |o..o| B\n@enduml");
   PlantError("entity A {\n* id :\n}");
   PlantError("entity A {\n--\n}");
   PlantError("entity A {\nname : string");
@@ -1197,6 +1231,10 @@ void Preview() {
     auto diagram = Render(source);
     Check(!diagram.ToSvg().empty(), "Preview SVG");
   }
+  for (const auto& sample : preview::kPlantSamples) {
+    const auto diagram = Render(sample.source, {.palette = DiagramPalette::Dark()});
+    Check(diagram.Document().Diagnostics().empty() && !diagram.ToSvg().empty(), "PlantUML dark preview");
+  }
   const Application app(preview::Workspace, {.show_debug_overlay = false});
   UiTest ui(app, {.viewport = {360, 800}, .resource_provider = std::make_shared<PreviewResources>()});
   Check(ui.Find(UiSelector::Key("diagram")).Exists(), "Missing preview diagram");
@@ -1269,6 +1307,20 @@ void Preview() {
   ui.Find(UiSelector::Text("State")).Tap();
   ui.Pump();
   Check(ui.Find(UiSelector::Text("state decision <<choice>>")).Exists(), "PlantUML state in wide preview");
+  samples.Tap();
+  ui.Pump();
+  ui.Find(UiSelector::Text("Component")).Tap();
+  ui.Pump();
+  Check(ui.Find(UiSelector::Text("[Reader app] as App")).Exists(), "PlantUML component in wide preview");
+  languages.Tap();
+  ui.Pump();
+  ui.Find(UiSelector::Text("Mermaid")).Tap();
+  ui.Pump();
+  Check(ui.Find(UiSelector::Text("sequenceDiagram")).Exists(), "Fallback for PlantUML-only samples");
+  languages.Tap();
+  ui.Pump();
+  ui.Find(UiSelector::Text("PlantUML")).Tap();
+  ui.Pump();
   samples.Tap();
   ui.Pump();
   ui.Find(UiSelector::Text("Use case")).Tap();
@@ -1446,6 +1498,7 @@ int main() {
   run("Entities", Entities);
   run("Use cases", UseCases);
   run("PlantUML use cases", PlantUseCases);
+  run("PlantUML components", PlantComponents);
   run("PlantUML activities", PlantActivities);
   run("PlantUML entities", PlantEntities);
   run("PlantUML mind maps", PlantMindMaps);

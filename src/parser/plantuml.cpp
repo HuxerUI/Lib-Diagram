@@ -54,6 +54,7 @@ std::string LinkSyntax(string_view text) {
 
 DiagramType Family(const std::vector<SourceLine>& lines) {
   bool sequence = false, relation = false, actor = false;
+  bool interfaceDecl = false, boundary = false;
   bool note = false;
   for (const auto& line : lines) {
     const auto word = FirstWord(line.text);
@@ -65,23 +66,34 @@ DiagramType Family(const std::vector<SourceLine>& lines) {
       note = line.text.find(':') == string_view::npos;
       continue;
     }
+    const bool action = line.text.starts_with(':') &&
+                        (line.text.ends_with(';') || line.text.find(':', 1) == string_view::npos);
     if (line.text == "start" || line.text == "fork" || word == "repeat" || word == "while" || word == "if" ||
-        line.text.starts_with('|') || (line.text.starts_with(':') && (line.text.ends_with(';') ||
-        line.text.find(':', 1) == string_view::npos)) ||
-        (line.text.starts_with('#') && line.text.find(':') != string_view::npos)) return DiagramType::Activity;
-    if (word == "class" || word == "interface" || word == "abstract" || word == "enum")
+        line.text.starts_with('|') || action || (line.text.starts_with('#') && line.text.find(':') != string_view::npos))
+      return DiagramType::Activity;
+    if (word == "component" || word == "node" || word == "cloud" || word == "folder" ||
+        word == "frame" || line.text.starts_with("()") || (word == "database" && line.text.ends_with('{')))
+      return DiagramType::Component;
+    // Interfaces and rectangles also occur before the first explicit component.
+    if (word == "interface") interfaceDecl = true;
+    if (word == "rectangle") boundary = true;
+    if (word == "class" || word == "abstract" || word == "enum" || (word == "interface" && line.text.ends_with('{')))
       return DiagramType::Class;
     if (word == "participant" || word == "autonumber" || word == "box" || word == "boundary" ||
         word == "control" || word == "collections") return DiagramType::Sequence;
     if (word == "database") sequence = true;
     if (word == "entity") return DiagramType::EntityRelationship;
-    if (word == "usecase" || word == "rectangle" || line.text.starts_with(':') || line.text.starts_with('('))
+    if (word == "usecase" || line.text.starts_with(':') || line.text.starts_with('('))
       return DiagramType::UseCase;
     const auto statement = LinkSyntax(line.text);
     if (statement.find("||") != string_view::npos || statement.find("}o") != string_view::npos ||
         statement.find("o{") != string_view::npos || statement.find("}|") != string_view::npos ||
-        statement.find("|{") != string_view::npos) return DiagramType::EntityRelationship;
+        statement.find("|{") != string_view::npos || statement.find("|o--o|") != string_view::npos ||
+        statement.find("|o..o|") != string_view::npos) return DiagramType::EntityRelationship;
     if (word == "state" || statement.find("[*]") != string_view::npos) return DiagramType::State;
+    if (statement.starts_with('[') || statement.find("()") != string_view::npos ||
+        (statement.find('[') != string_view::npos && statement.find_first_of("-.") != string_view::npos))
+      return DiagramType::Component;
     if (statement.find('(') != string_view::npos && statement.find_first_of("-.") != string_view::npos)
       return DiagramType::UseCase;
     if (word == "actor") actor = true;
@@ -94,6 +106,8 @@ DiagramType Family(const std::vector<SourceLine>& lines) {
     if (statement.find("->") != string_view::npos || statement.find("<-") != string_view::npos)
       sequence = true;
   }
+  if (interfaceDecl) return DiagramType::Class;
+  if (boundary) return DiagramType::UseCase;
   if (relation) return actor ? DiagramType::UseCase : DiagramType::Class;
   return (actor || sequence) ? DiagramType::Sequence : DiagramType::Unknown;
 }
@@ -211,7 +225,7 @@ bool HasPlantUmlHeader(string_view source) {
 
 void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model) {
   SourceLine header{};
-  bool closed = false, note = false, mindmap = false;
+  bool closed = false, note = false, mindmap = false, members = false;
   Caption* block = nullptr;
   std::string terminator;
   ReadLines(model.source, [&](const SourceLine& line) {
@@ -227,6 +241,10 @@ void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model) {
         if (!block->text.empty()) block->text += '\n';
         block->text += UmlText(line.text);
       }
+    } else if (members && !word.starts_with('@')) {
+      // A member named title, header or footer is data, even without a visibility prefix.
+      lines.push_back(line);
+      members = line.text != "}";
     } else if (note && !word.starts_with('@')) {
       lines.push_back(line);
       note = line.text != "end note";
@@ -258,6 +276,8 @@ void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model) {
                                    line.range, "PlantUML presentation directive ignored"});
     } else {
       note = word == "note" && line.text.find(':') == string_view::npos;
+      members = line.text.ends_with('{') && (word == "entity" || word == "class" || word == "abstract" ||
+                                            word == "interface" || word == "enum");
       lines.push_back(line);
     }
     return true;
@@ -280,8 +300,8 @@ void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model) {
     ParseER(lines, model);
   else if (model.kind == DiagramType::State)
     ParseState(lines, model);
-  else if (model.kind == DiagramType::UseCase)
-    ParseUseCase(lines, model);
+  else if (model.kind == DiagramType::UseCase || model.kind == DiagramType::Component)
+    ParseUmlStructure(lines, model);
   else
     Reject(lines.front(), DiagramErrorCode::UnsupportedDiagram, "Unsupported PlantUML diagram");
 }

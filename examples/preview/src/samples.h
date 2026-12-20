@@ -295,6 +295,19 @@ else (No)
 endif
 stop
 @enduml)"},
+    PlantSample{12, R"(@startuml
+[Reader app] as App
+() "API" as API
+package "Library" {
+  component "Loan service" as Loans #dbeafe
+  [Catalog] as Books
+  database "Loan store" as DB
+  Loans ..> Books : checks
+  Loans --> DB : writes
+}
+App --> API : HTTPS
+API -- Loans
+@enduml)"},
 };
 
 } // namespace preview

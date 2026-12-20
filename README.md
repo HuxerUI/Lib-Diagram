@@ -68,6 +68,12 @@ Select a diagram to open the full-size SVG exported by Lib-Diagram.
       <a href="docs/activity.svg"><img src="docs/activity.svg" width="196" alt="Card validation with parallel loan and receipt actions"></a>
     </td>
     <td align="center">
+      <strong>Component diagram</strong><br>
+      <a href="docs/component.svg"><img src="docs/component.svg" width="224" alt="Reader app using the library API, loan service, catalog and store"></a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
       <strong>Use case diagram</strong><br>
       <a href="docs/usecase.svg"><img src="docs/usecase.svg" alt="Library actions available to readers and librarians"></a>
     </td>
@@ -160,7 +166,8 @@ Use the constructor that matches the data your application already owns.
 `Diagram(source)`, `ParseDiagram(source)` and `DiagramCache::Parse(source)` recognize a PlantUML start
 directive after leading whitespace, a UTF-8 BOM or full-line comments. Other inputs use Mermaid.
 For a known language, use `ParseMermaid` or `ParsePlantUml` to override detection. Explicit PlantUML
-input can omit both block delimiters. Each call accepts one diagram.
+input can omit the `@startuml` and `@enduml` delimiters. Keep the mind map delimiters to identify that
+grammar. Each call accepts one diagram.
 
 ```cpp
 auto document = ParseDiagram(source);
@@ -189,6 +196,7 @@ theme, interaction and export APIs as Mermaid. No Java runtime, Graphviz install
 | [Entity relationship](https://plantuml.com/en/ie-diagram) | Entities, aliases, typed and mandatory fields, stereotypes, separators and crow's foot relationships |
 | [Mind map](https://plantuml.com/en/mindmap-diagram) | Repeated level markers, signed branches, side switches, topic colors and multiline labels |
 | [Activity](https://plantuml.com/en/activity-diagram-beta) | Actions, decisions, loops, parallel branches and swimlanes |
+| [Component](https://plantuml.com/en/component-diagram) | Components, interfaces, databases, nested groups, associations, dependencies and side notes |
 
 ```text
 @startuml
@@ -271,9 +279,28 @@ stop
 @enduml
 ```
 
+Use `component` or square brackets for components and `interface` or `()` for interfaces.
+An interface alone selects a class diagram. Use an explicit component or `()` to disambiguate.
+Group elements with `package`, `node`, `rectangle`, `cloud`, `frame`, `folder` or `database`.
+Containers share the native group outline.
+
+```text
+@startuml
+[Reader app] as App
+() "API" as API
+package Library {
+  component "Loan service" as Loans
+  database Store
+  Loans --> Store
+}
+App ..> API
+API -- Loans
+@enduml
+```
+
 Use `title`, `header`, `footer` and `legend` blocks for captions. Close a block with
 `end title`, `end header`, `end footer` or `endlegend`. The first three also accept inline text.
-Add a fill such as `#LightBlue` or `#dbeafe` to a declaration. State and use case links accept
+Add a fill such as `#LightBlue` or `#dbeafe` to a declaration. State, use case and component links accept
 `-up->`, `-down->`, `-left->`, `-right->` and their single-letter forms as layout hints.
 The first directional link in a scope selects its ranking axis.
 
@@ -521,6 +548,7 @@ ER headers use `Entity`. Selecting an `Attribute` row returns its own source ran
 `ORDER.customer_id`. Transitions and relationships use `Edge`. Use case diagrams report `Actor`, `UseCase` and `Group`.
 Mind map topics use `Node`, and each branch points to the source range of its child.
 Activity steps and control nodes use `Node` with IDs such as `activity:0`. Lane headings use `Group`.
+Component diagrams report `Component` for components and data stores, and `Interface` for interfaces.
 Architecture diagrams report `Service`, `Junction`, `Group` and `Edge`. Gantt sections use `Group`. Both the
 task label and the bar or diamond return the same `Task` or `Milestone` with its declaration range.
 
@@ -659,7 +687,9 @@ encoding and preview interactions.
 
 ## License
 
-Lib-Diagram is distributed under the [MIT License](LICENSE). The parser adapts code from `imgui_rich_md`.
+Lib-Diagram is distributed under the [MIT License](LICENSE). The PlantUML reader implements the documented
+syntax in C++ and uses the library's existing diagram model. No PlantUML source, binaries or standard
+library assets are bundled. The Mermaid parser and data model adapt code from `imgui_rich_md`.
 Graph layout adapts the Dagre port in `mermaid.cpp`. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 for source revisions, attribution and license texts to retain when redistributing the library.
 The HuxerUI SDK carries its own license and Unicode data notices. The preview's Gradle Wrapper is Apache-2.0.

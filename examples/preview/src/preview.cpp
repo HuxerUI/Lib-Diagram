@@ -220,8 +220,9 @@ Task<std::shared_ptr<Prepared>> Prepare(DiagramLayout layout, std::size_t format
     Sample{icons::requirement, "Requirement"},
     Sample{icons::swimlane, "Swimlane"},
     Sample{icons::flow, "Activity"},
+    Sample{icons::architecture, "Component"},
   };
-  static_assert(samples.size() == kSamples.size() + 1);
+  static_assert(samples.size() == kSamples.size() + 2);
   std::vector<Sample> choices;
   if (plant) {
     for (auto& item : kPlantSamples) choices.push_back(samples[item.family]);

@@ -44,6 +44,12 @@ Size NodeSize(Builder& b, const Graph& graph, const Node& n) {
   s.width = std::max(s.width + em * 2.2F, em * 4);
   s.height += em * 1.35F;
   switch (n.shape) {
+    case NodeShape::Component:
+      return {s.width + em * 1.9F, std::max(s.height, em * 3.F)};
+    case NodeShape::Interface: {
+      const float diameter = std::max(s.width, s.height);
+      return {diameter, diameter};
+    }
     case NodeShape::Actor:
       return {s.width - em, s.height + em * 2.1F};
     case NodeShape::UseCase:
@@ -251,7 +257,8 @@ Point Boundary(Rect r, Point port, NodeShape shape) {
   const Point c = Center(r), d = port - c;
   float x = std::abs(d.x) * 2 / r.width, y = std::abs(d.y) * 2 / r.height;
   float factor = std::max(x, y);
-  if (shape == NodeShape::UseCase || shape == NodeShape::Circle || shape == NodeShape::DoubleCircle ||
+  if (shape == NodeShape::UseCase || shape == NodeShape::Interface ||
+      shape == NodeShape::Circle || shape == NodeShape::DoubleCircle ||
       shape == NodeShape::Initial || shape == NodeShape::Final)
     factor = std::hypot(x, y);
   if (shape == NodeShape::Diamond || shape == NodeShape::Choice) factor = x + y;
@@ -426,6 +433,17 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
       b.RectBox(r, symbol, symbol, b.em * 0.15F, 0.F);
       showLabel = false;
       break;
+    case NodeShape::Component: {
+      b.RectBox(r, fill, stroke, e * .36F, width);
+      const float x = right - e * 2.1F;
+      b.RectBox({x, c.y - e * .85F, e * 1.25F, e * 1.7F}, fill, stroke, 0, width);
+      for (float offset : {-.42F, .42F})
+        b.RectBox({x - e * .36F, c.y + (offset - .16F) * e, e * .72F, e * .32F}, fill, stroke, 0, width);
+      b.Text(node.label, {c.x - b.em * .95F, c.y}, text);
+      showLabel = false;
+      break;
+    }
+    case NodeShape::Interface:
     case NodeShape::UseCase:
     case NodeShape::Circle:
     case NodeShape::DoubleCircle:
@@ -498,6 +516,8 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
     b.Text(node.label, c, text);
   auto kind = DiagramElementKind::Node;
   if (note) kind = DiagramElementKind::Note;
+  else if (node.shape == NodeShape::Interface) kind = DiagramElementKind::Interface;
+  else if (model.kind == DiagramType::Component) kind = DiagramElementKind::Component;
   else if (model.kind == DiagramType::UseCase) kind = DiagramElementKind::UseCase;
   else if (model.kind == DiagramType::State) kind = DiagramElementKind::State;
   else if (!node.compartments.empty()) kind = DiagramElementKind::Class;
@@ -514,10 +534,13 @@ void Builder::DrawGraph(const Model& model) {
     if (group.region || UsesLanes(model)) continue;
     auto r = layout.nodes[graph.nodes.size() + i];
     auto style = graph.Style(group.id);
+    if (model.language == DiagramLanguage::PlantUml && style.fill) style.text = LabelInk(*style.fill);
     RectBox(r, style.fill.value_or(palette.group_fill), style.stroke.value_or(palette.group_border), em * 0.6F,
             style.width.value_or(1.2F));
-    Text(group.title, {Center(r).x, r.y + em * 0.75F + Measure(group.title, true).height / 2},
-         style.text.value_or(palette.text), true);
+    const auto heading = Measure(group.title, true);
+    // Component links often enter through the center of the top border.
+    const float titleX = model.kind == DiagramType::Component ? r.x + em + heading.width / 2 : Center(r).x;
+    Text(group.title, {titleX, r.y + em * 0.75F + heading.height / 2}, style.text.value_or(palette.text), true);
     Element({DiagramElementKind::Group, group.id, group.title, r, group.range});
     if (model.kind != DiagramType::State) continue;
     std::vector<Rect> regions;

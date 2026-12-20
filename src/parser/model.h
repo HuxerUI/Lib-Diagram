@@ -36,6 +36,8 @@ enum class NodeShape {
   UseCase,
   Requirement,
   RequirementElement,
+  Component,
+  Interface,
   Plain
 };
 enum class LineStyle { Solid, Dotted, Thick, Invisible };

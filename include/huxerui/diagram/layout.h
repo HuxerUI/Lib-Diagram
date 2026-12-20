@@ -124,7 +124,11 @@ enum class DiagramElementKind {
   /// A named requirement or constraint, identified by its declaration name.
   Requirement,
   /// An external element referenced by a requirement diagram.
-  RequirementElement
+  RequirementElement,
+  /// A software component or data store in a component diagram.
+  Component,
+  /// A named interface in a component diagram.
+  Interface
 };
 
 /// @brief An object in the measured scene and its location in the original source.
