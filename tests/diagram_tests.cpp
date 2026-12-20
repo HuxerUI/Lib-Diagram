@@ -92,8 +92,8 @@ void GraphCapabilities() {
   auto check = [](std::string_view source) {
     const auto doc = ParseDiagram(source);
     const auto type = doc.Type();
-    const bool adaptive = type == DiagramType::Gantt;
-    const bool graph = !adaptive && type != DiagramType::Sequence && type != DiagramType::MindMap;
+    const bool adaptive = type == DiagramType::Gantt || type == DiagramType::Sequence;
+    const bool graph = !adaptive && type != DiagramType::MindMap;
     Check(SupportsLayoutMode(type, DiagramLayoutMode::Classic) &&
               SupportsAppearance(doc, DiagramAppearance::Classic), "Classic diagram capabilities");
     Check(SupportsLayoutMode(doc, DiagramLayoutMode::Orthogonal) == graph &&
@@ -510,6 +510,63 @@ DiagramLayout CheckGraphPresets(std::string_view source) {
 DiagramLayout CheckAdaptivePresets(std::string_view source) {
   CheckAppearance(source, DiagramLayoutMode::Classic);
   return CheckAppearance(source, DiagramLayoutMode::Adaptive);
+}
+
+void AdaptiveSequence() {
+  using huxerui::diagram::detail::LayoutAccess;
+  const auto chart = CheckAdaptivePresets(preview::kSamples[1]);
+  const auto left = Find(chart, "Reader").bounds;
+  const auto right = Find(chart, "DB").bounds;
+  const auto loop = Find(chart, "frame:0").bounds;
+  const auto alt = Find(chart, "frame:1").bounds;
+  Check(loop.x > left.x + left.width && alt.x + alt.width < right.x, "Local sequence frames");
+  auto message = [](const DiagramLayout& layout, std::string_view id) {
+    const auto& scene = LayoutAccess::Get(layout);
+    for (size_t i = 0; i < scene.elements.size(); ++i)
+      if (scene.elements[i].id == id) return scene.hits[i];
+    throw std::runtime_error("Missing sequence message");
+  };
+  const auto initial = message(chart, "message:0");
+  const auto search = message(chart, "message:1");
+  const auto center = Middle(Find(chart, "API").bounds);
+  Check(initial.line.back().x < center.x && search.line.front().x > center.x, "Call reaches the activation edge");
+  const auto hit = chart.HitTest(Middle(search.label));
+  Check(hit && hit->id == "message:1", "Adaptive message label hit");
+  const auto plant = CheckAdaptivePresets(preview::kPlantSamples[0].source);
+  const auto self = message(plant, "message:2");
+  Check(self.line.size() == 4 && self.line.back().x > self.line.front().x, "Self call enters nested activation");
+  bool anchored = false;
+  for (const auto& command : LayoutAccess::Get(plant).commands) {
+    if (const auto* box = std::get_if<huxerui::diagram::detail::Box>(&command)) {
+      const auto r = box->bounds;
+      if (std::abs(r.x + r.width - self.line.back().x) < .01F && std::abs(r.y - self.line.back().y) < .01F)
+        anchored = true;
+    }
+  }
+  Check(anchored, "Nested activation begins at the incoming arrow");
+  Check(Find(plant, "destroy:Q").bounds.y > Find(plant, "Q").bounds.y, "Creation and destruction");
+  const auto nested = CheckAdaptivePresets(R"(sequenceDiagram
+    participant First
+    A->>B: Query
+    alt Ready
+      loop Batch
+        B->>B: Validate
+        Note right of B: Keep the latest version
+      end
+    else A longer description of the fallback
+      B-->>A: Retry
+    end)");
+  const auto parent = Find(nested, "frame:0").bounds;
+  const auto inner = Find(nested, "frame:1").bounds;
+  const auto note = Find(nested, "note:2").bounds;
+  Check(inner.x > parent.x && inner.x + inner.width < parent.x + parent.width &&
+            note.x + note.width < inner.x + inner.width, "Nested frame includes its side note");
+  const DiagramLayoutOptions opts{.layout_mode = DiagramLayoutMode::Adaptive};
+  Render("sequenceDiagram\nparticipant A\nopt Empty\nend\nrect #dbeafe\nA->>B: Ask\nend", opts);
+  const auto span = "sequenceDiagram\nA->>B: Long request covering several fields\nB->>C: OK\n"
+                    "A->>C: Long request spanning the whole service boundary";
+  Check(Render(span, opts).MeasuredSize().width < Render(span).MeasuredSize().width,
+        "Cross-participant messages use the available span");
 }
 
 void StateRouting() {
@@ -2095,6 +2152,7 @@ void Preview() {
   ui.Find(UiSelector::Text("Mermaid")).Tap();
   ui.Pump();
   Check(ui.Find(UiSelector::Text("sequenceDiagram")).Exists(), "Fallback for PlantUML-only samples");
+  Check(ui.Find(UiSelector::Text("Adaptive")).Exists() && colors.One().enabled, "Adaptive sequence preview");
   samples.Tap();
   ui.Pump();
   ui.Find(UiSelector::Text("Gantt")).Tap();
@@ -2283,6 +2341,7 @@ int main() {
   run("Orthogonal flow", OrthogonalFlow);
   run("Routed labels", RoutedLabels);
   run("Sequences", Sequences);
+  run("Adaptive sequence", AdaptiveSequence);
   run("PlantUML compatibility", PlantCompatibility);
   run("PlantUML syntax", PlantSyntax);
   run("PlantUML lifetimes", PlantLifetimes);

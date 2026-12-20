@@ -46,7 +46,7 @@ Select a diagram to open the full-size SVG exported by Lib-Diagram. Examples use
   <tr valign="top">
     <td align="center">
       <strong>Sequence diagram</strong><br>
-      <a href="docs/sequence.svg"><img src="docs/sequence.svg" width="250" alt="Book search with alternative responses"></a>
+      <a href="docs/sequence.svg"><img src="docs/sequence.svg" width="290" alt="Paged catalog search and alternative responses"></a>
     </td>
     <td align="center">
       <strong>State diagram</strong><br>
@@ -371,6 +371,14 @@ Full PlantUML styling, sprites and standard libraries are outside the supported 
 | Requirement | `requirementDiagram` | Six requirement categories, external elements and seven traceability relationships |
 | Gantt | `gantt` | Sections, start and end dates, day and week durations, dependencies, task states and milestones |
 
+### Sequence diagrams
+
+**Adaptive** sizes an interaction frame around the participants, notes and nested frames used in
+its branches. Empty blocks, full-width dividers and `rect` backgrounds keep the full span. A long
+message uses the space already available between lifelines before increasing column gaps. Nested
+activations are offset and messages meet the active bar. **Layered** uses participant colors for
+headers, activation bars and outgoing messages while keeping arrowheads and dash patterns intact.
+
 ### State diagrams
 
 In a [state diagram](https://mermaid.js.org/syntax/stateDiagram.html), `[*]` starts a transition at the initial
@@ -616,7 +624,7 @@ and architecture diagrams support orthogonal routing.
   connects ports at their final positions and places captions beside clear segments where possible.
   Short vertical class chains with comparable widths align their boxes. When no clear route is found,
   the affected edge retains its original path.
-- `DiagramLayoutMode::Adaptive` fits Gantt charts to their content. Zooming or resizing the view
+- `DiagramLayoutMode::Adaptive` fits Gantt and sequence diagrams to their content. Zooming or resizing the view
   keeps the measured scene intact.
 - `DiagramAppearance::Layered` distinguishes terminals, decisions, ports, return edges, headings and traceability roles.
   Switching the preset alone keeps the same node positions and hit regions.

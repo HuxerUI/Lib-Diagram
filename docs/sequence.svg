@@ -1,40 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="348.10352" height="423.45001" viewBox="0 0 348.10352 423.45001" stroke-linejoin="round" stroke-linecap="round">
-<rect width="100%" height="100%" fill="rgb(255,255,255)"/>
-<rect x="16.5" y="229.66" width="315.10352" height="154.03999" rx="4.9000001" fill="rgb(235,240,249)" fill-opacity="0.56" stroke="rgb(157,175,202)" stroke-width="1"/>
-<rect x="16.5" y="229.66" width="30.023438" height="32.900002" rx="4.2000003" fill="rgb(238,244,255)" stroke="rgb(157,175,202)" stroke-width="1"/>
-<text xml:space="preserve" x="23.5" y="251.90688" font-size="14" font-weight="600" font-family="sans-serif" fill="rgb(51,87,185)">alt</text>
-<text xml:space="preserve" x="55.623436" y="251.90688" font-size="14" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Matches</text>
-<path d="M16.5 306.67999L331.60352 306.67999" fill="none" stroke="rgb(157,175,202)" stroke-width="1" stroke-dasharray="5 5"/>
-<text xml:space="preserve" x="30.5" y="328.92688" font-size="14" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Empty</text>
-<path d="M63.073242 83.300003L63.073242 229.66" fill="none" stroke="rgb(157,175,202)" stroke-width="1.3" stroke-dasharray="5 5"/>
-<path d="M63.073242 262.56L63.073242 306.67999" fill="none" stroke="rgb(157,175,202)" stroke-width="1.3" stroke-dasharray="5 5"/>
-<path d="M63.073242 339.58002L63.073242 406.79999" fill="none" stroke="rgb(157,175,202)" stroke-width="1.3" stroke-dasharray="5 5"/>
-<path d="M70.073242 23.800003L70.039536 24.486122L69.938736 25.165634L69.771828 25.831997L69.540398 26.478786L69.246689 27.099781L68.893532 27.688995L68.484314 28.240757L68.022987 28.749752L67.513992 29.211075L66.962234 29.620293L66.373016 29.973454L65.752029 30.267159L65.105232 30.498585L64.438873 30.665501L63.759361 30.766296L63.073242 30.800003L62.387123 30.766296L61.707611 30.665501L61.041248 30.498585L60.394459 30.267159L59.773464 29.97345L59.18425 29.620289L58.632488 29.211075L58.123493 28.749752L57.66217 28.240757L57.252953 27.688995L56.899792 27.099781L56.606087 26.478786L56.37466 25.831997L56.207745 25.165634L56.106949 24.486122L56.073242 23.800003L56.106949 23.113884L56.207745 22.434368L56.37466 21.768009L56.606087 21.12122L56.899796 20.500225L57.252956 19.911011L57.66217 19.359249L58.123497 18.850258L58.632488 18.388931L59.184254 17.979713L59.773464 17.626556L60.394459 17.332848L61.041252 17.101418L61.707611 16.934509L62.387123 16.83371L63.073242 16.800003L63.759365 16.83371L64.438873 16.934509L65.10524 17.101425L65.752029 17.332848L66.373016 17.626556L66.962234 17.979713L67.513992 18.388931L68.022995 18.850258L68.484314 19.359253L68.893532 19.911011L69.246689 20.500229L69.540398 21.12122L69.771828 21.768013L69.938736 22.434372L70.039536 23.113884Z" fill="rgb(238,244,255)" stroke="rgb(83,116,191)" stroke-width="1.6"/>
-<path d="M63.073242 30.800003L63.073242 44.800003" fill="none" stroke="rgb(83,116,191)" stroke-width="1.5"/>
-<path d="M53.273243 36.400002L72.873245 36.400002" fill="none" stroke="rgb(83,116,191)" stroke-width="1.5"/>
-<path d="M54.673241 54.600006L63.073242 44.800003L71.473244 54.600006" fill="none" stroke="rgb(83,116,191)" stroke-width="1.5"/>
-<text xml:space="preserve" x="41" y="76.146881" font-size="14" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Reader</text>
-<path d="M167.28809 83.300003L167.28809 406.79999" fill="none" stroke="rgb(157,175,202)" stroke-width="1.3" stroke-dasharray="5 5"/>
-<rect x="131.14648" y="44.800003" width="72.283203" height="38.5" rx="7.7000003" fill="rgb(238,244,255)" stroke="rgb(83,116,191)" stroke-width="1.4"/>
-<text xml:space="preserve" x="145.14648" y="69.846878" font-size="14" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Library</text>
-<path d="M282.69238 83.300003L282.69238 406.79999" fill="none" stroke="rgb(157,175,202)" stroke-width="1.3" stroke-dasharray="5 5"/>
-<rect x="244.28125" y="44.800003" width="76.822266" height="38.5" rx="7.7000003" fill="rgb(238,244,255)" stroke="rgb(83,116,191)" stroke-width="1.4"/>
-<text xml:space="preserve" x="258.28125" y="69.846878" font-size="14" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Catalog</text>
-<rect x="162.24808" y="129.52" width="10.08" height="242.28" rx="1.4" fill="rgb(238,244,255)" stroke="rgb(83,116,191)" stroke-width="1.4"/>
-<rect x="277.6524" y="173.64001" width="10.08" height="44.120003" rx="1.4" fill="rgb(238,244,255)" stroke="rgb(83,116,191)" stroke-width="1.4"/>
-<path d="M63.073242 129.52L167.28809 129.52" fill="none" stroke="rgb(75,94,128)" stroke-width="1.5"/>
-<path d="M167.28809 129.52L157.76808 124.95041L157.76808 134.0896Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
-<text xml:space="preserve" x="84.268555" y="120.54688" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Find book</text>
-<path d="M167.28809 173.64001L282.69238 173.64001" fill="none" stroke="rgb(75,94,128)" stroke-width="1.5"/>
-<path d="M282.69238 173.64001L273.17236 169.0704L273.17236 178.20961Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
-<text xml:space="preserve" x="181.28809" y="164.66689" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Search by title</text>
-<path d="M282.69238 217.76001L167.28809 217.76001" fill="none" stroke="rgb(75,94,128)" stroke-width="1.5" stroke-dasharray="5 5"/>
-<path d="M167.28809 217.76001L176.80809 222.32961L176.80809 213.19041Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
-<text xml:space="preserve" x="203.37842" y="208.78688" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Results</text>
-<path d="M167.28809 294.78003L63.073242 294.78003" fill="none" stroke="rgb(75,94,128)" stroke-width="1.5" stroke-dasharray="5 5"/>
-<path d="M63.073242 294.78003L72.593246 299.34961L72.593246 290.21042Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
-<text xml:space="preserve" x="88.834961" y="285.80688" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Book list</text>
-<path d="M167.28809 371.79999L63.073242 371.79999" fill="none" stroke="rgb(75,94,128)" stroke-width="1.5" stroke-dasharray="5 5"/>
-<path d="M63.073242 371.79999L72.593246 376.36963L72.593246 367.23041Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
-<text xml:space="preserve" x="77.524902" y="362.8269" font-size="14" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Suggestions</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="369.06595" height="521.45001" viewBox="0 0 369.06595 521.45001" stroke-linejoin="round" stroke-linecap="round">
+<rect x="150.81688" y="158.08" width="171.89061" height="136.16" rx="5.5999999" fill="rgb(223,230,245)" fill-opacity="0.56" stroke="rgb(115,140,195)" stroke-width="1"/>
+<rect x="150.81688" y="158.08" width="48.929688" height="37.599998" rx="4.8000002" fill="rgb(201,213,241)" stroke="rgb(115,140,195)" stroke-width="1"/>
+<text xml:space="preserve" x="158.81688" y="183.505" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(40,67,131)">loop</text>
+<text xml:space="preserve" x="210.14656" y="183.505" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Each page</text>
+<rect x="21.226562" y="304.64001" width="158.07031" height="173.76001" rx="5.5999999" fill="rgb(233,232,237)" fill-opacity="0.56" stroke="rgb(178,154,144)" stroke-width="1"/>
+<rect x="21.226562" y="304.64001" width="34.3125" height="37.599998" rx="4.8000002" fill="rgb(232,220,215)" stroke="rgb(178,154,144)" stroke-width="1"/>
+<text xml:space="preserve" x="29.226562" y="330.065" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(127,86,61)">alt</text>
+<text xml:space="preserve" x="65.939064" y="330.065" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Matches</text>
+<path d="M21.226562 391.52002L179.29688 391.52002" fill="none" stroke="rgb(178,154,144)" stroke-width="1" stroke-dasharray="5 5"/>
+<text xml:space="preserve" x="37.226562" y="416.94501" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Empty</text>
+<path d="M41.226562 92.800003L41.226562 304.64001" fill="none" stroke="rgb(176,192,215)" stroke-width="1.3" stroke-dasharray="5 5"/>
+<path d="M41.226562 342.23999L41.226562 391.52002" fill="none" stroke="rgb(176,192,215)" stroke-width="1.3" stroke-dasharray="5 5"/>
+<path d="M41.226562 429.12L41.226562 504.79999" fill="none" stroke="rgb(176,192,215)" stroke-width="1.3" stroke-dasharray="5 5"/>
+<path d="M49.226562 24.800003L49.188042 25.584137L49.072845 26.360725L48.882084 27.122284L48.617599 27.861473L48.281933 28.571175L47.878319 29.244564L47.410645 29.875149L46.883415 30.456856L46.301708 30.984085L45.671124 31.451759L44.997734 31.855373L44.288029 32.19104L43.54884 32.455524L42.787285 32.646286L42.0107 32.761482L41.226562 32.800003L40.442425 32.761482L39.66584 32.646286L38.904285 32.455524L38.165092 32.19104L37.455387 31.855373L36.781998 31.451759L36.151417 30.984085L35.56971 30.456856L35.04248 29.875149L34.574806 29.244564L34.171192 28.571175L33.835526 27.861465L33.571041 27.122284L33.38028 26.360725L33.265083 25.584137L33.226562 24.800003L33.265083 24.015862L33.38028 23.239281L33.571041 22.477722L33.835526 21.738533L34.171192 21.028831L34.574806 20.355438L35.04248 19.724854L35.56971 19.14315L36.151417 18.615921L36.782001 18.148247L37.455391 17.744629L38.165096 17.408966L38.904285 17.144478L39.66584 16.95372L40.442429 16.838524L41.226562 16.800003L42.0107 16.838524L42.787285 16.95372L43.548843 17.144478L44.288033 17.408966L44.997738 17.744629L45.671127 18.148247L46.301708 18.615921L46.883419 19.14315L47.410648 19.724861L47.878319 20.355438L48.281933 21.028831L48.617599 21.738533L48.882088 22.47773L49.072845 23.239281L49.188042 24.015869Z" fill="rgb(238,244,255)" stroke="rgb(51,87,185)" stroke-width="1.6"/>
+<path d="M41.226562 32.800003L41.226562 48.800003" fill="none" stroke="rgb(51,87,185)" stroke-width="1.5"/>
+<path d="M30.026562 39.200005L52.426563 39.200005" fill="none" stroke="rgb(51,87,185)" stroke-width="1.5"/>
+<path d="M31.626562 60.000004L41.226562 48.800003L50.826561 60.000004" fill="none" stroke="rgb(51,87,185)" stroke-width="1.5"/>
+<text xml:space="preserve" x="16" y="84.625" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Reader</text>
+<path d="M165.05688 92.800003L165.05688 158.08" fill="none" stroke="rgb(176,192,215)" stroke-width="1.3" stroke-dasharray="5 5"/>
+<path d="M165.05688 195.67999L165.05688 504.79999" fill="none" stroke="rgb(176,192,215)" stroke-width="1.3" stroke-dasharray="5 5"/>
+<rect x="123.75219" y="48.800003" width="82.609375" height="44" rx="8.8000002" fill="rgb(234,226,225)" stroke="rgb(209,122,57)" stroke-width="1.4"/>
+<text xml:space="preserve" x="139.7522" y="77.425003" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Library</text>
+<path d="M308.4675 92.800003L308.4675 504.79999" fill="none" stroke="rgb(176,192,215)" stroke-width="1.3" stroke-dasharray="5 5"/>
+<rect x="264.56906" y="48.800003" width="87.796875" height="44" rx="8.8000002" fill="rgb(208,230,238)" stroke="rgb(36,154,142)" stroke-width="1.4"/>
+<text xml:space="preserve" x="280.56906" y="77.425003" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Catalog</text>
+<rect x="159.29688" y="144.48001" width="11.52" height="13.599998" rx="1.6" fill="rgb(229,205,192)" stroke="rgb(209,122,57)" stroke-width="1.4"/>
+<rect x="159.29688" y="195.67999" width="11.52" height="269.12" rx="1.6" fill="rgb(229,205,192)" stroke="rgb(209,122,57)" stroke-width="1.4"/>
+<rect x="302.70749" y="231.36" width="11.52" height="49.279999" rx="1.6" fill="rgb(173,215,219)" stroke="rgb(36,154,142)" stroke-width="1.4"/>
+<path d="M41.226562 144.48001L159.29688 144.48001" fill="none" stroke="rgb(62,90,159)" stroke-width="1.6"/>
+<path d="M159.29688 144.48001L148.41687 139.2576L148.41687 149.70241Z" fill="rgb(62,90,159)" stroke="rgb(62,90,159)" stroke-width="1.4"/>
+<text xml:space="preserve" x="64.933594" y="134.22501" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Find book</text>
+<path d="M170.81688 231.36L302.70749 231.36" fill="none" stroke="rgb(149,109,89)" stroke-width="1.6"/>
+<path d="M302.70749 231.36L291.82748 226.1376L291.82748 236.5824Z" fill="rgb(149,109,89)" stroke="rgb(149,109,89)" stroke-width="1.4"/>
+<text xml:space="preserve" x="186.81688" y="221.105" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Search by title</text>
+<path d="M302.70749 280.64001L170.81688 280.64001" fill="none" stroke="rgb(53,127,136)" stroke-width="1.6" stroke-dasharray="5 5"/>
+<path d="M170.81688 280.64001L181.69688 285.8624L181.69688 275.4176Z" fill="rgb(53,127,136)" stroke="rgb(53,127,136)" stroke-width="1.4"/>
+<text xml:space="preserve" x="212.06297" y="270.38501" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Results</text>
+<path d="M159.29688 377.91998L41.226562 377.91998" fill="none" stroke="rgb(149,109,89)" stroke-width="1.6" stroke-dasharray="5 5"/>
+<path d="M41.226562 377.91998L52.106564 383.1424L52.106564 372.69757Z" fill="rgb(149,109,89)" stroke="rgb(149,109,89)" stroke-width="1.4"/>
+<text xml:space="preserve" x="70.152344" y="367.66498" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Book list</text>
+<path d="M159.29688 464.79999L41.226562 464.79999" fill="none" stroke="rgb(149,109,89)" stroke-width="1.6" stroke-dasharray="5 5"/>
+<path d="M41.226562 464.79999L52.106564 470.0224L52.106564 459.57758Z" fill="rgb(149,109,89)" stroke="rgb(149,109,89)" stroke-width="1.4"/>
+<text xml:space="preserve" x="57.226562" y="454.54498" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Suggestions</text>
 </svg>

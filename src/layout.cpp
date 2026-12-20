@@ -21,7 +21,7 @@ bool CanDisplay(const DiagramDocument& document) {
 
 bool SupportsLayoutMode(DiagramType type, DiagramLayoutMode mode) noexcept {
   if (mode == DiagramLayoutMode::Classic) return type != DiagramType::Unknown;
-  if (mode == DiagramLayoutMode::Adaptive) return type == DiagramType::Gantt;
+  if (mode == DiagramLayoutMode::Adaptive) return type == DiagramType::Gantt || type == DiagramType::Sequence;
   return mode == DiagramLayoutMode::Orthogonal && SupportsOrthogonal(type);
 }
 
@@ -31,8 +31,7 @@ bool SupportsLayoutMode(const DiagramDocument& document, DiagramLayoutMode mode)
 
 bool SupportsAppearance(DiagramType type, DiagramAppearance appearance) noexcept {
   if (appearance == DiagramAppearance::Classic) return type != DiagramType::Unknown;
-  return appearance == DiagramAppearance::Layered && type != DiagramType::Unknown &&
-         type != DiagramType::Sequence && type != DiagramType::MindMap;
+  return appearance == DiagramAppearance::Layered && type != DiagramType::Unknown && type != DiagramType::MindMap;
 }
 
 bool SupportsAppearance(const DiagramDocument& document, DiagramAppearance appearance) noexcept {

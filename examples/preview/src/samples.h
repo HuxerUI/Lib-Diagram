@@ -21,8 +21,10 @@ inline constexpr std::array<std::string_view, 11> kSamples = {
   participant API as Library
   participant DB as Catalog
   Reader->>+API: Find book
-  API->>+DB: Search by title
-  DB-->>-API: Results
+  loop Each page
+    API->>+DB: Search by title
+    DB-->>-API: Results
+  end
   alt Matches
     API-->>Reader: Book list
   else Empty
@@ -212,9 +214,12 @@ end box
 == Search ==
 Reader -> API : Find book
 activate API
+API -> API : Normalize title
+activate API
 API -> DB : Search by title
 activate DB
 return Results
+deactivate API
 ... Matching titles ...
 alt Matches
   create queue "Updates" as Q
