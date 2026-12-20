@@ -222,6 +222,7 @@ struct ScheduledTask {
   int section = -1;
   int start = 0, finish = 0;
   bool done = false, active = false, critical = false, milestone = false;
+  int progress = -1;
   DiagramSourceRange range;
 };
 
@@ -231,6 +232,7 @@ struct Schedule {
     DiagramSourceRange range;
   };
   std::string title, axis = "%Y-%m-%d";
+  bool relative = false;
   std::vector<Section> sections;
   std::vector<ScheduledTask> tasks;
 };

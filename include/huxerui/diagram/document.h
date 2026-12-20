@@ -178,7 +178,7 @@ private:
 DiagramDocument ParseDiagram(std::string_view source, const DiagramParseOptions& options = {});
 
 /// @brief Parses one PlantUML diagram, overriding options.language.
-/// @param source UTF-8 text with optional `@startuml` delimiters or a complete `@startmindmap` block.
+/// @param source UTF-8 text with optional `@startuml` delimiters, or a complete `@startmindmap` or `@startgantt` block.
 /// @param options Resource limits as in ParseDiagram().
 /// @return A document retaining the original input even on failure.
 /// @throws std::invalid_argument If any limit is zero.

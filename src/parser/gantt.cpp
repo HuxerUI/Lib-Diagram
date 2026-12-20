@@ -30,9 +30,13 @@ int Day(string_view text, int line) {
 }
 
 struct Timing {
+  struct Dependency {
+    std::string id;
+    bool atStart;
+  };
   int line;
   int duration = -1;
-  std::vector<std::string> after;
+  std::vector<Dependency> after;
 };
 
 void ReadTask(const SourceLine& line, Schedule& schedule, std::vector<Timing>& timing, size_t& links,
@@ -74,7 +78,7 @@ void ReadTask(const SourceLine& line, Schedule& schedule, std::vector<Timing>& t
   auto depends = [&](string_view id) {
     CheckLimit(links >= limits.max_edges, line.range);
     ++links;
-    spec.after.emplace_back(id);
+    spec.after.push_back({std::string(id), false});
   };
   if (fields.size() == 1) {
     if (schedule.tasks.size() < 2) LineError(line.number, "The first task needs a start date");
@@ -106,7 +110,7 @@ void ReadTask(const SourceLine& line, Schedule& schedule, std::vector<Timing>& t
 void Resolve(Schedule& schedule, const std::vector<Timing>& timing, Graph& graph) {
   auto& tasks = schedule.tasks;
   std::map<string_view, size_t> ids;
-  std::vector<std::vector<size_t>> followers(tasks.size());
+  std::vector<std::vector<std::pair<size_t, bool>>> followers(tasks.size());
   std::vector<size_t> pending(tasks.size()), ready;
   for (size_t i = 0; i < tasks.size(); ++i) {
     graph.current = tasks[i].range;
@@ -119,10 +123,10 @@ void Resolve(Schedule& schedule, const std::vector<Timing>& timing, Graph& graph
       ready.push_back(i);
     else
       tasks[i].start = Day("0001-01-01", timing[i].line);
-    for (const auto& id : timing[i].after) {
+    for (const auto& [id, atStart] : timing[i].after) {
       const auto parent = ids.find(id);
       if (parent == ids.end()) LineError(timing[i].line, "Unknown dependency '" + std::string(id) + "'");
-      followers[parent->second].push_back(i);
+      followers[parent->second].emplace_back(i, atStart);
     }
   }
   const auto lastDay = Day("9999-12-31", 0);
@@ -133,8 +137,8 @@ void Resolve(Schedule& schedule, const std::vector<Timing>& timing, Graph& graph
     if (timing[i].duration >= 0) task.finish = task.start + timing[i].duration;
     if (task.finish > lastDay || task.finish < task.start || (task.finish == task.start && !task.milestone))
       LineError(timing[i].line, "Invalid task interval");
-    for (const auto to : followers[i]) {
-      tasks[to].start = std::max(tasks[to].start, task.finish);
+    for (const auto& [to, atStart] : followers[i]) {
+      tasks[to].start = std::max(tasks[to].start, atStart ? task.start : task.finish);
       if (--pending[to] == 0) ready.push_back(to);
     }
   }
@@ -145,9 +149,234 @@ void Resolve(Schedule& schedule, const std::vector<Timing>& timing, Graph& graph
   }
 }
 
+std::string TaskName(Scanner& sc, int number) {
+  sc.SkipSpaces();
+  if (!sc.Eat("[")) LineError(number, "Expected a bracketed task name");
+  const auto end = sc.s.find(']', sc.i);
+  if (end == string_view::npos) LineError(number, "Unclosed task name");
+  auto name = UmlText(sc.s.substr(sc.i, end - sc.i));
+  if (name.empty()) LineError(number, "Empty task name");
+  sc.i = end + 1;
+  sc.SkipSpaces();
+  return name;
+}
+
+bool Take(Scanner& sc, string_view token) {
+  sc.SkipSpaces();
+  if (FirstWord(sc.Rest()) != token) return false;
+  sc.i += token.size();
+  sc.SkipSpaces();
+  return true;
+}
+
+// Keep offsets separate from calendar dates until the project origin is known.
+struct DateSpec {
+  int day;
+  bool relative;
+};
+
+DateSpec UmlDate(Scanner& sc, int number) {
+  Take(sc, "the");
+  const auto token = FirstWord(sc.Rest());
+  sc.i += token.size();
+  sc.SkipSpaces();
+  if (token.starts_with("D+")) {
+    const int days = Number(token.substr(2), number);
+    if (days > 3660000) LineError(number, "Day offset out of range");
+    return {days, true};
+  }
+  std::string date(token);
+  if (date.size() == 10 && date[4] == '/' && date[7] == '/') date[4] = date[7] = '-';
+  return {Day(date, number), false};
+}
+
+struct Constraints {
+  std::optional<DateSpec> start, end;
+};
+
+class UmlSchedule {
+public:
+  explicit UmlSchedule(Model& model) : graph_(model.graph), schedule_(model.schedule) {}
+
+  void Read(const std::vector<SourceLine>& lines) {
+    for (const auto& line : lines) {
+      graph_.current = line.range;
+      Scanner sc{line.text};
+      if (Take(sc, "Project") || Take(sc, "project")) {
+        if (origin_ || (!Take(sc, "starts") && !Take(sc, "start"))) LineError(line.number, "Invalid project start");
+        Take(sc, "on");
+        const auto value = UmlDate(sc, line.number);
+        if (value.relative || !sc.AtEnd()) LineError(line.number, "Expected a project start date");
+        origin_ = value.day;
+      } else if (sc.Eat("--")) {
+        if (!sc.Rest().ends_with("--")) LineError(line.number, "Unclosed Gantt section");
+        auto name = UmlText(sc.Rest().substr(0, sc.Rest().size() - 2));
+        if (name.empty()) LineError(line.number, "Empty Gantt section");
+        CheckCapacity();
+        schedule_.sections.push_back({std::move(name), line.range});
+      } else {
+        bool chained = Take(sc, "then");
+        do {
+          Task(sc, line, chained);
+          chained = Take(sc, "then");
+        } while (chained);
+        if (!sc.AtEnd()) LineError(line.number, "Unexpected text after task");
+      }
+    }
+    Finish();
+  }
+
+private:
+  void CheckCapacity() const {
+    CheckLimit(schedule_.tasks.size() + schedule_.sections.size() >= graph_.limits.max_nodes, graph_.current);
+  }
+
+  void Depend(Timing& timing, std::string name, bool atStart, int number) {
+    CheckLimit(links_ >= graph_.limits.max_edges, graph_.current);
+    ++links_;
+    timing.line = number;
+    timing.after.push_back({std::move(name), atStart});
+  }
+
+  void Task(Scanner& sc, const SourceLine& line, bool chained) {
+    const int number = line.number;
+    const size_t begin = sc.i;
+    auto label = TaskName(sc, number);
+    const bool aliased = Take(sc, "as");
+    const auto id = aliased ? TaskName(sc, number) : label;
+    auto [it, inserted] = ids_.emplace(id, schedule_.tasks.size());
+    const auto index = it->second;
+    if (inserted) {
+      CheckCapacity();
+      auto& item = schedule_.tasks.emplace_back();
+      item.id = id;
+      item.label = std::move(label);
+      item.section = static_cast<int>(schedule_.sections.size()) - 1;
+      timing_.emplace_back().line = number;
+      constraints_.emplace_back();
+    } else if (aliased || chained) {
+      LineError(number, "Duplicate task ID");
+    }
+    auto& task = schedule_.tasks[index];
+    auto& timing = timing_[index];
+    auto& dates = constraints_[index];
+    if (chained) {
+      if (!index) LineError(number, "Missing predecessor before then");
+      Depend(timing, schedule_.tasks[index - 1].id, false, number);
+    }
+    do {
+      if (Take(sc, "lasts") || Take(sc, "requires")) {
+        if (timing.duration >= 0 || task.milestone) LineError(number, "Repeated or invalid task duration");
+        const auto count = Number(sc.Word(), number);
+        const bool weeks = Take(sc, "week") || Take(sc, "weeks");
+        if (!weeks && !Take(sc, "day") && !Take(sc, "days")) LineError(number, "Expected days or weeks");
+        const int unit = weeks ? 7 : 1;
+        if (!count || count > 3660000 / unit) LineError(number, "Task duration out of range");
+        timing.duration = count * unit;
+      } else if (Take(sc, "ends")) {
+        if (dates.end || task.milestone) LineError(number, "Repeated or invalid task end");
+        if (!Take(sc, "at")) Take(sc, "on");
+        dates.end = UmlDate(sc, number);
+      } else if (Take(sc, "is")) {
+        const auto percent = Number(sc.Word(), number);
+        if (percent > 100 || task.progress >= 0 || !sc.Eat("%") || !Take(sc, "completed"))
+          LineError(number, "Expected a completion percentage from 0 to 100");
+        task.progress = percent;
+        task.done = percent == 100;
+        task.active = percent > 0 && !task.done;
+      } else {
+        const bool milestone = Take(sc, "happens");
+        if (!milestone && !Take(sc, "starts")) LineError(number, "Expected a task constraint");
+        if (milestone) {
+          if (timing.duration >= 0 || dates.end) LineError(number, "A milestone cannot have a duration");
+          task.milestone = true;
+        }
+        if (!Take(sc, "at") && !Take(sc, "on")) Take(sc, "after");
+        if (dates.start) LineError(number, "Conflicting start dates");
+        if (sc.Peek() == '[') {
+          auto parent = TaskName(sc, number);
+          bool atStart = false;
+          if (sc.Eat("'s")) {
+            atStart = Take(sc, "start");
+            if (!atStart && !Take(sc, "end")) LineError(number, "Expected a task start or end");
+          }
+          Depend(timing, std::move(parent), atStart, number);
+        } else {
+          if (!timing.after.empty()) LineError(number, "Conflicting task start constraints");
+          dates.start = UmlDate(sc, number);
+        }
+      }
+    } while (Take(sc, "and"));
+    if (inserted) {
+      const auto text = Trim(line.text.substr(begin, sc.i - begin));
+      task.range = {line.range.begin + begin, line.range.begin + begin + text.size()};
+    }
+  }
+
+  void Finish() {
+    if (!origin_) {
+      for (const auto& dates : constraints_) {
+        if (dates.start && !dates.start->relative) {
+          origin_ = dates.start->day;
+          break;
+        }
+      }
+    }
+    if (!origin_) {
+      for (size_t i = 0; i < constraints_.size(); ++i) {
+        const auto& end = constraints_[i].end;
+        if (end && !end->relative) {
+          origin_ = end->day + 1 - std::max(1, timing_[i].duration);
+          break;
+        }
+      }
+    }
+    schedule_.relative = !origin_;
+    const int base = origin_.value_or(0);
+    const auto day = [base](DateSpec date) { return date.day + (date.relative ? base : 0); };
+    for (size_t i = 0; i < timing_.size(); ++i) {
+      auto& task = schedule_.tasks[i];
+      auto& timing = timing_[i];
+      const auto& dates = constraints_[i];
+      graph_.current = task.range;
+      task.start = dates.start ? day(*dates.start) : base;
+      if (task.milestone) {
+        timing.duration = 0;
+      } else if (dates.end) {
+        // PlantUML includes the last day. The renderer uses half-open intervals.
+        task.finish = day(*dates.end) + 1;
+        if (!dates.start && timing.after.empty() && timing.duration > 0)
+          task.start = task.finish - timing.duration;
+      } else if (timing.duration < 0) {
+        timing.duration = 1;
+      }
+    }
+    Resolve(schedule_, timing_, graph_);
+    for (size_t i = 0; i < timing_.size(); ++i) {
+      const auto& task = schedule_.tasks[i];
+      const auto& dates = constraints_[i];
+      if (task.start < (schedule_.relative ? 0 : Day("0001-01-01", 0)) ||
+          (dates.end && task.finish != day(*dates.end) + 1))
+        LineError(timing_[i].line, "Inconsistent task dates or duration");
+    }
+  }
+
+  Graph& graph_;
+  Schedule& schedule_;
+  std::map<std::string, size_t> ids_;
+  std::vector<Timing> timing_;
+  std::vector<Constraints> constraints_;
+  std::optional<int> origin_;
+  size_t links_ = 0;
+};
+
 }  // namespace
 
 void ParseGantt(const std::vector<SourceLine>& lines, Model& model) {
+  if (model.language == DiagramLanguage::PlantUml) {
+    UmlSchedule(model).Read(lines);
+    return;
+  }
   if (!AfterFirstWord(lines.front().text).empty()) LineError(lines.front().number, "Invalid Gantt header");
   auto& schedule = model.schedule;
   const auto& limits = model.graph.limits;

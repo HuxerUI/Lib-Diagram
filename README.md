@@ -166,8 +166,8 @@ Use the constructor that matches the data your application already owns.
 `Diagram(source)`, `ParseDiagram(source)` and `DiagramCache::Parse(source)` recognize a PlantUML start
 directive after leading whitespace, a UTF-8 BOM or full-line comments. Other inputs use Mermaid.
 For a known language, use `ParseMermaid` or `ParsePlantUml` to override detection. Explicit PlantUML
-input can omit the `@startuml` and `@enduml` delimiters. Keep the mind map delimiters to identify that
-grammar. Each call accepts one diagram.
+input can omit the `@startuml` and `@enduml` delimiters. Keep the mind map and Gantt delimiters to identify
+those grammars. Each call accepts one diagram.
 
 ```cpp
 auto document = ParseDiagram(source);
@@ -197,6 +197,7 @@ theme, interaction and export APIs as Mermaid. No Java runtime, Graphviz install
 | [Mind map](https://plantuml.com/en/mindmap-diagram) | Repeated level markers, signed branches, side switches, topic colors and multiline labels |
 | [Activity](https://plantuml.com/en/activity-diagram-beta) | Actions, decisions, switch cases, loops, break, parallel branches, partitions, notes and swimlanes |
 | [Component](https://plantuml.com/en/component-diagram) | Nested components, ports, interfaces, databases, groups, associations, dependencies and side notes |
+| [Gantt](https://plantuml.com/en/gantt-diagram) | Project dates, sections, task aliases, durations, dependencies, completion percentages and milestones |
 
 ```text
 @startuml
@@ -311,6 +312,24 @@ App ..> API
 API -- Requests
 Records --> Store
 @enduml
+```
+
+Wrap project schedules in `@startgantt` and `@endgantt`. Use `Project starts YYYY-MM-DD` to set the
+calendar origin, or omit dates for a relative `D+0` axis. A week is seven calendar days. An explicit
+`ends` date includes the last day. Task IDs default to the bracketed name unless an alias is supplied.
+A task with a start and no end or duration spans one day. Use `then` to chain tasks or name a predecessor
+with `starts at [ID]'s start` or `starts at [ID]'s end`. Working calendars and resource assignments
+are outside this subset.
+
+```text
+@startgantt
+Project starts 2026-03-02
+-- Prepare --
+[Import titles] as [Import] requires 1 week and is 60% completed
+-- Launch --
+[Verify search] as [Test] starts at [Import]'s end and lasts 3 days
+[Go live] happens at [Test]'s end
+@endgantt
 ```
 
 Use `title`, `header`, `footer` and `legend` blocks for captions. Close a block with

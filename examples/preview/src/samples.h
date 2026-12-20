@@ -321,6 +321,17 @@ App --> API : HTTPS
 API -- Requests
 Records --> DB
 @enduml)"},
+    PlantSample{8, R"(@startgantt
+title Digital library launch
+Project starts 2026-03-02
+-- Prepare --
+[Catalog audit] as [Audit] lasts 4 days and is 100% completed
+[Import titles] as [Import] starts at [Audit]'s end and requires 1 week
+[Import] is 60% completed
+-- Launch --
+[Verify search] as [Test] starts at [Import]'s end and lasts 3 days
+[Go live] happens at [Test]'s end
+@endgantt)"},
 };
 
 } // namespace preview

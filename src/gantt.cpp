@@ -41,7 +41,9 @@ void Builder::DrawGantt(const Schedule& schedule) {
     rows.push_back(rows.back() + std::max(size.height, sectionHeight) + em + options.edge_spacing * .5F);
   }
 
-  const auto tick = [&](int offset) { return DateLabel(first + offset, schedule.axis); };
+  const auto tick = [&](int offset) {
+    return schedule.relative ? "D+" + std::to_string(first + offset) : DateLabel(first + offset, schedule.axis);
+  };
   const float tickWidth = Measure(tick(0)).width + em;
   const float left = sectionWidth + label + 2 * em + tickWidth / 2;
   const int span = last - first;
@@ -98,7 +100,12 @@ void Builder::DrawGantt(const Schedule& schedule) {
       const float h = line_height + em * .4F;
       bounds = {x(task.start), y - h / 2, w, h};
       RectBox(bounds, MixColor(palette.node_fill, color, .35F), {}, std::min(w * .25F, em * .32F), 0);
-      const auto duration = std::to_string(task.finish - task.start) + "d";
+      if (task.progress > 0) {
+        const float completed = w * static_cast<float>(task.progress) / 100.F;
+        RectBox({bounds.x, bounds.y + h - em * .22F, completed, em * .22F}, color, {}, 0, 0);
+      }
+      const auto duration = task.progress >= 0 ? std::to_string(task.progress) + "%"
+                                               : std::to_string(task.finish - task.start) + "d";
       if (Measure(duration, true).width + em <= w) Text(duration, Center(bounds), palette.text, true);
       if (task.critical && (task.done || task.active)) {
         const int state = task.done ? 1 : 2;

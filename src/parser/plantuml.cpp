@@ -251,7 +251,8 @@ bool HasPlantUmlHeader(string_view source) {
 void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model) {
   SourceLine header{}, style{};
   size_t styleDepth = 0;
-  bool closed = false, note = false, mindmap = false, members = false;
+  bool closed = false, note = false, members = false;
+  string_view endDirective;
   Caption* block = nullptr;
   std::string terminator;
   ReadLines(model.source, [&](const SourceLine& line) {
@@ -299,12 +300,12 @@ void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model) {
     } else if (note && !word.starts_with('@')) {
       lines.push_back(line);
       note = line.text != "end note";
-    } else if (word == "@startuml" || word == "@startmindmap") {
+    } else if (word == "@startuml" || word == "@startmindmap" || word == "@startgantt") {
       if (header.number || !lines.empty()) Reject(line, DiagramErrorCode::InvalidSyntax, "Unexpected diagram start");
-      mindmap = word == "@startmindmap";
+      endDirective = word == "@startgantt" ? "@endgantt" : word == "@startmindmap" ? "@endmindmap" : "@enduml";
       header = line;
-    } else if (line.text == "@enduml" || line.text == "@endmindmap") {
-      if (!header.number || mindmap != (line.text == "@endmindmap"))
+    } else if (line.text == "@enduml" || line.text == "@endmindmap" || line.text == "@endgantt") {
+      if (line.text != endDirective)
         Reject(line, DiagramErrorCode::InvalidSyntax, "Mismatched PlantUML terminator");
       closed = true;
     } else if (word.starts_with('@')) {
@@ -334,10 +335,15 @@ void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model) {
   if (block) throw DiagramDiagnostic{DiagramErrorCode::InvalidSyntax, DiagramDiagnosticSeverity::Error,
                                      block->range, "Unclosed " + terminator};
   if (header.number && !closed)
-    Reject(header, DiagramErrorCode::InvalidSyntax, mindmap ? "Missing @endmindmap" : "Missing @enduml");
+    throw DiagramDiagnostic{DiagramErrorCode::InvalidSyntax, DiagramDiagnosticSeverity::Error,
+                            header.range, "Missing " + std::string(endDirective)};
   if (lines.empty()) Reject(header, DiagramErrorCode::EmptyDiagram, "Empty PlantUML diagram");
-  model.kind = mindmap ? DiagramType::MindMap : Family(lines);
-  if (model.kind == DiagramType::MindMap)
+  model.kind = endDirective == "@endgantt" ? DiagramType::Gantt
+             : endDirective == "@endmindmap" ? DiagramType::MindMap
+                                             : Family(lines);
+  if (model.kind == DiagramType::Gantt)
+    ParseGantt(lines, model);
+  else if (model.kind == DiagramType::MindMap)
     ParseMindMap(lines, model);
   else if (model.kind == DiagramType::Sequence)
     ParseSequence(lines, model);

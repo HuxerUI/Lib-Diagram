@@ -811,6 +811,49 @@ void Architecture() {
   Render("architecture\nservice a\nservice b\nservice c\na:R --> L:b\na:R --> L:c\nc:T --> B:a");
 }
 
+void PlantGantt() {
+  const auto demo = Render(preview::kPlantSamples[8].source);
+  Check(demo.Document().Type() == DiagramType::Gantt && demo.Document().Language() == DiagramLanguage::PlantUml,
+        "PlantUML Gantt detection");
+  Check(Find(demo, "section:0").label == "Prepare" && Find(demo, "Import").label == "Import titles",
+        "Gantt sections and task aliases");
+  const auto live = Find(demo, "Go live");
+  const auto hit = demo.HitTest(Middle(live.bounds));
+  Check(hit && hit->kind == DiagramElementKind::Milestone && hit->id == live.id, "Gantt milestone hit");
+  for (auto token : {"Digital library launch", "100%", "60%", "2026-03-02", "2026-03-16"})
+    Check(demo.ToSvg().find(token) != std::string::npos, token);
+  const std::string source = "@startgantt\r\nProject starts the 2024/02/28\r\n"
+                             "[Follow] requires 2 days\r\n[Follow] starts at [X]'s end\r\n"
+                             "[Review] as [X] starts D+0 and ends 2024-02-29\r\n"
+                             "[Parallel] starts at [X]'s start and lasts 1 day\r\n"
+                             "[Cutover] happens 2024-03-01\r\n@endgantt";
+  const auto leap = Render(source);
+  const auto& tasks = huxerui::diagram::detail::DocumentAccess::Get(leap.Document()).schedule.tasks;
+  Check(tasks[1].finish - tasks[1].start == 2 && tasks[0].start == tasks[1].finish &&
+            tasks[2].start == tasks[1].start && tasks[3].start == tasks[0].start,
+        "Inclusive dates, leap day, forward references and start anchors");
+  const auto range = Find(leap, "X").source_range;
+  Check(source.substr(range.begin, range.end - range.begin) == "[Review] as [X] starts D+0 and ends 2024-02-29",
+        "Original Gantt declaration range");
+  const auto relative = Render("@startgantt\n[A] requires 1 week then [B] lasts 2 days\n"
+                               "[Done] happens at [B]'s end\n@endgantt");
+  const auto& plan = huxerui::diagram::detail::DocumentAccess::Get(relative.Document()).schedule;
+  Check(plan.relative && plan.tasks[1].start == 7 && plan.tasks[2].start == 9 &&
+            relative.ToSvg().find("D+9") != std::string::npos, "Relative project and task chaining");
+  Render("@startgantt\n[A] lasts 1 day and ends 2024-02-29\n@endgantt");
+  PlantError("@startgantt\n[A] lasts 2 days\n@enduml");
+  PlantError("@startgantt\n[A] starts 2025-02-29\n@endgantt");
+  PlantError("@startgantt\n[A] lasts 0 days\n@endgantt");
+  PlantError("@startgantt\n[A] is 101% completed\n@endgantt");
+  PlantError("@startgantt\n[A] starts at [Missing]'s end\n@endgantt");
+  PlantError("@startgantt\n[A] starts at [B]'s end\n[B] starts at [A]'s end\n@endgantt");
+  PlantError("@startgantt\n[A] starts D+2 and ends D+1\n@endgantt");
+  PlantError("@startgantt\n[A] lasts 1 day then [B] lasts 1 day\n@endgantt", DiagramErrorCode::LimitExceeded,
+             {.max_nodes = 1});
+  PlantError("@startgantt\n[A] lasts 1 day then [B] lasts 1 day then [C] lasts 1 day\n@endgantt",
+             DiagramErrorCode::LimitExceeded, {.max_edges = 1});
+}
+
 void Gantt() {
   const auto source = preview::kSamples[8];
   const auto chart = Render(source);
@@ -1421,10 +1464,15 @@ void Preview() {
   ui.Find(UiSelector::Text("Mermaid")).Tap();
   ui.Pump();
   Check(ui.Find(UiSelector::Text("sequenceDiagram")).Exists(), "Fallback for PlantUML-only samples");
+  samples.Tap();
+  ui.Pump();
+  ui.Find(UiSelector::Text("Gantt")).Tap();
+  ui.Pump();
   languages.Tap();
   ui.Pump();
   ui.Find(UiSelector::Text("PlantUML")).Tap();
   ui.Pump();
+  Check(ui.Find(UiSelector::Text("@startgantt")).Exists(), "Keep Gantt when switching to PlantUML");
   samples.Tap();
   ui.Pump();
   ui.Find(UiSelector::Text("Use case")).Tap();
@@ -1612,6 +1660,7 @@ int main() {
   run("PlantUML mind maps", PlantMindMaps);
   run("Mind maps", MindMaps);
   run("Architecture", Architecture);
+  run("PlantUML Gantt", PlantGantt);
   run("Gantt", Gantt);
   run("Requirements", Requirements);
   run("Swimlanes", Swimlanes);
