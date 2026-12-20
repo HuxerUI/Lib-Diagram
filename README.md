@@ -231,7 +231,8 @@ and cases with `usecase`. Nest `rectangle` and `package` to group cases within a
 Use `Renew ..> Check : <<include>>` for a required step or `Reminder ..> Renew : <<extend>>`
 for an optional extension.
 
-Use `entity` for Information Engineering diagrams. An asterisk means a mandatory field.
+An `entity` declaration with fields or crow's foot relationships selects an Information Engineering
+diagram. A fieldless `entity` in a message exchange is a sequence participant. An asterisk means a mandatory field.
 Use an explicit stereotype such as `<<PK>>` for a primary key. A line containing `--` separates
 identifier fields from other fields. Relationship labels are optional.
 
@@ -300,12 +301,14 @@ API -- Loans
 
 Use `title`, `header`, `footer` and `legend` blocks for captions. Close a block with
 `end title`, `end header`, `end footer` or `endlegend`. The first three also accept inline text.
-Add a fill such as `#LightBlue` or `#dbeafe` to a declaration. State, use case and component links accept
+Add a fill such as `#LightBlue`, `#AliceBlue`, `#SteelBlue` or `#dbeafe` to a declaration.
+Named colors are case-insensitive. State, use case and component links accept
 `-up->`, `-down->`, `-left->`, `-right->` and their single-letter forms as layout hints.
 The first directional link in a scope selects its ranking axis.
 
 Use one statement per line. Full-line apostrophe comments and standalone `/' ... '/` comment blocks
-are skipped. Single-line `skinparam` settings generate warnings. Preprocessor commands
+are skipped. Single-line and balanced block `skinparam` settings each produce one warning covering
+the entire setting. Native styles still apply. An unclosed block is an error. Preprocessor commands
 including `!include`, `!includeurl` and macros are rejected. The parser never loads files or URLs.
 Full PlantUML styling, sprites and standard libraries are outside the supported subset.
 

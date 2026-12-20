@@ -244,7 +244,8 @@ void ParseSequence(const std::vector<SourceLine>& lines, Model& d) {
       continue;
     }
     if (word == "participant" || word == "actor" ||
-        (uml && (word == "database" || word == "boundary" || word == "control" || word == "collections"))) {
+        (uml && (word == "database" || word == "boundary" || word == "control" || word == "collections" ||
+                 word == "entity"))) {
       if (uml) {
         Scanner sc{rest};
         const auto name = UmlDeclaration(sc, line.number);

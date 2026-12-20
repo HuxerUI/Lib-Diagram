@@ -54,7 +54,7 @@ std::string LinkSyntax(string_view text) {
 
 DiagramType Family(const std::vector<SourceLine>& lines) {
   bool sequence = false, relation = false, actor = false;
-  bool interfaceDecl = false, boundary = false;
+  bool interfaceDecl = false, boundary = false, entity = false;
   bool note = false;
   for (const auto& line : lines) {
     const auto word = FirstWord(line.text);
@@ -82,7 +82,12 @@ DiagramType Family(const std::vector<SourceLine>& lines) {
     if (word == "participant" || word == "autonumber" || word == "box" || word == "boundary" ||
         word == "control" || word == "collections") return DiagramType::Sequence;
     if (word == "database") sequence = true;
-    if (word == "entity") return DiagramType::EntityRelationship;
+    // An entity without fields may be a lifeline. Look for a message or a cardinality first.
+    if (word == "entity") {
+      if (line.text.ends_with('{') || line.text.ends_with('}')) return DiagramType::EntityRelationship;
+      entity = true;
+      continue;
+    }
     if (word == "usecase" || line.text.starts_with(':') || line.text.starts_with('('))
       return DiagramType::UseCase;
     const auto statement = LinkSyntax(line.text);
@@ -106,6 +111,7 @@ DiagramType Family(const std::vector<SourceLine>& lines) {
     if (statement.find("->") != string_view::npos || statement.find("<-") != string_view::npos)
       sequence = true;
   }
+  if (entity && !sequence && !actor) return DiagramType::EntityRelationship;
   if (interfaceDecl) return DiagramType::Class;
   if (boundary) return DiagramType::UseCase;
   if (relation) return actor ? DiagramType::UseCase : DiagramType::Class;
@@ -175,7 +181,20 @@ std::optional<Color> UmlColor(Scanner& sc, int number) {
       {"lightblue", "#add8e6"}, {"lightgreen", "#90ee90"}, {"lightyellow", "#ffffe0"},
       {"lightgray", "#d3d3d3"}, {"lightgrey", "#d3d3d3"}, {"pink", "#ffc0cb"}, {"orange", "#ffa500"},
       {"yellow", "#ffff00"}, {"cyan", "#00ffff"}, {"purple", "#800080"}, {"gray", "#808080"},
-      {"skyblue", "#87ceeb"}, {"palegreen", "#98fb98"}, {"lavender", "#e6e6fa"}, {"wheat", "#f5deb3"}};
+      {"skyblue", "#87ceeb"}, {"palegreen", "#98fb98"}, {"lavender", "#e6e6fa"}, {"wheat", "#f5deb3"},
+      {"aliceblue", "#f0f8ff"}, {"aqua", "#00ffff"}, {"aquamarine", "#7fffd4"}, {"azure", "#f0ffff"},
+      {"beige", "#f5f5dc"}, {"bisque", "#ffe4c4"}, {"brown", "#a52a2a"}, {"coral", "#ff7f50"},
+      {"cornflowerblue", "#6495ed"}, {"crimson", "#dc143c"}, {"darkblue", "#00008b"}, {"darkgray", "#a9a9a9"},
+      {"darkgrey", "#a9a9a9"}, {"darkgreen", "#006400"}, {"darkorange", "#ff8c00"}, {"darkred", "#8b0000"},
+      {"gold", "#ffd700"}, {"grey", "#808080"}, {"honeydew", "#f0fff0"}, {"indigo", "#4b0082"},
+      {"ivory", "#fffff0"}, {"khaki", "#f0e68c"}, {"lightcoral", "#f08080"}, {"lightcyan", "#e0ffff"},
+      {"lightpink", "#ffb6c1"}, {"lightsalmon", "#ffa07a"}, {"lightskyblue", "#87cefa"}, {"lime", "#00ff00"},
+      {"linen", "#faf0e6"}, {"magenta", "#ff00ff"}, {"maroon", "#800000"}, {"mintcream", "#f5fffa"},
+      {"mistyrose", "#ffe4e1"}, {"navy", "#000080"}, {"olive", "#808000"}, {"orchid", "#da70d6"},
+      {"paleturquoise", "#afeeee"}, {"peachpuff", "#ffdab9"}, {"plum", "#dda0dd"}, {"royalblue", "#4169e1"},
+      {"salmon", "#fa8072"}, {"seagreen", "#2e8b57"}, {"silver", "#c0c0c0"}, {"snow", "#fffafa"},
+      {"steelblue", "#4682b4"}, {"tan", "#d2b48c"}, {"teal", "#008080"}, {"thistle", "#d8bfd8"},
+      {"tomato", "#ff6347"}, {"turquoise", "#40e0d0"}, {"violet", "#ee82ee"}, {"whitesmoke", "#f5f5f5"}};
   const auto it = names.find(name);
   if (it == names.end()) LineError(number, "Expected a hex or supported named color");
   return ParseColor(it->second);
@@ -224,7 +243,8 @@ bool HasPlantUmlHeader(string_view source) {
 }
 
 void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model) {
-  SourceLine header{};
+  SourceLine header{}, style{};
+  size_t styleDepth = 0;
   bool closed = false, note = false, mindmap = false, members = false;
   Caption* block = nullptr;
   std::string terminator;
@@ -233,6 +253,31 @@ void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model) {
     if (closed) Reject(line, DiagramErrorCode::InvalidSyntax, "Expected a single PlantUML diagram");
     if (word.starts_with('!'))
       Reject(line, DiagramErrorCode::UnsupportedFeature, "PlantUML preprocessing is disabled");
+    if (styleDepth || (!block && !members && !note && word == "skinparam")) {
+      if (word.starts_with('@')) Reject(style, DiagramErrorCode::InvalidSyntax, "Unclosed skinparam block");
+      if (!styleDepth) style = line;
+      bool quoted = false;
+      for (size_t i = 0; i < line.text.size(); ++i) {
+        const auto ch = line.text[i];
+        if (quoted && ch == '\\' && i + 1 < line.text.size()) {
+          ++i;
+        } else if (ch == '"') {
+          quoted = !quoted;
+        } else if (!quoted && ch == '{') {
+          CheckLimit(++styleDepth > model.graph.limits.max_nesting, line.range);
+        } else if (!quoted && ch == '}') {
+          if (!styleDepth) Reject(line, DiagramErrorCode::InvalidSyntax, "Unexpected end of skinparam");
+          if (!--styleDepth && !Trim(line.text.substr(i + 1)).empty())
+            Reject(line, DiagramErrorCode::InvalidSyntax, "Unexpected text after skinparam");
+        }
+      }
+      if (!styleDepth) {
+        style.range.end = line.range.end;
+        model.diagnostics.push_back({DiagramErrorCode::UnsupportedFeature, DiagramDiagnosticSeverity::Warning,
+                                     style.range, "Ignored skinparam setting, using native diagram styles"});
+      }
+      return true;
+    }
     if (block && !word.starts_with('@')) {
       if (line.text == "end " + terminator || line.text == "end" + terminator) {
         block->range.end = line.range.end;
@@ -271,9 +316,6 @@ void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model) {
       }
     } else if (line.text == "left to right direction" || line.text == "top to bottom direction") {
       model.graph.vertical = word == "top";
-    } else if (word == "skinparam" && !line.text.ends_with('{')) {
-      model.diagnostics.push_back({DiagramErrorCode::UnsupportedFeature, DiagramDiagnosticSeverity::Warning,
-                                   line.range, "PlantUML presentation directive ignored"});
     } else {
       note = word == "note" && line.text.find(':') == string_view::npos;
       members = line.text.ends_with('{') && (word == "entity" || word == "class" || word == "abstract" ||
@@ -282,6 +324,7 @@ void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model) {
     }
     return true;
   });
+  if (styleDepth) Reject(style, DiagramErrorCode::InvalidSyntax, "Unclosed skinparam block");
   if (block) throw DiagramDiagnostic{DiagramErrorCode::InvalidSyntax, DiagramDiagnosticSeverity::Error,
                                      block->range, "Unclosed " + terminator};
   if (header.number && !closed)

@@ -188,6 +188,27 @@ void PlantError(std::string_view source, DiagramErrorCode code = DiagramErrorCod
         "Unexpected PlantUML diagnostic for " + std::string(source));
 }
 
+void PlantCompatibility() {
+  const std::string style = "skinparam class {\r\n  BackgroundColor #Snow\r\n  FontName \"A}B\"\r\n}";
+  const auto layout = Render("@startuml\r\n" + style + "\r\nclass Document #aLiCeBlUe\r\n@enduml");
+  const auto& doc = layout.Document();
+  const auto issues = doc.Diagnostics();
+  Check(issues.size() == 1 && issues[0].severity == DiagramDiagnosticSeverity::Warning &&
+            doc.Source().substr(issues[0].range.begin, issues[0].range.end - issues[0].range.begin) == style,
+        "A skipped style has a single diagnostic spanning the full block");
+  Check(layout.ToSvg().find("rgb(240,248,255)") != std::string::npos, "Case-insensitive named color");
+  for (auto body : {"entity Item\nactor User\nUser -> Item : select", "actor User\nentity Item\nUser -> Item",
+                    "entity Item\nUser -> Item : database ||--o{ table"})
+    Check(Render(std::string("@startuml\n") + body + "\n@enduml").Document().Type() == DiagramType::Sequence,
+          "Entity participant inferred from surrounding messages");
+  Check(Render("@startuml\nentity A\nentity B\nA ||--o{ B\n@enduml").Document().Type() ==
+            DiagramType::EntityRelationship, "Fieldless entities with cardinality");
+  Render("@startuml\nskinparam shadowing false\nskinparam class { BackgroundColor Red }\nclass A\n@enduml");
+  PlantError("@startuml\nskinparam node {\nclass A\n@enduml");
+  PlantError("skinparam class {\n!include remote\n}\nclass A", DiagramErrorCode::UnsupportedFeature);
+  PlantError("skinparam A {\nB {\n}\n}\nclass A", DiagramErrorCode::LimitExceeded, {.max_nesting = 1});
+}
+
 void PlantSyntax() {
   auto seq = Render("@startuml\nheader Library\ntitle Search\nbox Services #LightBlue\nboundary UI\n"
                     "control API\ncollections Cache\ndatabase DB #ffeecc\nend box\nUI -> API ++ : find\n"
@@ -1489,6 +1510,7 @@ int main() {
   run("Languages", Languages);
   run("Flowcharts", Flowcharts);
   run("Sequences", Sequences);
+  run("PlantUML compatibility", PlantCompatibility);
   run("PlantUML syntax", PlantSyntax);
   run("PlantUML sequences", PlantSequences);
   run("Classes", Classes);

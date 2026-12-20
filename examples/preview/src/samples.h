@@ -219,7 +219,7 @@ class Book {
 }
 Catalog "1" o-- "*" Book : lists
 hide empty members
-class Ebook extends Book #Lavender
+class Ebook extends Book #AliceBlue
 Ebook : +pages : int
 @enduml)"},
     PlantSample{3, R"(@startuml
