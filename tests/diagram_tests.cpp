@@ -322,6 +322,25 @@ void UseCases() {
   Check(Find(plain, "edge:0").label == "manages", "Association label");
 }
 
+void MindMaps() {
+  const std::string source = "mindmap\r\n  root((图书馆))\r\n    a[读者]\r\n      借书\r\n    b(馆员)\r\n      借书";
+  const auto layout = Render(source);
+  Check(layout.Document().Type() == DiagramType::MindMap, "Mind map type");
+  const auto root = Find(layout, "root"), a = Find(layout, "a"), b = Find(layout, "b");
+  Check(root.bounds.width == root.bounds.height && a.bounds.x < root.bounds.x && root.bounds.x < b.bounds.x,
+        "Circle and balanced branches");
+  const auto first = Find(layout, "topic:2"), last = Find(layout, "topic:4");
+  Check(first.label == last.label && first.source_range.begin == source.find("借书") &&
+            last.source_range.begin == source.rfind("借书"), "Repeated label ranges");
+  const auto hit = layout.HitTest(Middle(last.bounds));
+  Check(hit && hit->id == last.id, "Mind map hit");
+  Check(layout.ToSvg() == Render(source).ToSvg(), "Stable branch order");
+  auto chain = Render("mindmap\nRoot\n\tChild\n\t\tLeaf\n\t\tOther\n\t\tA long unbroken topic name");
+  auto leaf = Find(chain, "topic:2").bounds;
+  Check(leaf.y + leaf.height <= Find(chain, "topic:3").bounds.y, "Mind map sibling spacing");
+  Render("mindmap\nOnly one");
+}
+
 void Diagnostics() {
   auto fails = [](std::string_view input, DiagramErrorCode code, DiagramParseOptions opts = {}) {
     const auto doc = ParseMermaid(input, opts);
@@ -337,6 +356,11 @@ void Diagnostics() {
   fails("usecase\nsystemBoundary X\nsystemBoundary Y", DiagramErrorCode::InvalidSyntax);
   fails("usecase\nA -->", DiagramErrorCode::InvalidSyntax);
   fails("usecase\nA -- B\nA -- C", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
+  fails("mindmap\nA\nB", DiagramErrorCode::InvalidSyntax);
+  fails("mindmap\nid((name)", DiagramErrorCode::InvalidSyntax);
+  fails("mindmap\na(X)\n  a(Y)", DiagramErrorCode::InvalidSyntax);
+  fails("mindmap\nA\n B\n  C", DiagramErrorCode::LimitExceeded, {.max_nesting = 1});
+  fails("mindmap\nA\n B\n C", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
   fails("stateDiagram\nstate A {\n--\nB\n}", DiagramErrorCode::InvalidSyntax);
   fails("stateDiagram\nA\n--\nB", DiagramErrorCode::InvalidSyntax);
   fails("stateDiagram\nstate A {\nB", DiagramErrorCode::InvalidSyntax);
@@ -523,6 +547,11 @@ void Preview() {
   Check(ui.Find(UiSelector::Text("usecase")).Exists(), "Switch to use case");
   samples.Tap();
   ui.Pump();
+  ui.Find(UiSelector::Text("Mind map")).Tap();
+  ui.Pump();
+  Check(ui.Find(UiSelector::Text("mindmap")).Exists(), "Switch to mind map");
+  samples.Tap();
+  ui.Pump();
   ui.Find(UiSelector::Text("Flowchart")).Tap();
   ui.Pump();
   const auto before = ui.CaptureSnapshot();
@@ -659,6 +688,7 @@ int main() {
   run("States", States);
   run("Entities", Entities);
   run("Use cases", UseCases);
+  run("Mind maps", MindMaps);
   run("Diagnostics", Diagnostics);
   run("CacheAndExport", CacheAndExport);
   run("ViewInteractions", ViewInteractions);

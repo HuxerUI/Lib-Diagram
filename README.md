@@ -98,6 +98,7 @@ Use the constructor that matches the data your application already owns.
 | State | `stateDiagram`, `stateDiagram-v2` | Initial and final states, labeled transitions, aliases, nested composite states, direction, choices, forks, joins, concurrent regions and side notes |
 | Entity-relationship | `erDiagram` | Entity aliases, typed attributes, key constraints, comments, cardinalities, identifying and non-identifying relationships |
 | Use case | `usecase`, `usecase-beta` | Actors, elliptical and rectangular cases, system boundaries, associations, inclusion, extension and generalization |
+| Mind map | `mindmap` | Indented topics, plain labels, rectangles, rounded boxes, circles and balanced branches |
 
 | Sequence diagram | Class diagram |
 | --- | --- |
@@ -150,7 +151,7 @@ The renderer mirrors the markers for the two endpoints and supports `direction L
 | --- | --- |
 | ![Review decision](docs/state.svg) | ![Customers and orders](docs/er.svg) |
 
-### Use cases
+### Use cases and mind maps
 
 A [use case diagram](https://mermaid.js.org/syntax/usecase.html) accepts forward references. Declare actors
 and cases inside or outside a single level of system boundaries. Write relationships outside the boundaries.
@@ -168,7 +169,24 @@ usecase
   Renew ..> : include Check
 ```
 
-![Loan permissions](docs/usecase.svg)
+A [mind map](https://mermaid.js.org/syntax/mindmap.html) has one root. Indent children further than their
+parent. One tab advances to the next four-column stop. Plain labels may repeat. Explicit topic IDs must be
+unique. The renderer balances branch heights on the two sides of the root.
+
+```mermaid
+mindmap
+  root((Library))
+    readers(Readers)
+      Find books
+      Renew loan
+    staff[Librarians]
+      Issue book
+      Return book
+```
+
+| Use case | Mind map |
+| --- | --- |
+| ![Loan permissions](docs/usecase.svg) | ![Library functions](docs/mindmap.svg) |
 
 ### Syntax boundaries
 
@@ -199,6 +217,7 @@ statement using a half-open range of UTF-8 byte offsets. Copy the element or ran
 callback. Simple states and pseudostates use `DiagramElementKind::State`, while composites use `Group`.
 ER headers use `Entity`. Selecting an `Attribute` row returns its own source range and an ID such as
 `ORDER.customer_id`. Transitions and relationships use `Edge`. Use case diagrams report `Actor`, `UseCase` and `Group`.
+Mind map topics use `Node`, and each branch points to the source range of its child.
 
 The [preview](examples/preview/src/preview.cpp) uses these offsets to highlight the source line.
 

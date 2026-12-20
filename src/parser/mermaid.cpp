@@ -1123,6 +1123,9 @@ void Parse(Model& d) {
     } else if (type == "usecase" || type == "usecase-beta") {
       d.kind = DiagramType::UseCase;
       ParseUseCase(lines, d);
+    } else if (type == "mindmap") {
+      d.kind = DiagramType::MindMap;
+      ParseMindMap(lines, d);
     } else
       throw DiagramDiagnostic{DiagramErrorCode::UnsupportedDiagram, DiagramDiagnosticSeverity::Error,
                               lines.front().range, "Unsupported diagram type"};

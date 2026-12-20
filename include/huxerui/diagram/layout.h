@@ -89,7 +89,7 @@ struct DiagramSvgOptions {
 
 /// @brief Identifies the object returned by hit testing or a click callback.
 enum class DiagramElementKind {
-  /// A flowchart node.
+  /// A flowchart node or mind map topic.
   Node,
   /// A graph connector, state transition or relationship.
   Edge,

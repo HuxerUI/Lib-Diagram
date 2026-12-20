@@ -96,6 +96,7 @@ public:
   void DrawGraph(const Model& model);
   Color SeriesColor(std::size_t index) const;
   void DrawActor(Point head);
+  void DrawMindMap(const Graph& graph);
   void DrawSequence(const Sequence& seq);
 
   Scene& scene;

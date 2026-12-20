@@ -80,6 +80,8 @@ Result<DiagramLayout, DiagramDiagnostic> LayoutDiagram(const DiagramDocument& do
     detail::Builder builder(*scene, *measurer, options);
     if (document.Type() == DiagramType::Sequence)
       builder.DrawSequence(model.sequence);
+    else if (document.Type() == DiagramType::MindMap)
+      builder.DrawMindMap(model.graph);
     else
       builder.DrawGraph(model);
     builder.Finish();

@@ -33,7 +33,8 @@ enum class NodeShape {
   Bar,
   Entity,
   Actor,
-  UseCase
+  UseCase,
+  Plain
 };
 enum class LineStyle { Solid, Dotted, Thick, Invisible };
 enum class EdgeEnd { None, Arrow, Open, Triangle, Circle, Cross, ZeroOrOne, One, ZeroOrMany, OneOrMany };

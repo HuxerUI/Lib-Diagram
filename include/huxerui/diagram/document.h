@@ -26,7 +26,9 @@ enum class DiagramType {
   /// An entity-relationship diagram with attributes and cardinalities.
   EntityRelationship,
   /// A UML use case diagram with actors and optional system boundaries.
-  UseCase
+  UseCase,
+  /// A hierarchy of topics derived from relative indentation.
+  MindMap
 };
 
 /// @brief Machine-readable reason for a parser or layout diagnostic.
@@ -93,7 +95,7 @@ struct DiagramParseOptions {
   /// Maximum edge count after expanding grouped links. In sequence diagrams the limit
   /// applies independently to message and note rows, frames and activations.
   std::size_t max_edges = 512;
-  /// Maximum nesting depth of subgraphs, namespaces, composite states or sequence blocks.
+  /// Maximum depth of nested groups, sequence blocks or branches below a mind map root.
   std::size_t max_nesting = 16;
 
   bool operator==(const DiagramParseOptions&) const = default;
