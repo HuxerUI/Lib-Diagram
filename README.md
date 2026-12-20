@@ -5,7 +5,70 @@ Embed a native `Diagram` view, inspect elements by their source
 ranges, or export a complete diagram as SVG, PNG or JPEG. Parsing and automatic layout run in C++ and require
 no WebView, JavaScript diagram engine or external rendering service.
 
-![Document review workflow with approval and revision paths](docs/flowchart.svg)
+[Integration](#integration) · [Quick start](#quick-start) · [Supported diagrams](#supported-diagrams) · [Native view](#native-view) · [Layout and export](#layout-and-export)
+
+## Gallery
+
+Select a diagram to open the full-size SVG exported by Lib-Diagram.
+
+<table>
+  <tr valign="top">
+    <td align="center" width="50%">
+      <strong>Flowchart</strong><br>
+      <a href="docs/flowchart.svg"><img src="docs/flowchart.svg" alt="Document review workflow with approval and revision paths"></a>
+    </td>
+    <td align="center" width="50%">
+      <strong>Mind map</strong><br>
+      <a href="docs/mindmap.svg"><img src="docs/mindmap.svg" alt="Library services grouped by topic"></a>
+    </td>
+  </tr>
+  <tr valign="top">
+    <td align="center">
+      <strong>Swimlane</strong><br>
+      <a href="docs/swimlane.svg"><img src="docs/swimlane.svg" alt="Renewal handoffs between the reader, loan desk and catalog"></a>
+    </td>
+    <td align="center">
+      <strong>Gantt chart</strong><br>
+      <a href="docs/gantt.svg"><img src="docs/gantt.svg" alt="Library launch schedule with dependencies and a release milestone"></a>
+    </td>
+  </tr>
+  <tr valign="top">
+    <td align="center">
+      <strong>Architecture</strong><br>
+      <a href="docs/architecture.svg"><img src="docs/architecture.svg" alt="Library services and data stores"></a>
+    </td>
+    <td align="center">
+      <strong>Requirements</strong><br>
+      <a href="docs/requirement.svg"><img src="docs/requirement.svg" alt="Renewal rules, implementations and shared tests"></a>
+    </td>
+  </tr>
+  <tr valign="top">
+    <td align="center">
+      <strong>Sequence diagram</strong><br>
+      <a href="docs/sequence.svg"><img src="docs/sequence.svg" width="250" alt="Book search with alternative responses"></a>
+    </td>
+    <td align="center">
+      <strong>State diagram</strong><br>
+      <a href="docs/state.svg"><img src="docs/state.svg" width="200" alt="Review decision with approved and rejected states"></a>
+    </td>
+  </tr>
+  <tr valign="top">
+    <td align="center">
+      <strong>Class diagram</strong><br>
+      <a href="docs/class.svg"><img src="docs/class.svg" width="134" alt="Catalog, Book and Ebook classes"></a>
+    </td>
+    <td align="center">
+      <strong>ER diagram</strong><br>
+      <a href="docs/er.svg"><img src="docs/er.svg" width="170" alt="Customer and order entities with primary and foreign keys"></a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <strong>Use case diagram</strong><br>
+      <a href="docs/usecase.svg"><img src="docs/usecase.svg" alt="Library actions available to readers and librarians"></a>
+    </td>
+  </tr>
+</table>
 
 ## Integration
 
@@ -104,17 +167,13 @@ Use the constructor that matches the data your application already owns.
 | Requirement | `requirementDiagram` | Six requirement categories, external elements and seven traceability relationships |
 | Gantt | `gantt` | Sections, start and end dates, day and week durations, dependencies, task states and milestones |
 
-| Sequence diagram | Class diagram |
-| --- | --- |
-| ![Book search with alternative responses](docs/sequence.svg) | ![Catalog and book classes](docs/class.svg) |
-
 ### State diagrams
 
 In a [state diagram](https://mermaid.js.org/syntax/stateDiagram.html), `[*]` starts a transition at the initial
 state or ends one at the final state. Each composite state has its own pair of symbols. A transition may
 reference a composite before its declaration. Give each state a unique ID and keep transitions within one scope.
 
-```mermaid
+```text
 stateDiagram-v2
   [*] --> Active
   state Active {
@@ -137,7 +196,7 @@ An [ER diagram](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) ca
 in a relationship or with a block of attributes. Add `PK`, `FK` or `UK` after a field name. Multiple constraints
 use commas. A trailing quoted string adds a comment.
 
-```mermaid
+```text
 erDiagram
   CUSTOMER ||--o{ ORDER : places
   ORDER {
@@ -151,17 +210,13 @@ Read the marker at each end from the adjacent entity. A circle means zero, a bar
 foot means many. Use `--` for an identifying relationship and `..` for a non-identifying relationship.
 The renderer mirrors the markers for the two endpoints and supports `direction LR`, `RL`, `TB` and `BT`.
 
-| State diagram | Entity-relationship diagram |
-| --- | --- |
-| ![Review decision](docs/state.svg) | ![Customers and orders](docs/er.svg) |
-
 ### Use cases and mind maps
 
 A [use case diagram](https://mermaid.js.org/syntax/usecase.html) accepts forward references. Declare actors
 and cases inside or outside a single level of system boundaries. Write relationships outside the boundaries.
 Use `--` for an association and `--|>` for generalization toward a more general actor or case.
 
-```mermaid
+```text
 usecase
   direction LR
   actor Reader
@@ -177,7 +232,7 @@ A [mind map](https://mermaid.js.org/syntax/mindmap.html) has one root. Indent ch
 parent. One tab advances to the next four-column stop. Plain labels may repeat. Explicit topic IDs must be
 unique. The renderer balances branch heights on the two sides of the root.
 
-```mermaid
+```text
 mindmap
   root((Library))
     readers(Readers)
@@ -188,17 +243,13 @@ mindmap
       Return book
 ```
 
-| Use case | Mind map |
-| --- | --- |
-| ![Loan permissions](docs/usecase.svg) | ![Library functions](docs/mindmap.svg) |
-
 ### Architecture
 
 An [architecture diagram](https://mermaid.js.org/syntax/architecture.html) assigns services and junctions
 to optional groups. Use `L`, `R`, `T` and `B` for the left, right, top and bottom ports of each endpoint.
 Edges accept `--`, `-->`, `<--` or `<-->`. Built-in shapes cover `cloud`, `database`, `disk`, `internet` and `server`.
 
-```mermaid
+```text
 architecture
   group lib(cloud)[Library]
   service web(internet)[Readers]
@@ -208,8 +259,6 @@ architecture
   api:R --> L:books
 ```
 
-![Library services and data stores](docs/architecture.svg)
-
 ### Gantt charts
 
 A [Gantt chart](https://mermaid.js.org/syntax/gantt.html) schedules tasks in calendar days. Give the first
@@ -217,7 +266,7 @@ independent task an explicit start date in `YYYY-MM-DD` format. A duration alone
 task's end. Use `after` with one or more task IDs to start at the latest of their end dates. Tasks stay in
 source order on the chart. End dates are exclusive.
 
-```mermaid
+```text
 gantt
   title Library launch
   dateFormat YYYY-MM-DD
@@ -235,15 +284,13 @@ duration to `0d` to place it exactly at the start. Supported axis formats are `%
 `%m-%d`. The chart omits the current-day marker and accepts `todayMarker off`. Hours, time zones, excluded
 days and custom calendars are outside the supported grammar.
 
-![Library release schedule](docs/gantt.svg)
-
 ### Requirement diagrams
 
 A [requirement diagram](https://mermaid.js.org/syntax/requirementDiagram.html) connects requirements
 to their implementation and verification elements. Use declaration names as endpoints. The `id` field
 is a display value, independent of element identity.
 
-```mermaid
+```text
 requirementDiagram
   requirement Holds {
     id: "R-02"
@@ -263,15 +310,13 @@ Use one field per line. External elements accept `type` and `docref`. References
 Relationships accept `contains`, `copies`, `derives`, `satisfies`, `verifies`, `refines` and `traces`,
 including reverse notation such as `Holds <- verifies - RenewalTests`. Set `direction` to `TB`, `BT`, `LR` or `RL`.
 
-![Renewal rules, implementation and shared tests](docs/requirement.svg)
-
 ### Swimlane diagrams
 
 A [swimlane diagram](https://mermaid.js.org/syntax/swimlanes.html) shows how a process moves between
 people or systems. Declare each activity in a top-level `subgraph`. Cross-lane arrows can follow the
 declarations. The header accepts `TB` (default), `TD`, `BT`, `LR` and `RL`.
 
-```mermaid
+```text
 swimlane TB
   subgraph reader [Reader]
     A([Request renewal])
@@ -287,8 +332,6 @@ swimlane TB
 Lanes retain their declaration order. A repeated activity belongs to its first lane and produces a warning.
 Nested lanes, per-lane directions and activities outside all lanes are unsupported. Lane headings report
 `Group` hits. Activities and connectors use `Node` and `Edge`. Empty lane space clears the selection.
-
-![Renewal handoffs between the reader, loan desk and catalog](docs/swimlane.svg)
 
 ### Syntax boundaries
 
