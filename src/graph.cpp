@@ -8,6 +8,11 @@ namespace {
 
 namespace dagre = engine::dagre;
 
+bool UsesLanes(const Model& model) {
+  return model.kind == DiagramType::Swimlane ||
+         (model.kind == DiagramType::Activity && !model.graph.subgraphs.empty());
+}
+
 bool Vertical(const Graph& graph, int scope) {
   if (scope >= 0 && graph.subgraphs[scope].hasDirection) return graph.subgraphs[scope].vertical;
   return graph.vertical;
@@ -80,7 +85,7 @@ public:
       Size s = NodeSize(b, g, g.nodes[i]);
       nodes[i] = {0, 0, s.width, s.height};
     }
-    if (model.kind == DiagramType::Swimlane)
+    if (UsesLanes(model))
       b.PlaceSwimlanes(g, nodes, routes);
     else
       Place(-1);
@@ -367,7 +372,7 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
   }
   auto style = graph.Style(node.id);
   if (model.language == DiagramLanguage::PlantUml && style.fill) style.text = LabelInk(*style.fill);
-  if (model.kind == DiagramType::Swimlane) {
+  if (UsesLanes(model)) {
     const auto accent = b.LaneColor(node.subgraph);
     if (!style.stroke) style.stroke = accent;
     if (!style.fill) style.fill = MixColor(b.palette.node_fill, accent, .08F);
@@ -405,7 +410,7 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
   const Point c = Center(r);
   const float l = r.x, t = r.y, right = l + r.width, bottom = t + r.height, e = b.em * 0.8F;
   auto poly = [&](std::vector<Point> points) { b.PathLine(std::move(points), stroke, width, false, fill); };
-  const auto symbol = style.fill.value_or(palette.edge);
+  const auto symbol = UsesLanes(model) ? b.LaneColor(node.subgraph) : style.fill.value_or(palette.edge);
   bool showLabel = true;
   switch (node.shape) {
     case NodeShape::Initial:
@@ -506,7 +511,7 @@ void Builder::DrawGraph(const Model& model) {
   Placement layout(*this, model);
   for (std::size_t i = 0; i < graph.subgraphs.size(); ++i) {
     const auto& group = graph.subgraphs[i];
-    if (group.region || model.kind == DiagramType::Swimlane) continue;
+    if (group.region || UsesLanes(model)) continue;
     auto r = layout.nodes[graph.nodes.size() + i];
     auto style = graph.Style(group.id);
     RectBox(r, style.fill.value_or(palette.group_fill), style.stroke.value_or(palette.group_border), em * 0.6F,

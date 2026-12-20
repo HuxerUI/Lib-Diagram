@@ -65,6 +65,10 @@ DiagramType Family(const std::vector<SourceLine>& lines) {
       note = line.text.find(':') == string_view::npos;
       continue;
     }
+    if (line.text == "start" || line.text == "fork" || word == "repeat" || word == "while" || word == "if" ||
+        line.text.starts_with('|') || (line.text.starts_with(':') && (line.text.ends_with(';') ||
+        line.text.find(':', 1) == string_view::npos)) ||
+        (line.text.starts_with('#') && line.text.find(':') != string_view::npos)) return DiagramType::Activity;
     if (word == "class" || word == "interface" || word == "abstract" || word == "enum")
       return DiagramType::Class;
     if (word == "participant" || word == "autonumber" || word == "box" || word == "boundary" ||
@@ -270,6 +274,8 @@ void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model) {
     ParseSequence(lines, model);
   else if (model.kind == DiagramType::Class)
     ParseClass(lines, model);
+  else if (model.kind == DiagramType::Activity)
+    ParseActivity(lines, model);
   else if (model.kind == DiagramType::EntityRelationship)
     ParseER(lines, model);
   else if (model.kind == DiagramType::State)

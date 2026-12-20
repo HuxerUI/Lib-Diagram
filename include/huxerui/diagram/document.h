@@ -46,7 +46,9 @@ enum class DiagramType {
   /// A set of requirements, external elements and traceability relationships.
   Requirement,
   /// A process organized by responsible party in rows or columns.
-  Swimlane
+  Swimlane,
+  /// A UML activity flow with decisions, loops, parallel branches and optional lanes.
+  Activity
 };
 
 /// @brief Machine-readable reason for a parser or layout diagnostic.

@@ -219,13 +219,14 @@ Task<std::shared_ptr<Prepared>> Prepare(DiagramLayout layout, std::size_t format
     Sample{icons::gantt, "Gantt"},
     Sample{icons::requirement, "Requirement"},
     Sample{icons::swimlane, "Swimlane"},
+    Sample{icons::flow, "Activity"},
   };
-  static_assert(samples.size() == kSamples.size());
+  static_assert(samples.size() == kSamples.size() + 1);
   std::vector<Sample> choices;
   if (plant) {
     for (auto& item : kPlantSamples) choices.push_back(samples[item.family]);
   } else {
-    choices.assign(samples.begin(), samples.end());
+    choices.assign(samples.begin(), samples.begin() + kSamples.size());
   }
   auto languages = Select(std::array{"Mermaid", "PlantUML"}, plant ? 1U : 0U, [c](const char* name) {
     return Text(name).Style(Label(14.F, c.on_surface, FontWeight::SemiBold));
@@ -233,7 +234,8 @@ Task<std::shared_ptr<Prepared>> Prepare(DiagramLayout layout, std::size_t format
     .OnChanged([=](std::size_t index) {
       if (plant == (index == 1)) return;
       if (plant) {
-        load(kPlantSamples[sample].family, false);
+        const auto family = kPlantSamples[sample].family;
+        load(family < kSamples.size() ? family : 1, false);
       } else {
         const auto match = std::find_if(kPlantSamples.begin(), kPlantSamples.end(),
                                         [sample](auto& item) { return item.family == sample; });

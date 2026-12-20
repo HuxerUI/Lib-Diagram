@@ -62,8 +62,12 @@ Select a diagram to open the full-size SVG exported by Lib-Diagram.
       <a href="docs/er.svg"><img src="docs/er.svg" width="170" alt="Customer and order entities with primary and foreign keys"></a>
     </td>
   </tr>
-  <tr>
-    <td align="center" colspan="2">
+  <tr valign="top">
+    <td align="center">
+      <strong>Activity diagram</strong><br>
+      <a href="docs/activity.svg"><img src="docs/activity.svg" width="196" alt="Card validation with parallel loan and receipt actions"></a>
+    </td>
+    <td align="center">
       <strong>Use case diagram</strong><br>
       <a href="docs/usecase.svg"><img src="docs/usecase.svg" alt="Library actions available to readers and librarians"></a>
     </td>
@@ -184,6 +188,7 @@ theme, interaction and export APIs as Mermaid. No Java runtime, Graphviz install
 | [Use case](https://plantuml.com/en/use-case-diagram) | Named actors and use cases, aliases, shorthand endpoints, nested boundaries, side notes, associations, generalization, inclusion and extension |
 | [Entity relationship](https://plantuml.com/en/ie-diagram) | Entities, aliases, typed and mandatory fields, stereotypes, separators and crow's foot relationships |
 | [Mind map](https://plantuml.com/en/mindmap-diagram) | Repeated level markers, signed branches, side switches, topic colors and multiline labels |
+| [Activity](https://plantuml.com/en/activity-diagram-beta) | Actions, decisions, loops, parallel branches and swimlanes |
 
 ```text
 @startuml
@@ -245,6 +250,25 @@ on opposite sides. Children stay with their parent. Use `**:text;` for a multili
 left side
 ** Catalog
 @endmindmap
+```
+
+Activity diagrams use `start`, `:action;` and `stop`. Use `if` / `elseif` / `else` / `endif` for decisions,
+`while` / `endwhile` or `repeat` / `repeat while` for loops, and `fork` / `fork again` / `end fork` for
+parallel branches. A `|lane|` line switches the responsible party. The document type is `DiagramType::Activity`.
+
+```text
+@startuml
+|Reader|
+start
+:Scan card;
+|Library|
+if (Valid?) then (Yes)
+  :Record loan;
+else (No)
+  :Request renewal;
+endif
+stop
+@enduml
 ```
 
 Use `title`, `header`, `footer` and `legend` blocks for captions. Close a block with
@@ -496,6 +520,7 @@ callback. Simple states and pseudostates use `DiagramElementKind::State`, while 
 ER headers use `Entity`. Selecting an `Attribute` row returns its own source range and an ID such as
 `ORDER.customer_id`. Transitions and relationships use `Edge`. Use case diagrams report `Actor`, `UseCase` and `Group`.
 Mind map topics use `Node`, and each branch points to the source range of its child.
+Activity steps and control nodes use `Node` with IDs such as `activity:0`. Lane headings use `Group`.
 Architecture diagrams report `Service`, `Junction`, `Group` and `Edge`. Gantt sections use `Group`. Both the
 task label and the bar or diamond return the same `Task` or `Milestone` with its declaration range.
 

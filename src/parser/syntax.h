@@ -89,6 +89,7 @@ int AddNode(Graph& graph, string_view id, int subgraph);
 int AddSubgraph(Graph& graph, string_view id, const std::string& title, int parent = -1, bool region = false);
 void SetDirection(Graph& graph, int group, const SourceLine& line);
 
+void ParseActivity(const std::vector<SourceLine>& lines, Model& model);
 void ParseState(const std::vector<SourceLine>& lines, Model& model);
 void ParseUseCase(const std::vector<SourceLine>& lines, Model& model);
 void ParseArchitecture(const std::vector<SourceLine>& lines, Model& model);

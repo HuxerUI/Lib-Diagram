@@ -280,6 +280,21 @@ left side
 ** Digital
 ***_ Audiobooks
 @endmindmap)"},
+    PlantSample{11, R"(@startuml
+start
+:Scan card;
+:Check account;
+if (Valid?) then (Yes)
+  fork
+    #d1fae5:Record loan;
+  fork again
+    #dbeafe:Send receipt;
+  end fork
+else (No)
+  #ffedd5:Request renewal;
+endif
+stop
+@enduml)"},
 };
 
 } // namespace preview

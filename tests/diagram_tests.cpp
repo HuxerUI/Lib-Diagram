@@ -540,6 +540,42 @@ Mark .> Open : <<extend>>
   PlantError(":User: --> (A)\n:User: --> (B)", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
 }
 
+void PlantActivities() {
+  const auto demo = Render(preview::kPlantSamples[6].source);
+  const auto action = Find(demo, "activity:1");
+  Check(demo.Document().Type() == DiagramType::Activity && action.label == "Scan card", "Activity type and action");
+  const auto hit = demo.HitTest(Middle(action.bounds));
+  Check(hit && hit->id == action.id, "Activity action hit");
+  const auto& graph = huxerui::diagram::detail::DocumentAccess::Get(demo.Document()).graph;
+  Check(graph.nodes.size() == 11 && graph.edges.size() == 12 && graph.edges[3].label == "Yes",
+        "Fork and decision topology");
+  const std::string input = "@startuml\nstart\nwhile (more()) is (yes)\nrepeat\n#LightBlue:Read\nbook;\n"
+                            "repeat while (retry?) is (yes) not (no)\nendwhile (done)\nstop\n@enduml";
+  const auto loops = Render(input);
+  const auto& edges = huxerui::diagram::detail::DocumentAccess::Get(loops.Document()).graph.edges;
+  Check(edges.size() == 7 && edges[4].dst == 2 && edges[5].dst == 1 && edges[6].label == "done",
+        "Nested loop return and exit paths");
+  const auto range = Find(loops, "activity:3").source_range;
+  Check(input.substr(range.begin, range.end - range.begin) == "#LightBlue:Read\nbook;", "Multiline action range");
+  auto early = Render("@startuml\nstart\nif (A) then (Y)\nstop\nelseif (B) then (Y)\n:B;\nelse (N)\n:C;\n"
+                      "endif\nstop\n@enduml");
+  for (const auto& edge : huxerui::diagram::detail::DocumentAccess::Get(early.Document()).graph.edges)
+    Check(edge.src != 2, "Terminal branches do not rejoin");
+  const auto lanes = Render("@startuml\nstart\n|A|\n:Open;\n|B|\n:Check;\n|A|\nstop\n@enduml");
+  const auto center = Middle(Find(lanes, "lane:A").bounds).x;
+  Check(std::abs(center - Middle(Find(lanes, "activity:0").bounds).x) < .01F &&
+            std::abs(center - Middle(Find(lanes, "activity:3").bounds).x) < .01F &&
+            center < Middle(Find(lanes, "activity:2").bounds).x, "Initial activity and lane switches");
+  PlantError("start\n:missing end");
+  PlantError("start\nif (condition) then\n:Open;");
+  PlantError("start\nfork\n:A;\nend fork");
+  PlantError("start\nelse\nstop");
+  PlantError("start\nif (A) then\nwhile (B)\nendwhile\nendif", DiagramErrorCode::LimitExceeded,
+             {.max_nesting = 1});
+  PlantError("start\n:A;\nstop", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
+  PlantError("|A|\nstart\nstop", DiagramErrorCode::LimitExceeded, {.max_nodes = 2});
+}
+
 void PlantEntities() {
   auto layout = Render(preview::kPlantSamples[4].source);
   Check(layout.Document().Type() == DiagramType::EntityRelationship && Find(layout, "Card").label == "Library card",
@@ -1178,6 +1214,11 @@ void Preview() {
   const auto samples = ui.Find(UiSelector::Key("samples"));
   samples.Tap();
   ui.Pump();
+  ui.Find(UiSelector::Text("Activity")).Tap();
+  ui.Pump();
+  Check(ui.Find(UiSelector::Text(":Scan card;")).Exists(), "Select a PlantUML activity");
+  samples.Tap();
+  ui.Pump();
   ui.Find(UiSelector::Text("Class")).Tap();
   ui.Pump();
   Check(ui.Find(UiSelector::Text("class Catalog {")).Exists(), "Select a PlantUML class");
@@ -1405,6 +1446,7 @@ int main() {
   run("Entities", Entities);
   run("Use cases", UseCases);
   run("PlantUML use cases", PlantUseCases);
+  run("PlantUML activities", PlantActivities);
   run("PlantUML entities", PlantEntities);
   run("PlantUML mind maps", PlantMindMaps);
   run("Mind maps", MindMaps);
