@@ -230,6 +230,8 @@ void Builder::Finish() {
   for (auto& item : scene.elements) move(item.bounds);
   for (auto& hit : scene.hits) {
     if (!hit.label.IsEmpty()) move(hit.label);
+    for (auto& box : hit.multiplicity)
+      if (!box.IsEmpty()) move(box);
     for (auto& point : hit.line) point += shift;
   }
 }

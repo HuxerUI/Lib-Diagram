@@ -41,21 +41,24 @@ struct Search {
   float best = std::numeric_limits<float>::infinity();
   std::vector<Point> path{};
 
-  void Try(std::initializer_list<Point> bends, float penalty = 0) {
+  void Try(std::initializer_list<Point> bends, float penalty = 0, std::optional<Point> start = {}) {
     std::vector<Point> points{Center(from)};
     for (Point p : bends)
       if (Distance(points.back(), p) > kTolerance) points.push_back(p);
     if (Distance(points.back(), Center(to)) > kTolerance) points.push_back(Center(to));
     if (points.size() < 2) return;
-    const auto first = Anchor(from, points[1]);
-    const auto last = Anchor(to, points[points.size() - 2]);
+    const auto first = start.value_or(Anchor(from, points[1]));
+    const auto last = Anchor(to, start.value_or(points[points.size() - 2]));
     auto accepts = [](Point side, Point d) {
       return side == Point{} || side.x * d.x + side.y * d.y > 0;
     };
     if (!accepts(exit, first - Center(from)) || !accepts(entry, last - Center(to))) return;
     points.front() = first;
     points.back() = last;
-    float cost = penalty + (points.size() - 2) * gap;
+    // Count the distances inside the endpoints too. Otherwise a wide shape
+    // can make a long detour from its side appear cheaper than a single bend.
+    float cost = penalty + (points.size() - 2) * gap +
+                 Distance(first, Center(from)) + Distance(last, Center(to));
     for (std::size_t i = 1; i < points.size(); ++i) {
       const Rect line = Segment(points[i - 1], points[i]);
       if (line.width > kTolerance && line.height > kTolerance) return;
@@ -77,7 +80,7 @@ struct Search {
     }
   }
 
-  void Connect(bool returning, bool loop, float offset) {
+  void Connect(bool returning, bool loop, float offset, bool flat) {
     const Point a = Center(from), z = Center(to);
     const float left = std::min(from.x, to.x) - offset;
     const float right = std::max(from.x + from.width, to.x + to.width) + offset;
@@ -88,7 +91,11 @@ struct Search {
         for (float y : {bottom, top}) Try({{x, a.y}, {x, y}, {a.x, y}});
       return;
     }
-    const float penalty = returning ? 8 * gap : 0;
+    const float penalty = returning ? 12 * gap : 0;
+    if (flat && std::abs(a.x - z.x) < from.width / 2 - gap * .4F)
+      Try({}, penalty, Point{z.x, a.y < z.y ? from.y + from.height : from.y});
+    if (flat && std::abs(a.y - z.y) < from.height / 2 - gap * .4F)
+      Try({}, penalty, Point{a.x < z.x ? from.x + from.width : from.x, z.y});
     if (std::abs(a.x - z.x) < kTolerance || std::abs(a.y - z.y) < kTolerance) Try({}, penalty);
     Try({{a.x, z.y}}, penalty);
     Try({{z.x, a.y}}, penalty);
@@ -132,10 +139,78 @@ std::vector<Point> Rounded(std::vector<Point> points, float radius, float marker
   return result;
 }
 
+// Reserve endpoints before placing captions. A relationship name can use a
+// different segment, but a multiplicity must remain next to its own marker.
+void PlaceLabels(Builder& b, const Model& model, std::span<GraphRoute> routes, std::vector<Rect>& occupied) {
+  auto fits = [&](Rect box) {
+    return std::none_of(occupied.begin(), occupied.end(), [&](Rect r) { return Overlap(box, r); });
+  };
+  for (std::size_t i = 0; i < routes.size(); ++i) {
+    const auto& route = routes[i];
+    if (model.graph.edges[i].style == LineStyle::Invisible) continue;
+    if (!route.orthogonal) {
+      const auto& text = model.graph.edges[i].label;
+      if (!text.empty()) occupied.push_back(Pad(Centered(route.label, b.Measure(text)), 3));
+      continue;
+    }
+    const auto& line = route.points;
+    for (std::size_t j = 1; j < line.size(); ++j)
+      occupied.push_back(Pad(Segment(line[j - 1], line[j]), 1.F));
+    for (auto p : {line.front(), line.back()}) occupied.push_back(Centered(p, {b.em, b.em}));
+  }
+  if (model.kind == DiagramType::Class) {
+    for (std::size_t i = 0; i < routes.size(); ++i) {
+      auto& route = routes[i];
+      if (!route.orthogonal) continue;
+      const auto& rel = model.relations.at(i);
+      const auto& line = route.points;
+      for (int end = 0; end < 2; ++end) {
+        const auto& text = end ? rel.cardinalityDst : rel.cardinalitySrc;
+        if (text.empty()) continue;
+        const auto tip = end ? line.back() : line.front();
+        const auto d = Unit((end ? line[line.size() - 2] : line[1]) - tip);
+        const bool vertical = std::abs(d.y) > .5F;
+        const auto size = b.Measure(text);
+        const auto side = vertical ? Point{-size.width / 2 - b.em * .65F, 0} : Point{0, size.height / 2 + b.em * .55F};
+        const auto mid = tip + d * (b.em + (vertical ? size.height : size.width) / 2);
+        auto box = Pad(Centered(mid + side, size), 2);
+        if (!fits(box)) box = Pad(Centered(mid - side, size), 2);
+        route.multiplicity[end] = box;
+        occupied.push_back(box);
+      }
+    }
+  }
+  for (std::size_t i = 0; i < routes.size(); ++i) {
+    auto& route = routes[i];
+    const auto& text = model.graph.edges[i].label;
+    if (!route.orthogonal || text.empty()) continue;
+    const auto size = b.Measure(text);
+    float best = 0;
+    for (std::size_t j = 1; j < route.points.size(); ++j) {
+      const auto segment = Segment(route.points[j - 1], route.points[j]);
+      const bool horizontal = segment.width > segment.height;
+      const float span = horizontal ? segment.width - size.width : segment.height - size.height;
+      if (span <= best) continue;
+      const Point side = horizontal ? Point{0, -size.height / 2 - 6} : Point{size.width / 2 + 6, 0};
+      for (auto offset : {side, side * -1.F}) {
+        const Point p = Center(segment) + offset;
+        if (!fits(Pad(Centered(p, size), 3))) continue;
+        best = span;
+        route.label = p;
+        route.detached = true;
+        break;
+      }
+    }
+    occupied.push_back(Pad(Centered(route.label, size), 3));
+  }
+}
+
 }  // namespace
 
-void RouteGraph(const Graph& graph, std::span<const Rect> nodes, std::span<GraphRoute> routes,
-                std::vector<Rect> obstacles, const DiagramLayoutOptions& options) {
+void RouteGraph(Builder& builder, const Model& model, std::span<const Rect> nodes,
+                std::span<GraphRoute> routes, std::vector<Rect> obstacles) {
+  const auto& graph = model.graph;
+  const auto& options = builder.options;
   const auto count = static_cast<int>(graph.nodes.size());
   const float gap = std::max(options.font_size, options.edge_spacing);
   const auto fixed = obstacles.size();
@@ -166,7 +241,7 @@ void RouteGraph(const Graph& graph, std::span<const Rect> nodes, std::span<Graph
     auto& route = routes[i];
     const float offset = gap * (1.6F + parallel[std::minmax(a, z)]++);
     Search search{nodes[a], nodes[z], obstacles, used, options.font_size, portSide(a, z), portSide(z, a)};
-    search.Connect(route.returning, a == z, offset);
+    search.Connect(route.returning, a == z, offset, a < count && graph.nodes[a].shape == NodeShape::Component);
     if (search.path.empty()) continue;
     route.orthogonal = true;
     float longest = 0;
@@ -178,7 +253,15 @@ void RouteGraph(const Graph& graph, std::span<const Rect> nodes, std::span<Graph
         route.label = Center(segment);
       }
     }
-    route.points = Rounded(std::move(search.path), options.edge_corner_radius, options.font_size);
+    route.points = std::move(search.path);
+  }
+  obstacles.resize(fixed);
+  for (int i = 0; i < count; ++i) obstacles.push_back(Pad(nodes[i], 2));
+  PlaceLabels(builder, model, routes, obstacles);
+  for (auto& route : routes) {
+    if (!route.orthogonal) continue;
+    const float marker = std::clamp(builder.em * .68F, 6.F, 16.F) * 1.52F;
+    route.points = Rounded(std::move(route.points), options.edge_corner_radius, marker);
   }
 }
 

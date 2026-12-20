@@ -3,6 +3,7 @@
 #include "parser/model.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <variant>
 
@@ -36,10 +37,13 @@ struct GraphRoute {
   Point label;
   bool orthogonal = false;
   bool returning = false;
+  bool detached = false;
+  std::array<Rect, 2> multiplicity{};
 };
 
-void RouteGraph(const Graph& graph, std::span<const Rect> nodes, std::span<GraphRoute> routes,
-                std::vector<Rect> obstacles, const DiagramLayoutOptions& options);
+class Builder;
+void RouteGraph(Builder& builder, const Model& model, std::span<const Rect> nodes,
+                std::span<GraphRoute> routes, std::vector<Rect> obstacles);
 
 struct HitRegion {
   std::vector<Point> line;
@@ -47,6 +51,7 @@ struct HitRegion {
   // Endpoints borrow identifiers from the document retained by the scene.
   std::string_view from{}, to{};
   std::size_t command_end = 0;
+  std::array<Rect, 2> multiplicity{};
 };
 
 enum class Emphasis { Normal, Muted, Related, Selected };

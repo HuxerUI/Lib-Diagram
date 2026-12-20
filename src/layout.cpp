@@ -121,6 +121,8 @@ std::optional<DiagramElement> DiagramLayout::HitTest(Point p) const {
     const auto& element = scene_->elements[i - 1];
     const auto& hit = scene_->hits[i - 1];
     if (!hit.label.IsEmpty() && hit.label.Contains(p)) return element;
+    for (const auto& box : hit.multiplicity)
+      if (!box.IsEmpty() && box.Contains(p)) return element;
     if (!element.bounds.Contains(p)) continue;
     if (hit.line.empty()) return element;
     for (std::size_t j = 1; j < hit.line.size(); ++j) {

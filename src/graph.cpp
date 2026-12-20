@@ -85,13 +85,15 @@ Size NodeSize(Builder& b, const Graph& graph, const Node& n) {
 class Placement {
 public:
   Placement(Builder& builder, const Model& model)
-      : b(builder), g(model.graph), nodes(g.nodes.size() + g.subgraphs.size()), routes(g.edges.size()) {
+      : b(builder), g(model.graph), nodes(g.nodes.size() + g.subgraphs.size()), routes(g.edges.size()),
+        align_classes(model.kind == DiagramType::Class && b.options.layout_mode == DiagramLayoutMode::Orthogonal) {
     noteBoxes.resize(g.nodes.size());
     overhang.resize(g.subgraphs.size());
     for (std::size_t i = 0; i < g.nodes.size(); ++i) {
       Size s = NodeSize(b, g, g.nodes[i]);
       nodes[i] = {0, 0, s.width, s.height};
     }
+    if (align_classes) AlignClasses();
     if (UsesLanes(model)) {
       // Reserve the note columns for lane placement, then restore the actual node boundaries.
       for (std::size_t i = 0; i < g.nodes.size(); ++i) {
@@ -104,6 +106,8 @@ public:
         if (!g.nodes[i].notes.empty()) nodes[i] = Centered(Center(nodes[i]), NodeSize(b, g, g.nodes[i]));
     } else {
       Place(-1);
+      if (model.kind == DiagramType::Flowchart && b.options.layout_mode == DiagramLayoutMode::Orthogonal)
+        AlignReturns();
     }
   }
 
@@ -119,6 +123,39 @@ public:
   std::vector<std::vector<Rect>> noteBoxes;
 
 private:
+  // Equalize short class chains before ranking so wider boxes cannot collide with peers.
+  void AlignClasses() {
+    std::vector<std::vector<int>> peers(g.nodes.size());
+    for (const auto& edge : g.edges) {
+      if (edge.srcBox >= 0 || edge.dstBox >= 0) continue;
+      peers[edge.src].push_back(edge.dst);
+      peers[edge.dst].push_back(edge.src);
+    }
+    std::vector<bool> seen(g.nodes.size());
+    for (int start = 0; start < static_cast<int>(peers.size()); ++start) {
+      if (seen[start] || peers[start].size() != 1) continue;
+      std::vector<int> chain{start};
+      float narrow = nodes[start].width, wide = narrow;
+      seen[start] = true;
+      bool align = Vertical(g, g.nodes[start].subgraph);
+      for (std::size_t i = 0; i < chain.size(); ++i) {
+        const int id = chain[i];
+        const auto& node = g.nodes[id];
+        if (peers[id].size() > 2 || node.compartments.empty() || node.subgraph != g.nodes[start].subgraph)
+          align = false;
+        wide = std::max(wide, nodes[id].width);
+        narrow = std::min(narrow, nodes[id].width);
+        for (int next : peers[id]) {
+          if (seen[next]) continue;
+          seen[next] = true;
+          chain.push_back(next);
+        }
+      }
+      if (align && chain.size() <= 5 && wide <= 2 * narrow)
+        for (int id : chain) nodes[id].width = wide;
+    }
+  }
+
   int Group(int i) const { return static_cast<int>(g.nodes.size()) + i; }
 
   int Parent(int i) const { return i < Group(0) ? g.nodes[i].subgraph : g.subgraphs[i - Group(0)].parent; }
@@ -303,6 +340,29 @@ private:
     return shift;
   }
 
+  // The ranker reserves a separate track for each direction of a cycle.
+  // Align nearby ranks as a unit before assigning the outside return track.
+  void AlignReturns() {
+    if (!g.subgraphs.empty()) return;
+    auto rank = [&](Point p) { return g.vertical ? p.y : p.x; };
+    for (std::size_t i = 0; i < routes.size(); ++i) {
+      if (!routes[i].returning) continue;
+      const auto& back = g.edges[i];
+      const bool pair = std::any_of(g.edges.begin(), g.edges.end(), [&](const Edge& edge) {
+        return edge.src == back.dst && edge.dst == back.src;
+      });
+      if (!pair) continue;
+      const auto a = Center(nodes[back.src]), z = Center(nodes[back.dst]);
+      const Point shift = g.vertical ? Point{z.x - a.x, 0} : Point{0, z.y - a.y};
+      if (std::abs(shift.x + shift.y) > 1.5F * b.em) continue;
+      for (auto& r : nodes) {
+        if (std::abs(rank(Center(r)) - rank(a)) > .01F) continue;
+        r.x += shift.x;
+        r.y += shift.y;
+      }
+    }
+  }
+
   void Place(int group) {
     dagre::Input input;
     const auto* box = group < 0 ? nullptr : &g.subgraphs[group];
@@ -322,6 +382,7 @@ private:
     input.options.rankdir = vertical ? (reverse ? Dir::BT : Dir::TB) : (reverse ? Dir::RL : Dir::LR);
     input.options.nodesep = b.options.node_spacing;
     input.options.ranksep = b.options.rank_spacing;
+    if (align_classes) input.options.ranksep = std::max(b.options.rank_spacing, b.em * 5.F);
     input.options.edgesep = b.options.edge_spacing;
     std::vector<int> children;
     for (int i = 0; i < static_cast<int>(nodes.size()); ++i) {
@@ -385,6 +446,7 @@ private:
     }
   }
 
+  const bool align_classes;
   std::vector<Size> overhang;
   std::vector<int> owners = std::vector<int>(g.edges.size(), -2);
 };
@@ -489,6 +551,11 @@ void DrawEdge(Builder& b, const Model& model, const Placement& layout, std::size
     if (rel) {
       const auto& card = start ? rel->cardinalitySrc : rel->cardinalityDst;
       if (!card.empty()) {
+        const auto box = route.multiplicity[start ? 0 : 1];
+        if (!box.IsEmpty()) {
+          b.Text(card, Center(box), palette.edge_label);
+          return;
+        }
         auto d = Unit(inside - tip);
         auto s = b.Measure(card);
         b.Text(card,
@@ -503,14 +570,15 @@ void DrawEdge(Builder& b, const Model& model, const Placement& layout, std::size
   Rect label{};
   if (!edge.label.empty()) {
     label = Pad(Centered(route.label, b.Measure(edge.label)), 3);
-    b.RectBox(label, palette.background.value_or(palette.node_fill), {}, 4, 0);
+    if (!route.detached) b.RectBox(label, palette.background.value_or(palette.node_fill), {}, 4, 0);
     b.Text(edge.label, route.label, palette.edge_label);
   }
   const auto hitBounds = Pad(Bounds(path), 5);
   b.Element({DiagramElementKind::Edge, "edge:" + std::to_string(index), edge.label, hitBounds, edge.range},
             {std::move(path), label,
              edge.srcBox < 0 ? model.graph.nodes[edge.src].id : model.graph.subgraphs[edge.srcBox].id,
-             edge.dstBox < 0 ? model.graph.nodes[edge.dst].id : model.graph.subgraphs[edge.dstBox].id});
+             edge.dstBox < 0 ? model.graph.nodes[edge.dst].id : model.graph.subgraphs[edge.dstBox].id,
+             0, route.multiplicity});
 }
 
 void ComponentSymbol(Builder& b, Point center, Color fill, Color stroke, float width) {
@@ -684,7 +752,8 @@ void Builder::DrawGraph(const Model& model) {
   const auto& graph = model.graph;
   Placement layout(*this, model);
   const bool route = options.layout_mode == DiagramLayoutMode::Orthogonal &&
-                     (model.kind == DiagramType::Flowchart || model.kind == DiagramType::Component);
+                     (model.kind == DiagramType::Flowchart || model.kind == DiagramType::Component ||
+                      model.kind == DiagramType::Class);
   std::vector<Rect> obstacles;
   for (std::size_t i = 0; i < graph.subgraphs.size(); ++i) {
     const auto& group = graph.subgraphs[i];
@@ -739,7 +808,7 @@ void Builder::DrawGraph(const Model& model) {
         obstacles.push_back(Pad(box, em * .35F));
       }
     }
-    RouteGraph(graph, layout.nodes, layout.routes, std::move(obstacles), options);
+    RouteGraph(*this, model, layout.nodes, layout.routes, std::move(obstacles));
   }
   for (std::size_t i = 0; i < graph.edges.size(); ++i) DrawEdge(*this, model, layout, i);
   for (std::size_t i = 0; i < graph.nodes.size(); ++i) {

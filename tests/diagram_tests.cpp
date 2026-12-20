@@ -106,6 +106,7 @@ void OrthogonalFlow() {
     }
     const auto& back = EdgeHit(graph, 3).line;
     Check(back.size() >= 4 && back.front() != EdgeHit(graph, 2).line.back(), "Separate return track");
+    Check(EdgeHit(graph, 1).line.front() != EdgeHit(graph, 2).line.front(), "Distinct decision exits");
     const auto hit = graph.HitTest((back[1] + back[2]) / 2);
     Check(hit && hit->id == "edge:3", "Return track hit");
     auto rounded = options;
@@ -133,6 +134,31 @@ void OrthogonalFlow() {
     Check(false, "Negative radius accepted");
   } catch (const std::invalid_argument&) {
   }
+}
+
+void RoutedLabels() {
+  const DiagramLayoutOptions options{.layout_mode = DiagramLayoutMode::Orthogonal};
+  const auto classes = Render(preview::kSamples[2], options);
+  const auto width = Find(classes, "Catalog").bounds.width;
+  Check(Find(classes, "Book").bounds.width == width && Find(classes, "Ebook").bounds.width == width,
+        "Align a short class chain");
+  const auto& hit = EdgeHit(classes, 0);
+  Check(hit.line.size() == 2 && hit.label.x > hit.line.front().x, "Relationship name beside connector");
+  for (const auto& box : hit.multiplicity) {
+    Check(!box.IsEmpty() && box.x + box.width < hit.line.front().x, "Multiplicity opposite name");
+    const auto item = classes.HitTest(Middle(box));
+    Check(item && item->id == "edge:0", "Multiplicity hit");
+  }
+  const auto flow = Render("flowchart LR; A -->|提交审核| B; B -->|Published| C", options);
+  for (int i : {0, 1}) {
+    const auto& edge = EdgeHit(flow, i);
+    const auto item = flow.HitTest(Middle(edge.label));
+    Check(item && item->id == "edge:" + std::to_string(i) &&
+              edge.label.y + edge.label.height < edge.line.front().y, "Detached flow caption hit");
+  }
+  const auto wide = Render("classDiagram\nclass A {\n +aVeryLongFunctionNameThatNeedsSpace()\n}\nA --> B", options);
+  Check(Find(wide, "A").bounds.width > Find(wide, "B").bounds.width, "Limit class expansion");
+  Render("@startuml\nclass Parent\nclass Child\nParent \"1\" o-- \"0..*\" Child : contains\n@enduml", options);
 }
 
 void Languages() {
@@ -669,6 +695,7 @@ void PlantPorts() {
     Check(std::abs(Middle(Find(routed, id).bounds).x - axis) < .01F, "Aligned component chain");
   for (int i : {0, 2, 4, 5})
     Check(EdgeHit(routed, i).line.size() == 2, "Direct port connection");
+  Check(EdgeHit(routed, 1).line.front() != EdgeHit(routed, 2).line.front(), "Separate dependency and port exits");
   Check(routed.MeasuredSize().height < demo.MeasuredSize().height, "Reuse the input rank");
   const auto multi = Render(source, options);
   const auto p = Find(multi, "in1").bounds, q = Find(multi, "in2").bounds;
@@ -1711,6 +1738,7 @@ int main() {
   run("Languages", Languages);
   run("Flowcharts", Flowcharts);
   run("Orthogonal flow", OrthogonalFlow);
+  run("Routed labels", RoutedLabels);
   run("Sequences", Sequences);
   run("PlantUML compatibility", PlantCompatibility);
   run("PlantUML syntax", PlantSyntax);

@@ -334,10 +334,11 @@ bool DiagramController::FocusElement(const DiagramElementKey& key) const {
     const auto& element = scene.elements[i];
     if (element.kind != key.kind || element.id != key.id) continue;
     auto rect = element.bounds;
-    const auto label = scene.hits[i].label;
-    if (!label.IsEmpty())
-      rect = detail::Bounds({{rect.x, rect.y}, {rect.x + rect.width, rect.y + rect.height},
-                             {label.x, label.y}, {label.x + label.width, label.y + label.height}});
+    const auto& hit = scene.hits[i];
+    for (const auto& label : {hit.label, hit.multiplicity[0], hit.multiplicity[1]})
+      if (!label.IsEmpty())
+        rect = detail::Bounds({{rect.x, rect.y}, {rect.x + rect.width, rect.y + rect.height},
+                               {label.x, label.y}, {label.x + label.width, label.y + label.height}});
     const auto center = detail::Center(rect);
     float width = size.width;
     if (p.overflow == DiagramOverflow::HorizontalScroll) {
