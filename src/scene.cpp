@@ -126,6 +126,13 @@ void Builder::RectBox(Rect r, Color fill, Color stroke, float radius, float widt
   scene.commands.emplace_back(Box{r, fill, stroke, std::min({radius, r.width / 2, r.height / 2}), width});
 }
 
+void Builder::Header(Rect frame, float height, float radius, float border, Color fill) {
+  if (frame.width <= border || height <= border) return;
+  const float inset = border / 2;
+  const Rect bounds{frame.x + inset, frame.y + inset, frame.width - border, height - inset};
+  RectBox(bounds, fill, {}, std::max(0.F, radius - inset), 0);
+}
+
 void Builder::PathLine(std::vector<Point> points, Color color, float width, bool dashed,
                        std::optional<Color> fill) {
   if (points.size() < 2) return;

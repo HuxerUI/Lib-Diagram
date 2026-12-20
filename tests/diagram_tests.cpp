@@ -92,7 +92,7 @@ void GraphCapabilities() {
   for (const auto source : preview::kSamples) {
     const auto doc = ParseDiagram(source);
     const auto type = doc.Type();
-    const bool supported = type == DiagramType::Flowchart || type == DiagramType::Class;
+    const bool supported = type == DiagramType::Flowchart || type == DiagramType::Class || type == DiagramType::State;
     Check(SupportsLayoutMode(type, DiagramLayoutMode::Classic) &&
               SupportsAppearance(doc, DiagramAppearance::Classic), "Classic diagram capabilities");
     Check(SupportsLayoutMode(doc, DiagramLayoutMode::Orthogonal) == supported &&
@@ -100,7 +100,8 @@ void GraphCapabilities() {
   }
   for (const auto& sample : preview::kPlantSamples) {
     const auto doc = ParseDiagram(sample.source);
-    const bool supported = doc.Type() == DiagramType::Component || doc.Type() == DiagramType::Class;
+    const bool supported = doc.Type() == DiagramType::Component || doc.Type() == DiagramType::Class ||
+                           doc.Type() == DiagramType::State;
     Check(SupportsLayoutMode(doc.Type(), DiagramLayoutMode::Orthogonal) == supported &&
               SupportsAppearance(doc, DiagramAppearance::Layered) == supported, "PlantUML capabilities");
   }
@@ -460,6 +461,60 @@ note right of Page : Printed
   PlantError("class X\nX *-- Y", DiagramErrorCode::LimitExceeded, {.max_nodes = 1});
   PlantError("class X\nX ..> Y\nY ..> Z", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
   PlantError("package A {\npackage B {\nclass X\n}\n}", DiagramErrorCode::LimitExceeded, {.max_nesting = 1});
+}
+
+DiagramLayout CheckGraphPresets(std::string_view source) {
+  DiagramLayoutOptions options{.layout_mode = DiagramLayoutMode::Orthogonal};
+  const auto routed = Render(source, options);
+  options.appearance = DiagramAppearance::Layered;
+  const auto layered = Render(source, options);
+  Check(routed.ToSvg() != layered.ToSvg() && routed.MeasuredSize() == layered.MeasuredSize(),
+        "Layered styling preserves scene size");
+  Check(layered.ToSvg() == Render(source, options).ToSvg(), "Repeatable graph output");
+  std::size_t i = 0;
+  const auto& original = huxerui::diagram::detail::LayoutAccess::Get(routed);
+  const auto& scene = huxerui::diagram::detail::LayoutAccess::Get(layered);
+  Check(original.elements.size() == scene.elements.size(), "Stable graph element count");
+  for (const auto& item : scene.elements) {
+    const auto& other = original.elements[i];
+    Check(item.id == other.id && item.bounds == other.bounds && item.source_range.begin == other.source_range.begin &&
+              item.source_range.end == other.source_range.end && original.hits[i].line == scene.hits[i].line &&
+              original.hits[i].label == scene.hits[i].label, "Stable source mapping and hit geometry");
+    ++i;
+  }
+  return layered;
+}
+
+void StateRouting() {
+  const auto state = CheckGraphPresets(preview::kSamples[3]);
+  const auto scope = Find(state, "Workflow").bounds;
+  Check(state.ToSvg().find("rgb(204,255,238)") != std::string::npos, "Preserve explicit state colors");
+  for (int i = 0; i < 6; ++i) {
+    const auto& edge = EdgeHit(state, i);
+    for (const auto p : edge.line) Check(scope.Contains(p), "Keep transition in composite");
+    if (edge.label.IsEmpty()) continue;
+    const auto hit = state.HitTest(Middle(edge.label));
+    Check(hit && hit->id == "edge:" + std::to_string(i), "Transition label hit");
+  }
+  Check(EdgeHit(state, 2).line.front() != EdgeHit(state, 3).line.front(), "Distinct choice exits");
+  CheckGraphPresets(preview::kPlantSamples[2].source);
+  const auto concurrent = CheckGraphPresets(R"(stateDiagram-v2
+    state Running {
+      [*] --> A
+      A --> B
+      B --> A : retry
+      --
+      [*] --> C
+      C --> [*]
+    })");
+  Check(concurrent.ToSvg().find("stroke-dasharray") != std::string::npos, "Concurrent regions retain separators");
+  auto palette = DiagramPalette::Dark();
+  palette.decision_fill = Color::Rgb(30, 50, 70);
+  palette.return_edge = Color::Rgb(140, 210, 250);
+  const auto cycle = Render("stateDiagram-v2\ndirection LR\nstate B <<choice>>\nA --> B\nB --> A : retry",
+                            {.palette = palette, .layout_mode = DiagramLayoutMode::Orthogonal});
+  Check(cycle.ToSvg().find("rgb(30,50,70)") != std::string::npos &&
+            cycle.ToSvg().find("rgb(140,210,250)") != std::string::npos, "State role palette");
 }
 
 void States() {
@@ -1675,6 +1730,7 @@ void Preview() {
   ui.Find(UiSelector::Text("State")).Tap();
   ui.Pump();
   Check(ui.Find(UiSelector::Text("state decision <<choice>>")).Exists(), "PlantUML state in wide preview");
+  Check(routing.One().enabled && colors.One().enabled, "State diagram options");
   samples.Tap();
   ui.Pump();
   ui.Find(UiSelector::Text("Component")).Tap();
@@ -1878,6 +1934,7 @@ int main() {
   run("Classes", Classes);
   run("PlantUML classes", PlantClasses);
   run("States", States);
+  run("State routing", StateRouting);
   run("PlantUML states", PlantStates);
   run("Entities", Entities);
   run("Use cases", UseCases);

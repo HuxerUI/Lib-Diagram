@@ -38,6 +38,7 @@ struct Search {
   const std::vector<Corridor>& used;
   float gap;
   Point exit, entry;
+  std::optional<Rect> scope{};
   float best = std::numeric_limits<float>::infinity();
   std::vector<Point> path{};
 
@@ -55,6 +56,9 @@ struct Search {
     if (!accepts(exit, first - Center(from)) || !accepts(entry, last - Center(to))) return;
     points.front() = first;
     points.back() = last;
+    if (scope)
+      for (Point p : points)
+        if (!scope->Contains(p)) return;
     // Count the distances inside the endpoints too. Otherwise a wide shape
     // can make a long detour from its side appear cheaper than a single bend.
     float cost = penalty + (points.size() - 2) * gap +
@@ -80,7 +84,7 @@ struct Search {
     }
   }
 
-  void Connect(bool returning, bool loop, float offset, bool flat) {
+  void Connect(bool returning, bool loop, float offset, bool flat, bool acrossFirst) {
     const Point a = Center(from), z = Center(to);
     const float left = std::min(from.x, to.x) - offset;
     const float right = std::max(from.x + from.width, to.x + to.width) + offset;
@@ -97,8 +101,9 @@ struct Search {
     if (flat && std::abs(a.y - z.y) < from.height / 2 - gap * .4F)
       Try({}, penalty, Point{a.x < z.x ? from.x + from.width : from.x, z.y});
     if (std::abs(a.x - z.x) < kTolerance || std::abs(a.y - z.y) < kTolerance) Try({}, penalty);
-    Try({{a.x, z.y}}, penalty);
-    Try({{z.x, a.y}}, penalty);
+    const Point across{z.x, a.y}, along{a.x, z.y};
+    Try({acrossFirst ? across : along}, penalty);
+    Try({acrossFirst ? along : across}, penalty);
     const float midX = (a.x + z.x) / 2, midY = (a.y + z.y) / 2;
     Try({{midX, a.y}, {midX, z.y}}, penalty);
     Try({{a.x, midY}, {z.x, midY}}, penalty);
@@ -243,7 +248,27 @@ void RouteGraph(Builder& builder, const Model& model, std::span<const Rect> node
     auto& route = routes[i];
     const float offset = gap * (1.6F + parallel[std::minmax(a, z)]++);
     Search search{nodes[a], nodes[z], obstacles, used, options.font_size, portSide(a, z), portSide(z, a)};
-    search.Connect(route.returning, a == z, offset, a < count && graph.nodes[a].shape == NodeShape::Component);
+    const auto shape = a < count ? graph.nodes[a].shape : NodeShape::Rect;
+    bool acrossFirst = false;
+    if (model.kind == DiagramType::State) {
+      const int parent = a < count ? graph.nodes[a].subgraph : graph.subgraphs[a - count].parent;
+      if (parent >= 0) {
+        // State transitions stay in their own composite or concurrent region.
+        auto frame = nodes[count + parent];
+        const auto& group = graph.subgraphs[parent];
+        if (!group.region) {
+          const float header = builder.Measure(group.title, true).height + builder.em * 1.5F;
+          frame.y += header;
+          frame.height -= header;
+        }
+        search.scope = Pad(frame, kTolerance);
+      }
+      const bool vertical = parent >= 0 && graph.subgraphs[parent].hasDirection ?
+                            graph.subgraphs[parent].vertical : graph.vertical;
+      acrossFirst = vertical ? shape == NodeShape::Choice :
+                              z < count && graph.nodes[z].shape == NodeShape::Final;
+    }
+    search.Connect(route.returning, a == z, offset, shape == NodeShape::Component, acrossFirst);
     if (search.path.empty()) continue;
     route.orthogonal = true;
     float longest = 0;

@@ -122,6 +122,7 @@ public:
   void Text(std::string_view text, Point center, Color color, bool bold = false, bool italic = false,
             bool underline = false, bool left = false);
   void RectBox(Rect rect, Color fill, Color stroke, float radius = 0, float width = 1.4F);
+  void Header(Rect frame, float height, float radius, float border, Color fill);
   void PathLine(std::vector<Point> points, Color color, float width = 1.5F, bool dashed = false,
                 std::optional<Color> fill = {});
   void Arrow(Point tip, Point inside, Tip kind, Color color, float width = 1.6F);

@@ -7,7 +7,8 @@ namespace huxerui::diagram {
 namespace {
 
 bool SupportsGraphOptions(DiagramType type) {
-  return type == DiagramType::Flowchart || type == DiagramType::Component || type == DiagramType::Class;
+  return type == DiagramType::Flowchart || type == DiagramType::Component || type == DiagramType::Class ||
+         type == DiagramType::State;
 }
 
 bool CanDisplay(const DiagramDocument& document) {

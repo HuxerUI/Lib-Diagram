@@ -106,7 +106,8 @@ public:
         if (!g.nodes[i].notes.empty()) nodes[i] = Centered(Center(nodes[i]), NodeSize(b, g, g.nodes[i]));
     } else {
       Place(-1);
-      if (model.kind == DiagramType::Flowchart && b.options.layout_mode == DiagramLayoutMode::Orthogonal)
+      if ((model.kind == DiagramType::Flowchart || model.kind == DiagramType::State) &&
+          b.options.layout_mode == DiagramLayoutMode::Orthogonal)
         AlignReturns();
     }
   }
@@ -638,7 +639,7 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
   const bool note = node.shape == NodeShape::Note;
   const bool styled = b.graph_style;
   const bool layered = styled && b.options.appearance == DiagramAppearance::Layered;
-  const bool decision = node.shape == NodeShape::Diamond;
+  const bool decision = node.shape == NodeShape::Diamond || node.shape == NodeShape::Choice;
   const bool port = IsPort(node.shape);
   const bool terminal = node.shape == NodeShape::Stadium || node.shape == NodeShape::Interface;
   auto surface = palette.node_fill;
@@ -661,7 +662,8 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
   const Point c = Center(r);
   const float l = r.x, t = r.y, right = l + r.width, bottom = t + r.height, e = b.em * 0.8F;
   auto poly = [&](std::vector<Point> points) { b.PathLine(std::move(points), stroke, width, false, fill); };
-  const auto symbol = UsesLanes(model) ? b.LaneColor(node.subgraph) : style.fill.value_or(palette.edge);
+  const auto symbol = UsesLanes(model) ? b.LaneColor(node.subgraph)
+                                       : style.fill.value_or(layered ? palette.accent : palette.edge);
   bool showLabel = true;
   switch (node.shape) {
     case NodeShape::Initial:
@@ -746,14 +748,15 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
   }
   if (!node.compartments.empty()) {
     float y = t;
+    const bool state = model.kind == DiagramType::State;
+    const auto titleFill = state ? std::optional<Color>{} : palette.class_header_fill;
     for (const auto& part : node.compartments) {
       const bool heading = &part == &node.compartments.front();
-      if (heading && !style.fill && (layered || palette.class_header_fill)) {
+      if (heading && !style.fill && (layered || titleFill)) {
         float height = b.em * .9F;
         for (const auto& line : part) height += b.Measure(line.text, true, line.isAbstract).height;
-        const auto header = palette.class_header_fill.value_or(MixColor(palette.node_fill, palette.accent, .08F));
-        if (r.width > width && height > width)
-          b.RectBox({l + width / 2, y + width / 2, r.width - width, height - width / 2}, header, {}, 0, 0);
+        const auto header = titleFill.value_or(MixColor(palette.node_fill, palette.accent, .08F));
+        b.Header(r, height, state ? e : 0, width, header);
       }
       if (!heading)
         b.PathLine({{l, y}, {right, y}}, layered ? MixColor(stroke, fill, .5F) : stroke, width * 0.8F);
@@ -793,9 +796,16 @@ void Builder::DrawGraph(const Model& model) {
     auto r = layout.nodes[graph.nodes.size() + i];
     auto style = graph.Style(group.id);
     if (model.language == DiagramLanguage::PlantUml && style.fill) style.text = LabelInk(*style.fill);
-    RectBox(r, style.fill.value_or(palette.group_fill), style.stroke.value_or(palette.group_border), em * 0.6F,
-            style.width.value_or(1.2F));
+    const bool band = model.kind == DiagramType::State && options.appearance == DiagramAppearance::Layered;
+    const auto border = style.stroke.value_or(palette.group_border);
+    const float width = style.width.value_or(1.2F);
+    RectBox(r, style.fill.value_or(palette.group_fill), border, em * .6F, width);
     const auto heading = Measure(group.title, true);
+    if (band) {
+      const float height = heading.height + em * 1.5F;
+      if (!style.fill) Header(r, height, em * .6F, width, MixColor(palette.node_fill, palette.accent, .12F));
+      PathLine({{r.x, r.y + height}, {r.x + r.width, r.y + height}}, border, width);
+    }
     // Component links often enter through the center of the top border.
     const bool inset = model.kind == DiagramType::Component || model.kind == DiagramType::Activity;
     const float titleX = inset ? r.x + em + heading.width / 2 : Center(r).x;

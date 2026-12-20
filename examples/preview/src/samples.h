@@ -43,13 +43,15 @@ inline constexpr std::array<std::string_view, 11> kSamples = {
   Book <|-- Ebook
   Ebook : +int pages)",
     R"(stateDiagram-v2
-  [*] --> Review
-  state decision <<choice>>
-  Review --> decision : Submit
-  decision --> Approved : Pass
-  decision --> Rejected : Fail
-  Approved --> [*]
-  Rejected --> [*]
+  state "Editorial review" as Workflow {
+    [*] --> Review
+    state decision <<choice>>
+    Review --> decision : Submit
+    decision --> Approved : Pass
+    decision --> Rejected : Fail
+    Approved --> [*]
+    Rejected --> [*]
+  }
 
   style Approved fill:#cfe,stroke:#298,color:#154
   style Rejected fill:#fee,stroke:#e77,color:#833)",

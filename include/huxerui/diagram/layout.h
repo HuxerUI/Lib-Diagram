@@ -39,7 +39,7 @@ struct DiagramPalette {
   Color note_fill;
   /// Outline of sequence and class notes.
   Color note_border;
-  /// Optional fill for flowchart decisions.
+  /// Optional fill for decision diamonds and state choices.
   std::optional<Color> decision_fill{};
   /// Optional fill for named component ports.
   std::optional<Color> port_fill{};

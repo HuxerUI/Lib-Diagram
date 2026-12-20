@@ -9,7 +9,7 @@ no WebView, JavaScript diagram engine or external rendering service.
 
 ## Gallery
 
-Select a diagram to open the full-size SVG exported by Lib-Diagram. The flowchart, component and class
+Select a diagram to open the full-size SVG exported by Lib-Diagram. The flowchart, component, class and state
 examples use [orthogonal routing and layered colors](#routing-and-graph-styles).
 
 <table>
@@ -50,7 +50,7 @@ examples use [orthogonal routing and layered colors](#routing-and-graph-styles).
     </td>
     <td align="center">
       <strong>State diagram</strong><br>
-      <a href="docs/state.svg"><img src="docs/state.svg" width="200" alt="Review decision with approved and rejected states"></a>
+      <a href="docs/state.svg"><img src="docs/state.svg" width="220" alt="Editorial review with a choice and two terminal paths"></a>
     </td>
   </tr>
   <tr valign="top">
@@ -387,6 +387,10 @@ Use `state "Display label" as ID` or `ID : Display label` to name a state. The s
 note to a simple state with `note left of` or `note right of`. Use `--` to separate concurrent regions
 inside a composite. Each region has its own initial and final states.
 
+Orthogonal transitions stay within their composite or concurrent region when a clear route exists.
+Layered styling emphasizes composite headings, choice diamonds and start and end symbols. Set
+`DiagramPalette::decision_fill` to customize a choice without changing its transitions.
+
 ### Entity-relationship diagrams
 
 An [ER diagram](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) can declare an entity by name,
@@ -565,7 +569,7 @@ const bool canRoute = SupportsLayoutMode(document, DiagramLayoutMode::Orthogonal
 const bool canStyle = SupportsAppearance(document, DiagramAppearance::Layered);
 ```
 
-Flowcharts, component diagrams and class diagrams support two independent options. Both default to
+Flowcharts, component diagrams, class diagrams and state diagrams support two independent options. Both default to
 `Classic`. Other diagram types keep their existing layout and drawing rules.
 
 - `DiagramLayoutMode::Orthogonal` prefers horizontal and vertical segments. It separates return paths,
@@ -768,7 +772,7 @@ huxerui run windows -e preview
 
 Choose Mermaid or PlantUML, select a [sample](examples/preview/src/samples.h) and edit its source.
 Switching languages loads the corresponding example when available, or the sequence example otherwise.
-For flowcharts, components and classes, toggle **Orthogonal** and **Layered** independently. The preview
+For supported diagrams, toggle **Orthogonal** and **Layered** independently. The preview
 starts with both enabled. Turn both off to compare the classic rendering.
 Use **Export** to save the current diagram with those settings. The preview grid stays out of exported files.
 On Web, a separate **Save** action opens the browser
