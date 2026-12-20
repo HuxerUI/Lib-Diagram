@@ -15,6 +15,7 @@ bool Vertical(const Graph& graph, int scope) {
 
 Size NodeSize(Builder& b, const Graph& graph, const Node& n) {
   const float em = b.em;
+  if (n.requirement) return b.MeasureRequirement(n);
   if (n.shape == NodeShape::Entity) return b.MeasureEntity(n);
   if (n.shape == NodeShape::Initial) return {em * 1.15F, em * 1.15F};
   if (n.shape == NodeShape::Final) return {em * 1.6F, em * 1.6F};
@@ -153,6 +154,13 @@ private:
     return size;
   }
 
+  // Put implementation and verification elements beyond their requirements. Only the
+  // ranking direction changes. Restore the original endpoint order before drawing.
+  bool ReverseForRanking(const Edge& edge) const {
+    return edge.srcBox < 0 && edge.dstBox < 0 && g.nodes[edge.src].shape == NodeShape::RequirementElement &&
+           g.nodes[edge.dst].shape == NodeShape::Requirement;
+  }
+
   void Place(int group) {
     dagre::Input input;
     const auto* box = group < 0 ? nullptr : &g.subgraphs[group];
@@ -183,6 +191,7 @@ private:
       dagre::Edge edge;
       edge.v = std::to_string(a);
       edge.w = std::to_string(z);
+      if (ReverseForRanking(e)) std::swap(edge.v, edge.w);
       edge.name = std::to_string(i);
       if (!e.label.empty()) {
         auto s = b.Measure(e.label);
@@ -215,6 +224,7 @@ private:
     for (std::size_t i = 0; i < arcs.size(); ++i) {
       auto& route = routes[arcs[i]];
       for (auto p : out.edges[i].points) route.points.push_back(point(p));
+      if (ReverseForRanking(g.edges[arcs[i]])) std::reverse(route.points.begin(), route.points.end());
       if (route.points.size() < 2) throw std::runtime_error("Edge routing failed");
       route.label = out.edges[i].has_label ? point(out.edges[i].label) : route.points[route.points.size() / 2];
     }
@@ -342,6 +352,10 @@ void DrawEdge(Builder& b, const Model& model, const Placement& layout, std::size
 
 void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
   const auto& graph = model.graph;
+  if (node.requirement) {
+    b.DrawRequirement(node, r);
+    return;
+  }
   auto style = graph.Style(node.id);
   if (model.kind == DiagramType::UseCase && node.shape != NodeShape::Actor) {
     const auto id = static_cast<int>(&node - graph.nodes.data());

@@ -5,7 +5,7 @@
 
 namespace preview {
 
-inline constexpr std::array<std::string_view, 9> kSamples = {
+inline constexpr std::array<std::string_view, 10> kSamples = {
     R"(flowchart TD
   A([New order]) --> B{In stock?}
   B -->|Yes| C[Pack items]
@@ -123,6 +123,41 @@ inline constexpr std::array<std::string_view, 9> kSamples = {
   section Release
   Integration :crit, qa, after api ui, 4d
   Go live :milestone, live, after qa, 0d)",
+    R"(requirementDiagram
+  direction TB
+  requirement Renewal {
+    id: "R-01"
+    text: "Readers can renew online"
+    risk: medium
+    verifymethod: demonstration
+  }
+  functionalRequirement Holds {
+    id: "R-02"
+    text: "Block renewals for reserved books"
+    risk: high
+    verifymethod: test
+  }
+  functionalRequirement DueDate {
+    id: "R-03"
+    text: "Extend the due date by 14 days"
+    risk: medium
+    verifymethod: test
+  }
+  element HoldAPI {
+    type: API
+  }
+  element RenewalTests {
+    type: TestCase
+  }
+  element Calendar {
+    type: Service
+  }
+  Renewal - contains -> Holds
+  Renewal - contains -> DueDate
+  HoldAPI - satisfies -> Holds
+  RenewalTests - verifies -> Holds
+  RenewalTests - verifies -> DueDate
+  Calendar - satisfies -> DueDate)",
 };
 
 } // namespace preview

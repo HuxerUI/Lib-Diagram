@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="638.89215" height="539.64001" viewBox="0 0 638.89215 539.64001" stroke-linejoin="round" stroke-linecap="round">
+<rect width="100%" height="100%" fill="rgb(255,255,255)"/>
+<path d="M227.79266 147.25999L164.68047 190.06L164.68047 232.86" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<path d="M169.90286 221.98L164.68047 232.86L159.45807 221.98" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<rect x="132.12968" y="176.25999" width="65.101562" height="27.6" rx="4" fill="rgb(255,255,255)"/>
+<text xml:space="preserve" x="135.12968" y="196.685" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">contains</text>
+<path d="M420.31436 147.25999L483.42657 190.06L483.42657 232.86" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<path d="M488.64899 221.98L483.42657 232.86L478.20416 221.98" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<rect x="450.87579" y="176.25999" width="65.101562" height="27.6" rx="4" fill="rgb(255,255,255)"/>
+<text xml:space="preserve" x="453.87579" y="196.685" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">contains</text>
+<path d="M123.53984 449.02002L123.53984 406.22L139.83165 363.42001" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6" stroke-dasharray="5 5"/>
+<path d="M131.08035 371.73041L139.83165 363.42001L140.84187 375.44611" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<rect x="93.012497" y="392.42001" width="61.054688" height="27.6" rx="4" fill="rgb(255,255,255)"/>
+<text xml:space="preserve" x="96.012497" y="412.845" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">satisfies</text>
+<path d="M296.77869 449.02002L265.19415 406.22L225.39043 363.42001" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6" stroke-dasharray="5 5"/>
+<path d="M228.97559 374.94366L225.39043 363.42001L236.62405 367.83063" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<rect x="237.44023" y="392.42001" width="55.507812" height="27.6" rx="4" fill="rgb(255,255,255)"/>
+<text xml:space="preserve" x="240.44023" y="412.845" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">verifies</text>
+<path d="M351.32837 449.02002L382.9129 406.22L422.71661 363.42001" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6" stroke-dasharray="5 5"/>
+<path d="M411.483 367.83063L422.71661 363.42001L419.13144 374.94366" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<rect x="355.159" y="392.42001" width="55.507812" height="27.6" rx="4" fill="rgb(255,255,255)"/>
+<text xml:space="preserve" x="358.159" y="412.845" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">verifies</text>
+<path d="M524.5672 449.02002L524.5672 406.22L508.27539 363.42001" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6" stroke-dasharray="5 5"/>
+<path d="M507.26517 375.44611L508.27539 363.42001L517.02667 371.73041" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<rect x="494.03986" y="392.42001" width="61.054688" height="27.6" rx="4" fill="rgb(255,255,255)"/>
+<text xml:space="preserve" x="497.03986" y="412.845" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">satisfies</text>
+<rect x="183.92461" y="16.700001" width="280.25781" height="130.56" rx="9.2799997" fill="rgb(248,249,252)" stroke="rgb(83,116,191)" stroke-width="1.4"/>
+<rect x="184.92461" y="17.700001" width="278.25781" height="36.599998" rx="9.2799997" fill="rgb(229,234,245)"/>
+<text xml:space="preserve" x="199.92461" y="42.625" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(57,83,135)">Renewal   ·   R-01</text>
+<text xml:space="preserve" x="199.92461" y="78.445" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(57,83,135)">Requirement</text>
+<text xml:space="preserve" x="199.92461" y="106.765" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Readers can renew online</text>
+<text xml:space="preserve" x="199.92461" y="135.08499" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(48,65,94)">Risk medium   ·   demonstration</text>
+<rect x="16.700001" y="232.86" width="295.96094" height="130.56" rx="9.2799997" fill="rgb(248,249,252)" stroke="rgb(83,116,191)" stroke-width="1.4"/>
+<rect x="17.700001" y="233.86" width="293.96094" height="36.599998" rx="9.2799997" fill="rgb(229,234,245)"/>
+<text xml:space="preserve" x="32.700001" y="258.785" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(57,83,135)">Holds   ·   R-02</text>
+<text xml:space="preserve" x="32.700001" y="294.60501" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(57,83,135)">Functional requirement</text>
+<text xml:space="preserve" x="32.700001" y="322.92502" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Block renewals for reserved books</text>
+<text xml:space="preserve" x="32.700001" y="351.24503" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(48,65,94)">Risk high   ·   test</text>
+<rect x="344.66095" y="232.86" width="277.53125" height="130.56" rx="9.2799997" fill="rgb(248,249,252)" stroke="rgb(83,116,191)" stroke-width="1.4"/>
+<rect x="345.66095" y="233.86" width="275.53125" height="36.599998" rx="9.2799997" fill="rgb(229,234,245)"/>
+<text xml:space="preserve" x="360.66095" y="258.785" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(57,83,135)">DueDate   ·   R-03</text>
+<text xml:space="preserve" x="360.66095" y="294.60501" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(57,83,135)">Functional requirement</text>
+<text xml:space="preserve" x="360.66095" y="322.92502" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Extend the due date by 14 days</text>
+<text xml:space="preserve" x="360.66095" y="351.24503" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(48,65,94)">Risk medium   ·   test</text>
+<rect x="39.539845" y="449.02002" width="168" height="73.919998" rx="9.2799997" fill="rgb(246,251,250)" stroke="rgb(36,154,142)" stroke-width="1.4"/>
+<rect x="40.539845" y="450.02002" width="166" height="36.599998" rx="9.2799997" fill="rgb(222,240,238)"/>
+<text xml:space="preserve" x="55.539845" y="474.94501" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(31,103,108)">HoldAPI</text>
+<text xml:space="preserve" x="55.539845" y="510.76501" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(31,103,108)">API</text>
+<rect x="240.05351" y="449.02002" width="168" height="73.919998" rx="9.2799997" fill="rgb(246,251,250)" stroke="rgb(36,154,142)" stroke-width="1.4"/>
+<rect x="241.05351" y="450.02002" width="166" height="36.599998" rx="9.2799997" fill="rgb(222,240,238)"/>
+<text xml:space="preserve" x="256.05353" y="474.94501" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(31,103,108)">RenewalTests</text>
+<text xml:space="preserve" x="256.05353" y="510.76501" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(31,103,108)">TestCase</text>
+<rect x="440.5672" y="449.02002" width="168" height="73.919998" rx="9.2799997" fill="rgb(246,251,250)" stroke="rgb(36,154,142)" stroke-width="1.4"/>
+<rect x="441.5672" y="450.02002" width="166" height="36.599998" rx="9.2799997" fill="rgb(222,240,238)"/>
+<text xml:space="preserve" x="456.5672" y="474.94501" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(31,103,108)">Calendar</text>
+<text xml:space="preserve" x="456.5672" y="510.76501" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(31,103,108)">Service</text>
+</svg>

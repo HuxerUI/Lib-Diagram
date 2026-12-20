@@ -100,6 +100,7 @@ Use the constructor that matches the data your application already owns.
 | Use case | `usecase`, `usecase-beta` | Actors, elliptical and rectangular cases, system boundaries, associations, inclusion, extension and generalization |
 | Mind map | `mindmap` | Indented topics, plain labels, rectangles, rounded boxes, circles and balanced branches |
 | Architecture | `architecture`, `architecture-beta` | Nested groups, services, junctions, directional ports and arrows |
+| Requirement | `requirementDiagram` | Six requirement categories, external elements and seven traceability relationships |
 | Gantt | `gantt` | Sections, start and end dates, day and week durations, dependencies, task states and milestones |
 
 | Sequence diagram | Class diagram |
@@ -235,6 +236,34 @@ days and custom calendars are outside the supported grammar.
 
 ![Library release schedule](docs/gantt.svg)
 
+### Requirement diagrams
+
+A [requirement diagram](https://mermaid.js.org/syntax/requirementDiagram.html) connects requirements
+to their implementation and verification elements. Use declaration names as endpoints. The `id` field
+is a display value, independent of element identity.
+
+```mermaid
+requirementDiagram
+  requirement Holds {
+    id: "R-02"
+    text: "Block renewals for reserved books"
+    risk: high
+    verifymethod: test
+  }
+  element RenewalTests {
+    type: TestCase
+  }
+  RenewalTests - verifies -> Holds
+```
+
+The supported blocks are `requirement`, `functionalRequirement`, `interfaceRequirement`,
+`performanceRequirement`, `physicalRequirement`, `designConstraint` and `element`.
+Use one field per line. External elements accept `type` and `docref`. References remain plain text.
+Relationships accept `contains`, `copies`, `derives`, `satisfies`, `verifies`, `refines` and `traces`,
+including reverse notation such as `Holds <- verifies - RenewalTests`. Set `direction` to `TB`, `BT`, `LR` or `RL`.
+
+![Renewal rules, implementation and shared tests](docs/requirement.svg)
+
 ### Syntax boundaries
 
 Lib-Diagram implements a subset of Mermaid. Basic `style`, `classDef` and class assignments support fill,
@@ -311,6 +340,7 @@ return Diagram(layout)
 `HighlightRelated()` emphasizes directly connected nodes and links, or the endpoints of the selected link.
 Sequence messages connect their sender and receiver. Groups, notes and elements without recorded connections
 (including Gantt tasks) retain their selection outline. Highlighting is off by default and never affects exports.
+Requirement blocks report `Requirement` or `RequirementElement` with the entire declaration range.
 The [preview](examples/preview/src/preview.cpp) links source ranges and diagram elements in both directions.
 Use the element picker to focus a target, or choose a candidate when a statement describes several elements.
 

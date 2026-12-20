@@ -34,6 +34,8 @@ enum class NodeShape {
   Entity,
   Actor,
   UseCase,
+  Requirement,
+  RequirementElement,
   Plain
 };
 enum class LineStyle { Solid, Dotted, Thick, Invisible };
@@ -57,6 +59,10 @@ struct StateNote {
   DiagramSourceRange range;
 };
 
+struct RequirementFields {
+  std::string category, identifier, text, risk, method, type, reference;
+};
+
 struct Node {
   std::string id, label;
   NodeShape shape = NodeShape::Rect;
@@ -65,6 +71,7 @@ struct Node {
   std::vector<Attribute> attributes;
   std::vector<StateNote> notes;
   DiagramSourceRange range;
+  std::optional<RequirementFields> requirement{};
 };
 
 struct Edge {

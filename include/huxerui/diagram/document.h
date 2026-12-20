@@ -32,7 +32,9 @@ enum class DiagramType {
   /// Groups, services and junctions connected through directional ports.
   Architecture,
   /// A project schedule with task dependencies and milestones.
-  Gantt
+  Gantt,
+  /// A set of requirements, external elements and traceability relationships.
+  Requirement
 };
 
 /// @brief Machine-readable reason for a parser or layout diagnostic.

@@ -120,7 +120,11 @@ enum class DiagramElementKind {
   /// A task interval on the Gantt time axis.
   Task,
   /// A single event on the Gantt time axis.
-  Milestone
+  Milestone,
+  /// A named requirement or constraint, identified by its declaration name.
+  Requirement,
+  /// An external element referenced by a requirement diagram.
+  RequirementElement
 };
 
 /// @brief An object in the measured scene and its location in the original source.

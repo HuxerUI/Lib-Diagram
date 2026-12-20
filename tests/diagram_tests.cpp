@@ -406,6 +406,55 @@ void Gantt() {
   Check(name && name->id == row.id, "Task name hit");
 }
 
+void Requirements() {
+  const auto source = preview::kSamples[9];
+  const auto layout = Render(source);
+  const auto svg = layout.ToSvg();
+  Check(layout.Document().Type() == DiagramType::Requirement && layout.Elements().size() == 12,
+        "Requirements with shared verification");
+  const auto parent = Find(layout, "Renewal"), child = Find(layout, "Holds"), test = Find(layout, "RenewalTests");
+  Check(parent.kind == DiagramElementKind::Requirement && test.kind == DiagramElementKind::RequirementElement,
+        "Requirement kinds");
+  Check(child.bounds.y > parent.bounds.y && test.bounds.y > child.bounds.y, "Requirement levels");
+  Check(svg.find("R-02") != svg.npos && svg.find("Risk high") != svg.npos, "Requirement metadata");
+  const auto range = child.source_range;
+  Check(source.substr(range.begin, range.end - range.begin).ends_with('}'), "Whole requirement block");
+  const auto hit = layout.HitTest(Middle(test.bounds));
+  Check(hit && hit->id == test.id && Find(layout, "edge:3").label == "verifies", "Requirement hit");
+  const std::string declarations = R"(requirementDiagram
+  "借阅 规则" <- satisfies - api
+  requirement "借阅 规则" {
+    id: "R-01"
+    text: "图书已被预约时不可续借。超过借阅期限后需要联系工作人员。"
+    risk: High
+    verifymethod: Inspection
+  }
+  element api {
+    type: "Library API"
+    docref: "docs/api"
+  })";
+  auto forward = declarations;
+  const auto start = forward.find('"');
+  forward.replace(start, forward.find('\n', start) - start, "api - satisfies -> \"借阅 规则\"");
+  const auto reversed = Render(declarations);
+  Check(reversed.ToSvg() == Render(forward).ToSvg(), "Forward references and reversed syntax");
+  Check(Find(reversed, "借阅 规则").bounds.width < 22.F * DiagramLayoutOptions{}.font_size,
+        "CJK description wrapping");
+  Check(reversed.ToSvg().find("docs/api") != svg.npos, "Element reference");
+  for (const std::string dir : {"TB", "BT", "LR", "RL"}) {
+    const auto graph = Render("requirementDiagram\ndirection " + dir +
+                              "\nphysicalRequirement A {\n}\ndesignConstraint B {\n}\nA - contains -> B");
+    const auto a = Middle(Find(graph, "A").bounds), b = Middle(Find(graph, "B").bounds);
+    Check(dir == "TB" ? a.y < b.y : dir == "BT" ? a.y > b.y : dir == "LR" ? a.x < b.x : a.x > b.x,
+          "Requirement direction");
+  }
+  for (const std::string type : {"contains", "copies", "derives", "satisfies", "verifies", "refines", "traces"}) {
+    const auto graph = Render("requirementDiagram\ninterfaceRequirement A {\n}\nperformanceRequirement B {\n}\n"
+                              "A - " + type + " -> B");
+    Check(Find(graph, "edge:0").label == type, "Requirement relationship");
+  }
+}
+
 void Diagnostics() {
   auto fails = [](std::string_view input, DiagramErrorCode code, DiagramParseOptions opts = {}) {
     const auto doc = ParseMermaid(input, opts);
@@ -415,6 +464,17 @@ void Diagnostics() {
     return doc.Diagnostics().back().range;
   };
   fails("", DiagramErrorCode::EmptyDiagram);
+  fails("requirementDiagram\nrequirement A {\nrisk: urgent\n}", DiagramErrorCode::InvalidSyntax);
+  fails("requirementDiagram\nrequirement A {\nverifymethod: none\n}", DiagramErrorCode::InvalidSyntax);
+  fails("requirementDiagram\nrequirement A {\nid: 2\nid: 3\n}", DiagramErrorCode::InvalidSyntax);
+  fails("requirementDiagram\nrequirement A {\n}\nelement A {\n}", DiagramErrorCode::InvalidSyntax);
+  fails("requirementDiagram\nrequirement A {\nid: 2", DiagramErrorCode::InvalidSyntax);
+  fails("requirementDiagram\nelement A {\nrisk: low\n}", DiagramErrorCode::InvalidSyntax);
+  const std::string unknown_verifier = "requirementDiagram\nrequirement A {\n}\nB - verifies -> A";
+  const auto where = fails(unknown_verifier, DiagramErrorCode::InvalidSyntax);
+  Check(unknown_verifier.substr(where.begin, where.end - where.begin) == "B - verifies -> A", "Unknown verifier range");
+  fails(preview::kSamples[9], DiagramErrorCode::LimitExceeded, {.max_nodes = 3});
+  fails(preview::kSamples[9], DiagramErrorCode::LimitExceeded, {.max_edges = 2});
   fails("gantt\nTask :2026-02-29, 2d", DiagramErrorCode::InvalidSyntax);
   fails("gantt\nTask :2024-02-10, 2024-02-01", DiagramErrorCode::InvalidSyntax);
   fails("gantt\nTask :2024-01-01, 0d", DiagramErrorCode::InvalidSyntax);
@@ -919,6 +979,7 @@ int main() {
   run("Mind maps", MindMaps);
   run("Architecture", Architecture);
   run("Gantt", Gantt);
+  run("Requirements", Requirements);
   run("Diagnostics", Diagnostics);
   run("CacheAndExport", CacheAndExport);
   run("ViewInteractions", ViewInteractions);

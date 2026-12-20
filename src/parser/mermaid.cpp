@@ -1132,6 +1132,9 @@ void Parse(Model& d) {
     } else if (type == "gantt") {
       d.kind = DiagramType::Gantt;
       ParseGantt(lines, d);
+    } else if (type == "requirementDiagram") {
+      d.kind = DiagramType::Requirement;
+      ParseRequirement(lines, d);
     } else
       throw DiagramDiagnostic{DiagramErrorCode::UnsupportedDiagram, DiagramDiagnosticSeverity::Error,
                               lines.front().range, "Unsupported diagram type"};
