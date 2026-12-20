@@ -291,6 +291,37 @@ void Entities() {
   Render("erDiagram\nA }|--|| B : \"\"\nB ||--o| C : owns\nD");
 }
 
+void UseCases() {
+  const std::string source = R"(usecase-beta
+  direction LR
+  Reader -- Renew
+  Renew ..> : include Verify
+  Coupon ..> : extend Renew
+  Student --|> Reader
+  actor Reader("读者")
+  actor Student
+  systemBoundary app["Library"]
+    Renew("Renew loan")
+    Verify[Check account]
+    Coupon
+  end)";
+  const auto layout = Render(source);
+  Check(layout.Document().Type() == DiagramType::UseCase, "Use case type");
+  const auto actor = Find(layout, "Reader"), renew = Find(layout, "Renew");
+  Check(actor.kind == DiagramElementKind::Actor && actor.label == "读者", "Forward actor declaration");
+  Check(source.substr(actor.source_range.begin, actor.source_range.end - actor.source_range.begin) ==
+            "actor Reader(\"读者\")", "Actor declaration range");
+  Check(renew.kind == DiagramElementKind::UseCase && Find(layout, "app").bounds.Contains(Middle(renew.bounds)),
+        "System membership");
+  const auto hit = layout.HitTest(Middle(renew.bounds));
+  Check(hit && hit->id == renew.id, "Use case hit");
+  Check(Find(layout, "edge:1").label == "«include»" && Find(layout, "edge:2").label == "«extend»",
+        "Use case dependencies");
+  Check(layout.ToSvg().find("stroke-dasharray") != std::string::npos, "Dependency line style");
+  auto plain = Render("usecase\nactor A\nA -- \"manages\" --> B\nB <-- C\n\"Anonymous case\"");
+  Check(Find(plain, "edge:0").label == "manages", "Association label");
+}
+
 void Diagnostics() {
   auto fails = [](std::string_view input, DiagramErrorCode code, DiagramParseOptions opts = {}) {
     const auto doc = ParseMermaid(input, opts);
@@ -300,6 +331,12 @@ void Diagnostics() {
     return doc.Diagnostics().back().range;
   };
   fails("", DiagramErrorCode::EmptyDiagram);
+  fails("usecase\nactor A\nA ..> : include B", DiagramErrorCode::InvalidSyntax);
+  fails("usecase\nA --|> B\nactor B", DiagramErrorCode::InvalidSyntax);
+  fails("usecase\nsystemBoundary X\nY", DiagramErrorCode::InvalidSyntax);
+  fails("usecase\nsystemBoundary X\nsystemBoundary Y", DiagramErrorCode::InvalidSyntax);
+  fails("usecase\nA -->", DiagramErrorCode::InvalidSyntax);
+  fails("usecase\nA -- B\nA -- C", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
   fails("stateDiagram\nstate A {\n--\nB\n}", DiagramErrorCode::InvalidSyntax);
   fails("stateDiagram\nA\n--\nB", DiagramErrorCode::InvalidSyntax);
   fails("stateDiagram\nstate A {\nB", DiagramErrorCode::InvalidSyntax);
@@ -478,6 +515,16 @@ void Preview() {
   const Application app(preview::Workspace, {.show_debug_overlay = false});
   UiTest ui(app, {.viewport = {360, 800}, .resource_provider = std::make_shared<PreviewResources>()});
   Check(ui.Find(UiSelector::Key("diagram")).Exists(), "Missing preview diagram");
+  const auto samples = ui.Find(UiSelector::Key("samples"));
+  samples.Tap();
+  ui.Pump();
+  ui.Find(UiSelector::Text("Use case")).Tap();
+  ui.Pump();
+  Check(ui.Find(UiSelector::Text("usecase")).Exists(), "Switch to use case");
+  samples.Tap();
+  ui.Pump();
+  ui.Find(UiSelector::Text("Flowchart")).Tap();
+  ui.Pump();
   const auto before = ui.CaptureSnapshot();
   ui.Find(UiSelector::Key("dark")).Tap();
   Check(before != ui.CaptureSnapshot(), "Dark toggle");
@@ -501,7 +548,7 @@ void Preview() {
   Check(ui.Find(UiSelector::Key("diagnostic")).Exists(), "Missing live diagnostic");
   editor.ReplaceText("sequenceDiagram\nAlice->>Bob: Hi");
   Check(ui.Find(UiSelector::Key("diagram")).Exists(), "Live preview did not recover");
-  for (auto i : {3, 4}) {
+  for (std::size_t i = 3; i < preview::kSamples.size(); ++i) {
     editor.ReplaceText(std::string(preview::kSamples[i]));
     Check(ui.Find(UiSelector::Key("diagram")).One().in_viewport, "Native diagram preview");
   }
@@ -515,7 +562,7 @@ void Preview() {
   ui.SetWindowMetrics({.viewport = {360, 480}});
   ui.Pump();
   Check(editor.One().focused && editor.One().in_viewport, "Compact editor focus");
-  for (auto i : {3, 4}) {
+  for (std::size_t i = 3; i < preview::kSamples.size(); ++i) {
     editor.ReplaceText(std::string(preview::kSamples[i]));
     Check(ui.Find(UiSelector::Text("Valid syntax")).Exists(), "Compact source validation");
   }
@@ -611,6 +658,7 @@ int main() {
   run("Classes", Classes);
   run("States", States);
   run("Entities", Entities);
+  run("Use cases", UseCases);
   run("Diagnostics", Diagnostics);
   run("CacheAndExport", CacheAndExport);
   run("ViewInteractions", ViewInteractions);

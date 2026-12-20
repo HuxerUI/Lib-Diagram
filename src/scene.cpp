@@ -159,6 +159,28 @@ void Builder::Arrow(Point tip, Point inside, Tip kind, Color color) {
   }
 }
 
+Color Builder::SeriesColor(std::size_t index) const {
+  switch (index % 4) {
+    case 0:
+      return palette.accent;
+    case 1:
+      return MixColor(Color::Rgb(234, 133, 56), palette.text, .12F);
+    case 2:
+      return MixColor(Color::Rgb(37, 169, 152), palette.text, .12F);
+    default:
+      return MixColor(Color::Rgb(153, 116, 232), palette.text, .12F);
+  }
+}
+
+void Builder::DrawActor(Point p) {
+  const float u = em;
+  const auto ink = palette.node_border;
+  PathLine(Ellipse(Centered(p, {u, u})), ink, 1.6F, false, palette.node_fill);
+  PathLine({p + Point{0, u * .5F}, p + Point{0, u * 1.5F}}, ink);
+  PathLine({p + Point{-u * .7F, u * .9F}, p + Point{u * .7F, u * .9F}}, ink);
+  PathLine({p + Point{-u * .6F, u * 2.2F}, p + Point{0, u * 1.5F}, p + Point{u * .6F, u * 2.2F}}, ink);
+}
+
 void Builder::Element(DiagramElement item, HitRegion hit) {
   scene.elements.push_back(std::move(item));
   scene.hits.push_back(std::move(hit));

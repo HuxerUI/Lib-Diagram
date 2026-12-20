@@ -26,15 +26,6 @@ struct FrameLayout {
   float top = 0, bottom = 0;
   std::vector<std::pair<float, std::string>> sections;
 };
-
-void DrawActor(Builder& b, Point p) {
-  const float u = b.em;
-  const auto ink = b.palette.node_border;
-  b.PathLine(Ellipse(Centered(p, {u, u})), ink, 1.6F, false, b.palette.node_fill);
-  b.PathLine({p + Point{0, u * .5F}, p + Point{0, u * 1.5F}}, ink);
-  b.PathLine({p + Point{-u * .7F, u * .9F}, p + Point{u * .7F, u * .9F}}, ink);
-  b.PathLine({p + Point{-u * .6F, u * 2.2F}, p + Point{0, u * 1.5F}, p + Point{u * .6F, u * 2.2F}}, ink);
-}
 }  // namespace
 
 void Builder::DrawSequence(const Sequence& s) {
@@ -173,7 +164,7 @@ void Builder::DrawSequence(const Sequence& s) {
       PathLine({{x[i], start}, {x[i], end}}, palette.group_border, 1.3F, true);
     });
     if (s.participantIsActor[i]) {
-      DrawActor(*this, {x[i], head.y + em * .5F});
+      DrawActor({x[i], head.y + em * .5F});
       Text(s.participantLabels[i], {x[i], -Measure(s.participantLabels[i], true).height / 2 - em * .25F},
            palette.text, true);
     } else {

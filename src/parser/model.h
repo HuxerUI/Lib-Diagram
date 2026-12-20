@@ -31,10 +31,12 @@ enum class NodeShape {
   Final,
   Choice,
   Bar,
-  Entity
+  Entity,
+  Actor,
+  UseCase
 };
 enum class LineStyle { Solid, Dotted, Thick, Invisible };
-enum class EdgeEnd { None, Arrow, Circle, Cross, ZeroOrOne, One, ZeroOrMany, OneOrMany };
+enum class EdgeEnd { None, Arrow, Open, Triangle, Circle, Cross, ZeroOrOne, One, ZeroOrMany, OneOrMany };
 enum class Marker { None, Triangle, Diamond, DiamondFilled, Arrow, Lollipop };
 enum class SequenceArrow { None, Filled, Open, Cross };
 

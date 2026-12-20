@@ -47,6 +47,11 @@ struct Scene {
   void Paint(PaintContext& paint, Point origin, std::optional<Color> backdrop) const;
 };
 
+inline Color MixColor(Color a, Color b, float t) {
+  return {a.red + (b.red - a.red) * t, a.green + (b.green - a.green) * t,
+          a.blue + (b.blue - a.blue) * t, a.alpha + (b.alpha - a.alpha) * t};
+}
+
 inline Rect Centered(Point p, Size size) {
   return {p.x - size.width / 2, p.y - size.height / 2, size.width, size.height};
 }
@@ -89,6 +94,8 @@ public:
   void DrawEntity(const Node& entity, Rect bounds, const NodeStyle& style);
   void Cardinality(Point tip, Point inside, EdgeEnd end);
   void DrawGraph(const Model& model);
+  Color SeriesColor(std::size_t index) const;
+  void DrawActor(Point head);
   void DrawSequence(const Sequence& seq);
 
   Scene& scene;

@@ -1120,6 +1120,9 @@ void Parse(Model& d) {
     } else if (type == "erDiagram") {
       d.kind = DiagramType::EntityRelationship;
       ParseER(lines, d);
+    } else if (type == "usecase" || type == "usecase-beta") {
+      d.kind = DiagramType::UseCase;
+      ParseUseCase(lines, d);
     } else
       throw DiagramDiagnostic{DiagramErrorCode::UnsupportedDiagram, DiagramDiagnosticSeverity::Error,
                               lines.front().range, "Unsupported diagram type"};

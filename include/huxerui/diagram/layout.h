@@ -93,7 +93,7 @@ enum class DiagramElementKind {
   Node,
   /// A graph connector, state transition or relationship.
   Edge,
-  /// A subgraph, class namespace, composite state or sequence frame.
+  /// A subgraph, namespace, composite state, system boundary or sequence frame.
   Group,
   /// A sequence participant or actor header.
   Participant,
@@ -108,7 +108,11 @@ enum class DiagramElementKind {
   /// An entity header and its attribute table.
   Entity,
   /// One entity attribute row, identified by the entity ID and attribute name.
-  Attribute
+  Attribute,
+  /// A UML actor and its display name.
+  Actor,
+  /// An elliptical or rectangular use case.
+  UseCase
 };
 
 /// @brief An object in the measured scene and its location in the original source.

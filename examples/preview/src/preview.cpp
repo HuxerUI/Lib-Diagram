@@ -44,19 +44,6 @@ ThemeDefinition PreviewTheme(bool dark) {
   c.secondary = dark ? Color::Rgb(104, 223, 194) : Color::Rgb(14, 128, 108);
 
   auto definition = FlatThemeDefinition(theme);
-  auto tabs = SegmentedButtonStyle::Default();
-  tabs.background = c.background;
-  tabs.border = {Color::Transparent(), 0.F};
-  tabs.selected_background = c.primary_container;
-  tabs.selected_border = tabs.border;
-  tabs.label_style = Label(13.F, c.on_surface_variant, FontWeight::SemiBold);
-  tabs.selected_label = c.primary;
-  tabs.icon_size = 16.F;
-  tabs.icon_spacing = 6.F;
-  tabs.minimum_height = 36.F;
-  tabs.padding = EdgeInsets::Symmetric(6.F, 8.F);
-  definition.Set(tabs);
-
   auto icon = IconButtonStyle::Default();
   icon.foreground = c.on_surface_variant;
   icon.icon_size = 18.F;
@@ -215,30 +202,38 @@ Task<std::shared_ptr<Prepared>> Prepare(DiagramLayout layout, std::size_t format
 [[huxerui::composable]] View Toolbar(State<bool> dark, State<std::size_t> sample,
                                    std::function<void(std::size_t)> load, DiagramLayout layout) {
   const auto& c = UseTheme().colors;
-  const auto viewport = UseViewportClass();
-  const bool wide = viewport == ViewportClass::Expanded;
-  const bool compact = viewport == ViewportClass::Compact;
-  const auto tabs = [&] {
-    auto control = compact
-        ? SegmentedButton({"Flow", "Seq", "Class", "State", "ER"}, sample)
-        : SegmentedButton(std::vector<SegmentedButtonItem>{
-            {icons::flow, "Flowchart"},
-            {icons::sequence, "Sequence"},
-            {icons::model, "Class"},
-            {icons::state, "State"},
-            {icons::entity, "ER"},
-          }, sample);
-    return std::move(control)
-      .OnChanged(load)
-      .With(Background(c.background), CornerRadius(11.F), Padding(3.F))
-      .Key("samples");
+  const bool wide = UseViewportClass() == ViewportClass::Expanded;
+  struct Sample {
+    ImageResource icon;
+    const char* name;
   };
+  const std::array samples{
+    Sample{icons::flow, "Flowchart"},
+    Sample{icons::sequence, "Sequence"},
+    Sample{icons::model, "Class"},
+    Sample{icons::state, "State"},
+    Sample{icons::entity, "Entity relationship"},
+    Sample{icons::usecase, "Use case"},
+  };
+  static_assert(samples.size() == kSamples.size());
+  auto picker = Select(samples, sample, [c](const Sample& item) {
+    return Row {
+      Glyph(item.icon, c.primary),
+      Text(item.name).Style(Label(14.F, c.on_surface, FontWeight::SemiBold)),
+    }.With(
+      CrossAlign(CrossAxisAlignment::Center),
+      Spacing(9.F),
+      Semantics{.label = item.name}
+    );
+  })
+    .OnChanged(load)
+    .Key("samples");
   return Column {
     Row {
       Image(icons::brand).With(Frame{.width = 36.F, .height = 36.F}),
       Text("Lib-Diagram").Style(Label(wide ? 19.F : 17.F, c.on_surface, FontWeight::Bold)),
       Spacer(),
-      wide ? tabs() : View{},
+      wide ? std::move(picker).With(Frame{.width = 238.F}) : View{},
       wide ? Spacer() : View{},
       IconButton(dark ? icons::sun : icons::moon, "Toggle theme")
         .OnClick([dark] { dark = !dark; })
@@ -246,7 +241,7 @@ Task<std::shared_ptr<Prepared>> Prepare(DiagramLayout layout, std::size_t format
         .Key("dark"),
       ExportButton(layout),
     }.With(CrossAlign(CrossAxisAlignment::Center), Spacing(8.F)),
-    wide ? View{} : tabs(),
+    wide ? View{} : std::move(picker),
   }.With(
     CrossAlign(CrossAxisAlignment::Stretch),
     Spacing(12.F),

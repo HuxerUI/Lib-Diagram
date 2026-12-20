@@ -24,7 +24,9 @@ enum class DiagramType {
   /// A state machine with transitions and optional composite states.
   State,
   /// An entity-relationship diagram with attributes and cardinalities.
-  EntityRelationship
+  EntityRelationship,
+  /// A UML use case diagram with actors and optional system boundaries.
+  UseCase
 };
 
 /// @brief Machine-readable reason for a parser or layout diagnostic.

@@ -38,6 +38,10 @@ Size NodeSize(Builder& b, const Graph& graph, const Node& n) {
   s.width = std::max(s.width + em * 2.2F, em * 4);
   s.height += em * 1.35F;
   switch (n.shape) {
+    case NodeShape::Actor:
+      return {s.width - em, s.height + em * 2.1F};
+    case NodeShape::UseCase:
+      return {s.width * 1.24F, s.height * 1.2F};
     case NodeShape::DoubleCircle:
     case NodeShape::Circle: {
       const float d = std::max(s.width, s.height) + em * 0.45F;
@@ -223,7 +227,7 @@ Point Boundary(Rect r, Point port, NodeShape shape) {
   const Point c = Center(r), d = port - c;
   float x = std::abs(d.x) * 2 / r.width, y = std::abs(d.y) * 2 / r.height;
   float factor = std::max(x, y);
-  if (shape == NodeShape::Circle || shape == NodeShape::DoubleCircle ||
+  if (shape == NodeShape::UseCase || shape == NodeShape::Circle || shape == NodeShape::DoubleCircle ||
       shape == NodeShape::Initial || shape == NodeShape::Final)
     factor = std::hypot(x, y);
   if (shape == NodeShape::Diamond || shape == NodeShape::Choice) factor = x + y;
@@ -249,6 +253,10 @@ Tip MarkerTip(Marker marker) {
 
 Tip ArrowTip(EdgeEnd end) {
   switch (end) {
+    case EdgeEnd::Open:
+      return Tip::Open;
+    case EdgeEnd::Triangle:
+      return Tip::Triangle;
     case EdgeEnd::Arrow:
       return Tip::Filled;
     case EdgeEnd::Cross:
@@ -266,13 +274,23 @@ void DrawEdge(Builder& b, const Model& model, const Placement& layout, std::size
   const auto& route = layout.routes.at(index);
   if (route.points.size() < 2) throw std::runtime_error("Missing edge path");
   auto path = route.points;
+  // Dagre routes inter-group edges to the group itself. For a direct
+  // association use the actor's torso and the actual use case as endpoints.
+  if (model.kind == DiagramType::UseCase && edge.label.empty() && edge.src != edge.dst &&
+      model.graph.nodes[edge.src].subgraph != model.graph.nodes[edge.dst].subgraph) {
+    // Each port is projected onto its own shape toward the opposite center.
+    path = {Center(layout.nodes[edge.dst]), Center(layout.nodes[edge.src])};
+  }
   auto connect = [&](bool start) {
     int id = layout.End(edge, start);
     auto shape = id < static_cast<int>(model.graph.nodes.size()) ? model.graph.nodes[id].shape : NodeShape::Rect;
-    const auto box = layout.nodes[id];
+    auto box = layout.nodes[id];
+    if (shape == NodeShape::Actor) {
+      box = Centered({Center(box).x, box.y + b.em * 1.48F}, {b.em * 1.85F, b.em * 2.94F});
+    }
     auto& port = start ? path.front() : path.back();
     const Point anchor = Boundary(box, port, shape);
-    if (!Pad(box, 1).Contains(port)) {
+    if (model.kind != DiagramType::UseCase && !Pad(box, 1).Contains(port)) {
       if (start)
         path.insert(path.begin(), anchor);
       else
@@ -322,7 +340,27 @@ void DrawEdge(Builder& b, const Model& model, const Placement& layout, std::size
 
 void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
   const auto& graph = model.graph;
-  const auto style = graph.Style(node.id);
+  auto style = graph.Style(node.id);
+  if (model.kind == DiagramType::UseCase && node.shape != NodeShape::Actor) {
+    const auto id = static_cast<int>(&node - graph.nodes.data());
+    size_t color = 3;
+    for (const auto& edge : graph.edges) {
+      const int other = edge.src == id ? edge.dst : edge.dst == id ? edge.src : -1;
+      if (other >= 0 && graph.nodes[other].shape == NodeShape::Actor) {
+        color = std::count_if(graph.nodes.begin(), graph.nodes.begin() + other,
+                              [](const Node& n) { return n.shape == NodeShape::Actor; });
+        break;
+      }
+    }
+    style.stroke = b.SeriesColor(color);
+    style.fill = MixColor(b.palette.node_fill, *style.stroke, .1F);
+  }
+  if (node.shape == NodeShape::Actor) {
+    b.DrawActor({Center(r).x, r.y + b.em * .5F});
+    b.Text(node.label, {Center(r).x, r.y + r.height - b.Measure(node.label).height / 2}, b.palette.text);
+    b.Element({DiagramElementKind::Actor, node.id, node.label, r, node.range});
+    return;
+  }
   if (node.shape == NodeShape::Entity) {
     b.DrawEntity(node, r, style);
     return;
@@ -352,6 +390,7 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
       b.RectBox(r, symbol, symbol, b.em * 0.15F, 0.F);
       showLabel = false;
       break;
+    case NodeShape::UseCase:
     case NodeShape::Circle:
     case NodeShape::DoubleCircle:
       poly(Ellipse(r));
@@ -421,10 +460,11 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
     }
   } else if (showLabel)
     b.Text(node.label, c, text);
-  const auto kind = note                        ? DiagramElementKind::Note
-                    : model.kind == DiagramType::State ? DiagramElementKind::State
-                    : node.compartments.empty() ? DiagramElementKind::Node
-                                                : DiagramElementKind::Class;
+  auto kind = DiagramElementKind::Node;
+  if (note) kind = DiagramElementKind::Note;
+  else if (model.kind == DiagramType::UseCase) kind = DiagramElementKind::UseCase;
+  else if (model.kind == DiagramType::State) kind = DiagramElementKind::State;
+  else if (!node.compartments.empty()) kind = DiagramElementKind::Class;
   b.Element({kind, node.id, node.label, r, node.range});
 }
 

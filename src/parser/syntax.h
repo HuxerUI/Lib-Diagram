@@ -66,6 +66,7 @@ int AddSubgraph(Graph& graph, string_view id, const std::string& title, int pare
 void SetDirection(Graph& graph, int group, const SourceLine& line);
 
 void ParseState(const std::vector<SourceLine>& lines, Model& model);
+void ParseUseCase(const std::vector<SourceLine>& lines, Model& model);
 void ParseER(const std::vector<SourceLine>& lines, Model& model);
 
 } // namespace huxerui::diagram::detail::syntax
