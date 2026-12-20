@@ -73,7 +73,7 @@ std::string_view DiagramDocument::Source() const noexcept {
 }
 
 bool DiagramDocument::Empty() const noexcept {
-  return data_->graph.nodes.empty() && data_->sequence.participantIds.empty();
+  return data_->Empty();
 }
 
 bool DiagramDocument::HasErrors() const noexcept {

@@ -67,6 +67,7 @@ void SetDirection(Graph& graph, int group, const SourceLine& line);
 
 void ParseState(const std::vector<SourceLine>& lines, Model& model);
 void ParseUseCase(const std::vector<SourceLine>& lines, Model& model);
+void ParseArchitecture(const std::vector<SourceLine>& lines, Model& model);
 void ParseMindMap(const std::vector<SourceLine>& lines, Model& model);
 void ParseER(const std::vector<SourceLine>& lines, Model& model);
 

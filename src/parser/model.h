@@ -153,13 +153,39 @@ struct Sequence {
   DiagramSourceRange current;
 };
 
+enum class Icon { Server, Internet, Database, Disk, Cloud, Junction };
+
+struct Service {
+  std::string id, label;
+  Icon icon = Icon::Server;
+  int parent = -1;
+  DiagramSourceRange range;
+};
+
+struct Connection {
+  int from = -1, to = -1;
+  char start = 0, end = 0;
+  bool arrow_start = false, arrow_end = false;
+  DiagramSourceRange range;
+};
+
+struct Architecture {
+  std::vector<Service> groups, services;
+  std::vector<Connection> links;
+};
+
 struct Model {
   std::string source;
   DiagramType kind = DiagramType::Unknown;
   Graph graph;
   std::vector<Relation> relations;
   Sequence sequence;
+  Architecture architecture;
   std::vector<DiagramDiagnostic> diagnostics;
+
+  bool Empty() const noexcept {
+    return graph.nodes.empty() && sequence.participantIds.empty() && architecture.services.empty();
+  }
 };
 
 struct DocumentAccess {

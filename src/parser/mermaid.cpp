@@ -1126,6 +1126,9 @@ void Parse(Model& d) {
     } else if (type == "mindmap") {
       d.kind = DiagramType::MindMap;
       ParseMindMap(lines, d);
+    } else if (type == "architecture" || type == "architecture-beta") {
+      d.kind = DiagramType::Architecture;
+      ParseArchitecture(lines, d);
     } else
       throw DiagramDiagnostic{DiagramErrorCode::UnsupportedDiagram, DiagramDiagnosticSeverity::Error,
                               lines.front().range, "Unsupported diagram type"};
@@ -1135,9 +1138,9 @@ void Parse(Model& d) {
                    d.sequence.rows.size() > limits.max_edges || d.sequence.frames.size() > limits.max_edges ||
                    d.sequence.activations.size() > limits.max_edges,
                d.graph.current);
-    if (d.graph.nodes.empty() && d.sequence.participantIds.empty())
+    if (d.Empty())
       throw DiagramDiagnostic{DiagramErrorCode::EmptyDiagram, DiagramDiagnosticSeverity::Error, lines.front().range,
-                              "Diagram has no nodes or participants"};
+                              "Diagram has no elements"};
   } catch (const SyntaxError& e) {
     auto range = d.graph.current;
     for (const auto& line : lines) {

@@ -341,6 +341,38 @@ void MindMaps() {
   Render("mindmap\nOnly one");
 }
 
+void Architecture() {
+  const auto graph = Render(preview::kSamples[7]);
+  Check(graph.Document().Type() == DiagramType::Architecture, "Architecture type");
+  const auto web = Find(graph, "web"), search = Find(graph, "catalog"), loan = Find(graph, "loan");
+  Check(web.kind == DiagramElementKind::Service && web.bounds.x < search.bounds.x &&
+            search.bounds.y < loan.bounds.y, "Architecture ports");
+  const auto group = Find(graph, "lib");
+  Check(group.kind == DiagramElementKind::Group && group.bounds.Contains(Middle(loan.bounds)) &&
+            !group.bounds.Contains(Middle(web.bounds)), "Service grouping");
+  Check(Find(graph, "edge:0").bounds.height <= 11 && Find(graph, "edge:4").bounds.width <= 11,
+        "Horizontal and vertical routes");
+  const std::string text = R"(architecture-beta
+  left:R --> L:hub
+  hub:R <--> L:db
+  hub:B -- T:fs
+  fs:L --> B:left
+  service left(cloud)[入口]
+  junction hub in inner
+  group inner[Storage] in outer
+  group outer[Platform]
+  service fs(disk)[Files] in inner
+  service db(database)[Users] in inner)";
+  auto junction = Render(text);
+  const auto hub = Find(junction, "hub");
+  auto hit = junction.HitTest(Middle(hub.bounds));
+  Check(hit && hit->kind == DiagramElementKind::Junction &&
+            hit->source_range.begin == text.find("junction"), "Junction source");
+  Check(Find(junction, "outer").bounds.Contains(Middle(Find(junction, "inner").bounds)), "Nested group");
+  Check(junction.ToSvg() == Render(text).ToSvg(), "Stable architecture routing");
+  Render("architecture\nservice a\nservice b\nservice c\na:R --> L:b\na:R --> L:c\nc:T --> B:a");
+}
+
 void Diagnostics() {
   auto fails = [](std::string_view input, DiagramErrorCode code, DiagramParseOptions opts = {}) {
     const auto doc = ParseMermaid(input, opts);
@@ -350,6 +382,16 @@ void Diagnostics() {
     return doc.Diagnostics().back().range;
   };
   fails("", DiagramErrorCode::EmptyDiagram);
+  fails("architecture\nservice x in absent", DiagramErrorCode::InvalidSyntax);
+  fails("architecture\nservice x\nx:Q --> R:x", DiagramErrorCode::InvalidSyntax);
+  fails("architecture\nservice x\nx:R --> L:missing", DiagramErrorCode::InvalidSyntax);
+  fails("architecture\ngroup a in b\ngroup b in a", DiagramErrorCode::InvalidSyntax);
+  fails("architecture\ngroup a\nservice a", DiagramErrorCode::InvalidSyntax);
+  fails("architecture\nservice a(missing)", DiagramErrorCode::InvalidSyntax);
+  fails("architecture\nservice a\njunction j", DiagramErrorCode::LimitExceeded, {.max_nodes = 1});
+  fails("architecture\ngroup a\ngroup b in a", DiagramErrorCode::LimitExceeded, {.max_nesting = 1});
+  fails("architecture\njunction j\nservice b\nj:L -- R:b\nj:R -- T:b", DiagramErrorCode::LimitExceeded,
+        {.max_edges = 1});
   fails("usecase\nactor A\nA ..> : include B", DiagramErrorCode::InvalidSyntax);
   fails("usecase\nA --|> B\nactor B", DiagramErrorCode::InvalidSyntax);
   fails("usecase\nsystemBoundary X\nY", DiagramErrorCode::InvalidSyntax);
@@ -689,6 +731,7 @@ int main() {
   run("Entities", Entities);
   run("Use cases", UseCases);
   run("Mind maps", MindMaps);
+  run("Architecture", Architecture);
   run("Diagnostics", Diagnostics);
   run("CacheAndExport", CacheAndExport);
   run("ViewInteractions", ViewInteractions);

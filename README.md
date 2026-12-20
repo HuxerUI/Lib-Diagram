@@ -99,6 +99,7 @@ Use the constructor that matches the data your application already owns.
 | Entity-relationship | `erDiagram` | Entity aliases, typed attributes, key constraints, comments, cardinalities, identifying and non-identifying relationships |
 | Use case | `usecase`, `usecase-beta` | Actors, elliptical and rectangular cases, system boundaries, associations, inclusion, extension and generalization |
 | Mind map | `mindmap` | Indented topics, plain labels, rectangles, rounded boxes, circles and balanced branches |
+| Architecture | `architecture`, `architecture-beta` | Nested groups, services, junctions, directional ports and arrows |
 
 | Sequence diagram | Class diagram |
 | --- | --- |
@@ -188,6 +189,24 @@ mindmap
 | --- | --- |
 | ![Loan permissions](docs/usecase.svg) | ![Library functions](docs/mindmap.svg) |
 
+### Architecture
+
+An [architecture diagram](https://mermaid.js.org/syntax/architecture.html) assigns services and junctions
+to optional groups. Use `L`, `R`, `T` and `B` for the left, right, top and bottom ports of each endpoint.
+Edges accept `--`, `-->`, `<--` or `<-->`. Built-in shapes cover `cloud`, `database`, `disk`, `internet` and `server`.
+
+```mermaid
+architecture
+  group lib(cloud)[Library]
+  service web(internet)[Readers]
+  service api(server)[Search] in lib
+  service books(database)[Catalog] in lib
+  web:R --> L:api
+  api:R --> L:books
+```
+
+![Library services and data stores](docs/architecture.svg)
+
 ### Syntax boundaries
 
 Lib-Diagram implements a subset of Mermaid. Basic `style`, `classDef` and class assignments support fill,
@@ -218,6 +237,7 @@ callback. Simple states and pseudostates use `DiagramElementKind::State`, while 
 ER headers use `Entity`. Selecting an `Attribute` row returns its own source range and an ID such as
 `ORDER.customer_id`. Transitions and relationships use `Edge`. Use case diagrams report `Actor`, `UseCase` and `Group`.
 Mind map topics use `Node`, and each branch points to the source range of its child.
+Architecture diagrams report `Service`, `Junction`, `Group` and `Edge`.
 
 The [preview](examples/preview/src/preview.cpp) uses these offsets to highlight the source line.
 

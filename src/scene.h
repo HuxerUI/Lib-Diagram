@@ -97,6 +97,7 @@ public:
   Color SeriesColor(std::size_t index) const;
   void DrawActor(Point head);
   void DrawMindMap(const Graph& graph);
+  void DrawArchitecture(const Architecture& diagram);
   void DrawSequence(const Sequence& seq);
 
   Scene& scene;

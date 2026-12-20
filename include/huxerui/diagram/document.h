@@ -28,7 +28,9 @@ enum class DiagramType {
   /// A UML use case diagram with actors and optional system boundaries.
   UseCase,
   /// A hierarchy of topics derived from relative indentation.
-  MindMap
+  MindMap,
+  /// Groups, services and junctions connected through directional ports.
+  Architecture
 };
 
 /// @brief Machine-readable reason for a parser or layout diagnostic.

@@ -82,6 +82,8 @@ Result<DiagramLayout, DiagramDiagnostic> LayoutDiagram(const DiagramDocument& do
       builder.DrawSequence(model.sequence);
     else if (document.Type() == DiagramType::MindMap)
       builder.DrawMindMap(model.graph);
+    else if (document.Type() == DiagramType::Architecture)
+      builder.DrawArchitecture(model.architecture);
     else
       builder.DrawGraph(model);
     builder.Finish();

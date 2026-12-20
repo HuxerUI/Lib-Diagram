@@ -93,7 +93,7 @@ enum class DiagramElementKind {
   Node,
   /// A graph connector, state transition or relationship.
   Edge,
-  /// A subgraph, namespace, composite state, system boundary or sequence frame.
+  /// A subgraph, namespace, system boundary, service group, composite state or frame.
   Group,
   /// A sequence participant or actor header.
   Participant,
@@ -112,7 +112,11 @@ enum class DiagramElementKind {
   /// A UML actor and its display name.
   Actor,
   /// An elliptical or rectangular use case.
-  UseCase
+  UseCase,
+  /// A service icon and its label in an architecture diagram.
+  Service,
+  /// A connection point shared by multiple architecture links.
+  Junction
 };
 
 /// @brief An object in the measured scene and its location in the original source.

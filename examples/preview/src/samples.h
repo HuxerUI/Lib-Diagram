@@ -5,7 +5,7 @@
 
 namespace preview {
 
-inline constexpr std::array<std::string_view, 7> kSamples = {
+inline constexpr std::array<std::string_view, 8> kSamples = {
     R"(flowchart TD
   A([New order]) --> B{In stock?}
   B -->|Yes| C[Pack items]
@@ -95,6 +95,20 @@ inline constexpr std::array<std::string_view, 7> kSamples = {
     alerts(Alerts)
       Due dates
       Reservations)",
+    R"(architecture
+  group lib(cloud)[Library]
+  service web(internet)[Readers]
+  service desk(internet)[Staff]
+  service catalog(server)[Search] in lib
+  service loan(server)[Loans] in lib
+  service books(database)[Catalog] in lib
+  service records(database)[Ledger] in lib
+
+  web:R --> L:catalog
+  desk:R --> L:loan
+  catalog:R --> L:books
+  loan:R --> L:records
+  loan:T --> B:catalog)",
 };
 
 } // namespace preview
