@@ -1,4 +1,4 @@
-#include "model.h"
+#include "syntax.h"
 
 #include <algorithm>
 #include <charconv>
@@ -64,6 +64,10 @@ DiagramDocument::DiagramDocument() : data_(std::make_shared<detail::Model>()) {}
 
 DiagramDocument::DiagramDocument(std::shared_ptr<const detail::Model> data) : data_(std::move(data)) {}
 
+DiagramLanguage DiagramDocument::Language() const noexcept {
+  return data_->language;
+}
+
 DiagramType DiagramDocument::Type() const noexcept {
   return data_->kind;
 }
@@ -86,10 +90,23 @@ std::span<const DiagramDiagnostic> DiagramDocument::Diagnostics() const noexcept
 }
 
 DiagramDocument ParseMermaid(std::string_view source, const DiagramParseOptions& options) {
+  auto limits = options;
+  limits.language = DiagramLanguage::Mermaid;
+  return ParseDiagram(source, limits);
+}
+
+DiagramDocument ParsePlantUml(std::string_view source, const DiagramParseOptions& options) {
+  auto limits = options;
+  limits.language = DiagramLanguage::PlantUml;
+  return ParseDiagram(source, limits);
+}
+
+DiagramDocument ParseDiagram(std::string_view source, const DiagramParseOptions& options) {
   if (!options.max_input_bytes || !options.max_nodes || !options.max_edges || !options.max_nesting)
     throw std::invalid_argument("Diagram limits must be positive");
   auto m = std::make_shared<detail::Model>();
   m->graph.limits = options;
+  m->language = options.language;
   m->source = std::string(source);
   if (source.size() > options.max_input_bytes) {
     m->diagnostics.push_back({DiagramErrorCode::InputTooLarge,
@@ -102,12 +119,49 @@ DiagramDocument ParseMermaid(std::string_view source, const DiagramParseOptions&
                               {i, i + 1},
                               "Invalid UTF-8 or control character"});
   } else {
-    detail::Parse(*m);
+    detail::syntax::Parse(*m);
   }
   return detail::DocumentAccess::Make(std::move(m));
 }
 
 namespace detail {
+
+namespace syntax {
+
+void Parse(Model& d) {
+  std::vector<SourceLine> lines;
+  d.sequence.maxParticipants = d.graph.limits.max_nodes;
+  try {
+    if (d.language == DiagramLanguage::Auto)
+      d.language = HasPlantUmlHeader(d.source) ? DiagramLanguage::PlantUml : DiagramLanguage::Mermaid;
+    if (d.language == DiagramLanguage::PlantUml)
+      ParsePlantUmlSource(lines, d);
+    else
+      ParseMermaidSource(lines, d);
+    const auto& limits = d.graph.limits;
+    CheckLimit(d.graph.edges.size() > limits.max_edges ||
+                   d.graph.nodes.size() + d.graph.subgraphs.size() > limits.max_nodes ||
+                   d.sequence.rows.size() > limits.max_edges || d.sequence.frames.size() > limits.max_edges ||
+                   d.sequence.activations.size() > limits.max_edges,
+               d.graph.current);
+    if (d.Empty())
+      throw DiagramDiagnostic{DiagramErrorCode::EmptyDiagram, DiagramDiagnosticSeverity::Error, lines.front().range,
+                              "Diagram has no elements"};
+  } catch (const SyntaxError& e) {
+    auto range = d.graph.current;
+    for (const auto& line : lines) {
+      if (line.number != e.number) continue;
+      range = line.range;
+      if (line.range == d.graph.current) break;
+    }
+    d.diagnostics.push_back({DiagramErrorCode::InvalidSyntax, DiagramDiagnosticSeverity::Error, range,
+                             "Line " + std::to_string(e.number) + ": " + e.message});
+  } catch (const DiagramDiagnostic& diag) {
+    d.diagnostics.push_back(diag);
+  }
+}
+
+}  // namespace syntax
 
 std::optional<Color> ParseColor(std::string_view s) {
   s = Strip(s);

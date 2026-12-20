@@ -226,7 +226,7 @@ private:
 };
 
 /// @brief Measures text and places all elements of a parsed diagram.
-/// @param document Snapshot returned by ParseMermaid() or DiagramCache::Parse().
+/// @param document Snapshot returned by ParseDiagram() or DiagramCache::Parse().
 /// @param options Typography, spacing, padding and colors used to build the scene.
 /// @param measurer Borrowed for this call. Passing nullptr requests a platform text measurer.
 /// @return A measured scene, the first parse error, or a diagnostic for an empty document or layout failure.
@@ -259,8 +259,8 @@ public:
   DiagramCache& operator=(const DiagramCache&) = delete;
 
   /// @brief Reuses a document when both its source and parsing limits match.
-  /// @param source UTF-8 Mermaid text without Markdown fences.
-  /// @param options Parsing limits passed to ParseMermaid() on a cache miss.
+  /// @param source UTF-8 diagram text without Markdown fences.
+  /// @param options Language and limits passed to ParseDiagram() on a cache miss.
   /// @return A shared document snapshot. Oversized input is diagnosed without being cached.
   /// @throws std::invalid_argument If any parsing limit is zero.
   DiagramDocument Parse(std::string_view source, const DiagramParseOptions& options = {});

@@ -151,6 +151,24 @@ Use the constructor that matches the data your application already owns.
 | `Diagram(document)` | Reuses a parsed document and resolves typography, spacing and colors for the current view. |
 | `Diagram(layout)` | Reuses the measured geometry and palette, so the view and exported files share the same scene. |
 
+## Input languages
+
+`Diagram(source)`, `ParseDiagram(source)` and `DiagramCache::Parse(source)` recognize a PlantUML start
+directive after leading whitespace, a UTF-8 BOM or full-line comments. Other inputs use Mermaid.
+For a known language, use `ParseMermaid` or `ParsePlantUml` to override detection. Explicit PlantUML
+input can omit both block delimiters. Each call accepts one diagram.
+
+```cpp
+auto document = ParseDiagram(source);
+auto language = document.Language();
+auto family = document.Type();
+
+auto view = Diagram(source).ParseWith({.language = DiagramLanguage::Mermaid});
+```
+
+The document stores the original UTF-8 text. Diagnostics and selectable elements use byte ranges
+in that text, including the original line endings. The language participates in the parse cache key.
+
 ## Supported diagrams
 
 | Family | Mermaid syntax | Supported features |
@@ -418,7 +436,7 @@ are in unscaled device-independent pixels (DIPs) from the top-left corner of the
 
 ## Layout and export
 
-`ParseMermaid` creates an immutable `DiagramDocument` and can run on a worker thread. `LayoutDiagram` measures
+`ParseDiagram` creates an immutable `DiagramDocument` and can run on a worker thread. `LayoutDiagram` measures
 labels and positions nodes, connectors and messages. Check the result before displaying or exporting it.
 
 ```cpp
@@ -469,7 +487,7 @@ For views built from text or a document, `.ErrorMode(...)` selects `FallbackSour
 `Empty`. Invalid UTF-8 and oversized input produce diagnostic text unless `Empty` is selected.
 
 `DiagramParseOptions` defaults to 128 KiB of source, 256 nodes or participants, 512 expanded edges or message
-rows and 16 nesting levels. Pass custom limits to `ParseMermaid` or `.ParseWith(...)`. Limits must be positive.
+rows and 16 nesting levels. Pass custom limits to `ParseDiagram` or `.ParseWith(...)`. Limits must be positive.
 
 Each view caches its most recent document and layout by default. Share a `DiagramCache` with `.Cache(...)` to
 reuse work across views on the same UI thread. Clear the cache when installed fonts or the text measurement
@@ -480,7 +498,7 @@ service change.
 | Header | Public API |
 | --- | --- |
 | [`<huxerui/diagram.h>`](include/huxerui/diagram.h) | `Diagram`, `DiagramStyle`, `DiagramOverflow`, `DiagramErrorMode` and the parsing and layout APIs |
-| [`<huxerui/diagram/document.h>`](include/huxerui/diagram/document.h) | `ParseMermaid`, `DiagramDocument`, `DiagramParseOptions`, `DiagramDiagnostic` and `DiagramSourceRange` |
+| [`<huxerui/diagram/document.h>`](include/huxerui/diagram/document.h) | `ParseDiagram`, `ParseMermaid`, `ParsePlantUml`, `DiagramLanguage`, `DiagramDocument`, `DiagramParseOptions`, `DiagramDiagnostic` and `DiagramSourceRange` |
 | [`<huxerui/diagram/layout.h>`](include/huxerui/diagram/layout.h) | `LayoutDiagram`, `DiagramLayout`, `DiagramLayoutOptions`, `DiagramPalette`, `DiagramElement`, `DiagramSvgOptions` and `DiagramCache` |
 
 ## Platform support

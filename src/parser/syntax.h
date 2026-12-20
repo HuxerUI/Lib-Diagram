@@ -20,6 +20,16 @@ inline bool IsWordChar(char c) {
   return std::isalnum((unsigned char)c) || c == '_' || (unsigned char)c >= 0x80;
 }
 
+struct SyntaxError {
+  int number;
+  std::string message;
+};
+
+void Parse(Model& model);
+void ParseMermaidSource(std::vector<SourceLine>& lines, Model& model);
+bool HasPlantUmlHeader(string_view source);
+void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model);
+
 // A cursor over the original statement keeps source offsets in UTF-8 bytes.
 struct Scanner {
   string_view s;

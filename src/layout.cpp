@@ -165,7 +165,7 @@ DiagramDocument DiagramCache::Parse(std::string_view source, const DiagramParseO
       list.splice(list.begin(), list, it);
       return list.front().document;
     }
-  auto doc = ParseMermaid(source, options);
+  auto doc = ParseDiagram(source, options);
   if (source.size() <= options.max_input_bytes) {
     list.push_front({options, doc});
     if (list.size() > impl_->capacity) list.pop_back();

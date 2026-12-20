@@ -94,11 +94,6 @@ std::vector<SourceLine> Lines(const std::string& source) {
   return lines;
 }
 
-struct SyntaxError {
-  int number;
-  std::string message;
-};
-
 [[noreturn]] void LineError(int number, std::string message) {
   throw SyntaxError{number, std::move(message)};
 }
@@ -1119,74 +1114,51 @@ void ParseClass(const std::vector<SourceLine>& lines, Model& d) {
     LineError(namespaces.back().second,
               "the namespace `" + d.graph.subgraphs[namespaces.back().first].id + "` is not closed");
 }
-}  // namespace syntax
 
-void Parse(Model& d) {
-  using namespace syntax;
-  auto lines = Lines(d.source);
-  try {
-    SkipUndrawnLines(lines);
-    if (lines.empty())
-      throw DiagramDiagnostic{
-          DiagramErrorCode::EmptyDiagram, DiagramDiagnosticSeverity::Error, {}, "Empty diagram"};
-    auto type = FirstWord(lines.front().text);
-    d.sequence.maxParticipants = d.graph.limits.max_nodes;
-    if (type == "graph" || type == "flowchart" || type == "flowchart-elk") {
-      d.kind = DiagramType::Flowchart;
-      ParseFlowchart(lines, d);
-    } else if (type == "sequenceDiagram") {
-      d.kind = DiagramType::Sequence;
-      ParseSequence(lines, d);
-    } else if (type == "classDiagram" || type == "classDiagram-v2") {
-      d.kind = DiagramType::Class;
-      ParseClass(lines, d);
-    } else if (type == "stateDiagram" || type == "stateDiagram-v2") {
-      d.kind = DiagramType::State;
-      ParseState(lines, d);
-    } else if (type == "erDiagram") {
-      d.kind = DiagramType::EntityRelationship;
-      ParseER(lines, d);
-    } else if (type == "usecase" || type == "usecase-beta") {
-      d.kind = DiagramType::UseCase;
-      ParseUseCase(lines, d);
-    } else if (type == "mindmap") {
-      d.kind = DiagramType::MindMap;
-      ParseMindMap(lines, d);
-    } else if (type == "architecture" || type == "architecture-beta") {
-      d.kind = DiagramType::Architecture;
-      ParseArchitecture(lines, d);
-    } else if (type == "gantt") {
-      d.kind = DiagramType::Gantt;
-      ParseGantt(lines, d);
-    } else if (type == "requirementDiagram") {
-      d.kind = DiagramType::Requirement;
-      ParseRequirement(lines, d);
-    } else if (type == "swimlane" || type == "swimlane-beta") {
-      d.kind = DiagramType::Swimlane;
-      ParseFlowchart(lines, d);
-    } else
-      throw DiagramDiagnostic{DiagramErrorCode::UnsupportedDiagram, DiagramDiagnosticSeverity::Error,
-                              lines.front().range, "Unsupported diagram type"};
-    const auto& limits = d.graph.limits;
-    CheckLimit(d.graph.edges.size() > limits.max_edges ||
-                   d.graph.nodes.size() + d.graph.subgraphs.size() > limits.max_nodes ||
-                   d.sequence.rows.size() > limits.max_edges || d.sequence.frames.size() > limits.max_edges ||
-                   d.sequence.activations.size() > limits.max_edges,
-               d.graph.current);
-    if (d.Empty())
-      throw DiagramDiagnostic{DiagramErrorCode::EmptyDiagram, DiagramDiagnosticSeverity::Error, lines.front().range,
-                              "Diagram has no elements"};
-  } catch (const SyntaxError& e) {
-    auto range = d.graph.current;
-    for (const auto& line : lines) {
-      if (line.number != e.number) continue;
-      range = line.range;
-      if (line.range == d.graph.current) break;
-    }
-    d.diagnostics.push_back({DiagramErrorCode::InvalidSyntax, DiagramDiagnosticSeverity::Error, range,
-                             "Line " + std::to_string(e.number) + ": " + e.message});
-  } catch (const DiagramDiagnostic& diag) {
-    d.diagnostics.push_back(diag);
-  }
+void ParseMermaidSource(std::vector<SourceLine>& lines, Model& d) {
+  lines = Lines(d.source);
+  SkipUndrawnLines(lines);
+  if (lines.empty())
+    throw DiagramDiagnostic{
+        DiagramErrorCode::EmptyDiagram, DiagramDiagnosticSeverity::Error, {}, "Empty diagram"};
+  auto type = FirstWord(lines.front().text);
+  if (type == "graph" || type == "flowchart" || type == "flowchart-elk") {
+    d.kind = DiagramType::Flowchart;
+    ParseFlowchart(lines, d);
+  } else if (type == "sequenceDiagram") {
+    d.kind = DiagramType::Sequence;
+    ParseSequence(lines, d);
+  } else if (type == "classDiagram" || type == "classDiagram-v2") {
+    d.kind = DiagramType::Class;
+    ParseClass(lines, d);
+  } else if (type == "stateDiagram" || type == "stateDiagram-v2") {
+    d.kind = DiagramType::State;
+    ParseState(lines, d);
+  } else if (type == "erDiagram") {
+    d.kind = DiagramType::EntityRelationship;
+    ParseER(lines, d);
+  } else if (type == "usecase" || type == "usecase-beta") {
+    d.kind = DiagramType::UseCase;
+    ParseUseCase(lines, d);
+  } else if (type == "mindmap") {
+    d.kind = DiagramType::MindMap;
+    ParseMindMap(lines, d);
+  } else if (type == "architecture" || type == "architecture-beta") {
+    d.kind = DiagramType::Architecture;
+    ParseArchitecture(lines, d);
+  } else if (type == "gantt") {
+    d.kind = DiagramType::Gantt;
+    ParseGantt(lines, d);
+  } else if (type == "requirementDiagram") {
+    d.kind = DiagramType::Requirement;
+    ParseRequirement(lines, d);
+  } else if (type == "swimlane" || type == "swimlane-beta") {
+    d.kind = DiagramType::Swimlane;
+    ParseFlowchart(lines, d);
+  } else
+    throw DiagramDiagnostic{DiagramErrorCode::UnsupportedDiagram, DiagramDiagnosticSeverity::Error,
+                            lines.front().range, "Unsupported diagram type"};
 }
+
+}  // namespace syntax
 }  // namespace huxerui::diagram::detail

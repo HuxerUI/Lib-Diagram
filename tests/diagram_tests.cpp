@@ -53,7 +53,7 @@ void WithMeasurer(const std::function<void(TextMeasurer*)>& work) {
 #endif
 
 DiagramLayout Render(std::string_view text, DiagramLayoutOptions options = {}) {
-  const auto doc = ParseMermaid(text);
+  const auto doc = ParseDiagram(text);
   DiagramLayout result;
   WithMeasurer([&](TextMeasurer* measurer) {
     auto placed = LayoutDiagram(doc, options, measurer);
@@ -78,6 +78,37 @@ DiagramElement Find(const DiagramLayout& layout, std::string_view id) {
 
 Point Middle(Rect r) {
   return {r.x + r.width / 2, r.y + r.height / 2};
+}
+
+void Languages() {
+  const auto flow = "flowchart TD\nA --> B";
+  const auto uml = "\xEF\xBB\xBF ' comment\r\n/'multi\r\nline'/\r\n @startuml sample\r\n@enduml";
+  Check(DiagramDocument{}.Language() == DiagramLanguage::Auto, "Default language");
+  Check(ParseDiagram(flow).Language() == DiagramLanguage::Mermaid, "Mermaid detection");
+  Check(!ParseMermaid(flow, {.language = DiagramLanguage::PlantUml}).HasErrors(), "Explicit Mermaid");
+  const auto empty = ParseDiagram(uml);
+  Check(empty.Language() == DiagramLanguage::PlantUml && empty.HasErrors() &&
+            empty.Diagnostics().back().code == DiagramErrorCode::EmptyDiagram, "PlantUML detection");
+  Check(ParsePlantUml("", {.language = DiagramLanguage::Mermaid}).Language() == DiagramLanguage::PlantUml,
+        "Explicit PlantUML");
+  DiagramCache cache;
+  const auto original = cache.Parse(flow);
+  const auto other = cache.Parse(flow, {.language = DiagramLanguage::PlantUml});
+  Check(original != other && other.HasErrors() && cache.Parse(flow) == original, "Language-aware cache");
+  for (auto source : {"@startuml\nA -> B", "@startuml\n@enduml\n@startuml\n@enduml", "@startuml\n/'"}) {
+    const auto doc = ParseDiagram(source);
+    Check(doc.HasErrors() && doc.Diagnostics().back().code == DiagramErrorCode::InvalidSyntax, "PlantUML block");
+  }
+  for (auto directive : {"!include local.puml", "!includeurl https://example.org/schema", "!define COLOR blue"}) {
+    const auto doc = ParseDiagram(std::string("@startuml\n  ") + directive + "\n@enduml");
+    const auto& error = doc.Diagnostics().back();
+    Check(doc.HasErrors() && error.code == DiagramErrorCode::UnsupportedFeature &&
+              doc.Source().substr(error.range.begin, error.range.end - error.range.begin) == directive,
+          "Preprocessing is rejected at the directive");
+  }
+  Check(ParsePlantUml(uml, {.max_input_bytes = 2}).Diagnostics().front().code == DiagramErrorCode::InputTooLarge,
+        "Input limit precedes dispatch");
+  Check(ParsePlantUml("\xff").Diagnostics().front().code == DiagramErrorCode::InvalidUtf8, "PlantUML UTF-8");
 }
 
 void Flowcharts() {
@@ -1056,6 +1087,7 @@ int main() {
       ++failures;
     }
   };
+  run("Languages", Languages);
   run("Flowcharts", Flowcharts);
   run("Sequences", Sequences);
   run("Classes", Classes);

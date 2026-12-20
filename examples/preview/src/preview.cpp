@@ -420,7 +420,8 @@ struct SourceRow {
 }
 
 [[huxerui::composable]] View SourcePanel(State<TextEditingValue> input, Inspector inspector,
-                                       State<bool> editing, std::function<void()> reset) {
+                                       State<bool> editing, DiagramLanguage language, std::function<void()> reset) {
+  const auto title = language == DiagramLanguage::PlantUml ? "PlantUML source" : "Mermaid source";
   const bool valid = !inspector.layout.Empty();
   const auto& c = UseTheme().colors;
   const auto& text = input->text;
@@ -433,7 +434,7 @@ struct SourceRow {
   View body;
   if (editing) {
     body = TextField(input)
-      .Label("Mermaid source")
+      .Label(title)
       .LineLimits(TextFieldLineLimits::MultiLine(4, 16))
       .VerticalAlign(TextVerticalAlign::Top)
       .OnChanged([input, inspector](const TextEditingValue& value) {
@@ -452,7 +453,7 @@ struct SourceRow {
 
   auto heading = Row {
     Glyph(icons::code, c.primary),
-    Text("Mermaid source").Style(Label(15.F, c.on_surface, FontWeight::SemiBold)),
+    Text(title).Style(Label(15.F, c.on_surface, FontWeight::SemiBold)),
     Spacer(),
     IconButton(icons::reset, "Reset source")
       .OnClick(reset)
@@ -640,7 +641,7 @@ struct SourceRow {
   if (expanded) {
     content = std::move(canvas);
   } else {
-    auto source = SourcePanel(input, inspector, editing, [=] { load(sample); });
+    auto source = SourcePanel(input, inspector, editing, doc.Language(), [=] { load(sample); });
     if (wide) {
       content = Row {
         std::move(source).With(Grow(0.38F)),

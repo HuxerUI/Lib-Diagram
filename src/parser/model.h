@@ -201,6 +201,7 @@ struct Schedule {
 
 struct Model {
   std::string source;
+  DiagramLanguage language = DiagramLanguage::Auto;
   DiagramType kind = DiagramType::Unknown;
   Graph graph;
   std::vector<Relation> relations;
@@ -221,7 +222,6 @@ struct DocumentAccess {
   static DiagramDocument Make(std::shared_ptr<const Model> data) { return DiagramDocument(std::move(data)); }
 };
 
-void Parse(Model& model);
 void ReadStyle(Model& model, std::string_view statement);
 std::optional<Color> ParseColor(std::string_view text);
 

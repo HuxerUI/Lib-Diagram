@@ -1,7 +1,7 @@
 #pragma once
 
 /// @file
-/// @brief Native Mermaid views, parsing, layout and export.
+/// @brief Native diagram views, parsing, layout and export.
 ///
 /// Include this header and link HuxerUI::Diagram to use the complete API.
 
@@ -119,7 +119,7 @@ private:
 /// @endcode
 DiagramController UseDiagramController(const std::source_location& location = std::source_location::current());
 
-/// @brief Displays a Mermaid diagram on a native HuxerUI canvas.
+/// @brief Displays a diagram on a native HuxerUI canvas.
 ///
 /// Apply diagram options before View::With() or View::Key(). Explicit options override
 /// the corresponding DiagramStyle fields. Zoom and alignment affect only the viewport.
@@ -132,11 +132,11 @@ DiagramController UseDiagramController(const std::source_location& location = st
 class Diagram final : public View {
 public:
   /// @brief Creates a view that parses and lays out its own copy of the source.
-  /// @param source UTF-8 Mermaid text without a surrounding Markdown fence.
+  /// @param source UTF-8 diagram text without a surrounding Markdown fence.
   explicit Diagram(std::string_view source);
 
   /// @brief Reuses a parsed document and resolves its appearance during composition.
-  /// @param document Snapshot returned by ParseMermaid() or DiagramCache::Parse().
+  /// @param document Snapshot returned by ParseDiagram() or DiagramCache::Parse().
   explicit Diagram(DiagramDocument document);
 
   /// @brief Displays an existing scene without parsing or measuring it again.
@@ -184,7 +184,7 @@ public:
   Diagram ErrorMode(DiagramErrorMode mode) &&;
 
   /// @brief Supplies parsing limits for views constructed from source text.
-  /// @param options Limits passed to ParseMermaid() during composition.
+  /// @param options Language and limits passed to ParseDiagram() during composition.
   Diagram ParseWith(DiagramParseOptions options) &&;
 
   /// @brief Selects a cache for repeated parsing and layout on the same UI thread.

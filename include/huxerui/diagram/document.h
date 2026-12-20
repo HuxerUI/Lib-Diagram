@@ -1,7 +1,7 @@
 #pragma once
 
 /// @file
-/// @brief Mermaid parsing, source ranges and diagnostics independent of the UI runtime.
+/// @brief Diagram parsing, source ranges and diagnostics independent of the UI runtime.
 
 #include <cstddef>
 #include <memory>
@@ -11,7 +11,17 @@
 
 namespace huxerui::diagram {
 
-/// @brief Diagram family detected from the Mermaid header.
+/// @brief Input grammar, independent of the family drawn by DiagramType.
+enum class DiagramLanguage {
+  /// Recognize a PlantUML start directive, otherwise use Mermaid.
+  Auto,
+  /// Parse a Mermaid diagram with its family header.
+  Mermaid,
+  /// Parse a PlantUML block or an explicitly selected PlantUML body.
+  PlantUml
+};
+
+/// @brief Diagram family inferred from the source.
 enum class DiagramType {
   /// The document is empty or its header could not be classified.
   Unknown,
@@ -47,7 +57,7 @@ enum class DiagramErrorCode {
   InputTooLarge,
   /// A node, edge or nesting limit was exceeded.
   LimitExceeded,
-  /// The Mermaid header names an unsupported diagram family.
+  /// The input does not describe a supported diagram family.
   UnsupportedDiagram,
   /// A recognized feature, such as an unsupported style property, was ignored.
   UnsupportedFeature,
@@ -94,7 +104,7 @@ struct DiagramDiagnostic {
   bool operator==(const DiagramDiagnostic&) const = default;
 };
 
-/// @brief Per-document resource limits. Each limit must be greater than zero.
+/// @brief Input language and per-document resource limits. Each limit must be greater than zero.
 struct DiagramParseOptions {
   /// Maximum input size in bytes before comment removal or other processing.
   std::size_t max_input_bytes = 128 * 1024;
@@ -106,6 +116,8 @@ struct DiagramParseOptions {
   std::size_t max_edges = 512;
   /// Maximum depth of nested groups, sequence blocks or branches below a mind map root.
   std::size_t max_nesting = 16;
+  /// Grammar used by ParseDiagram(), DiagramCache::Parse() and source-based views.
+  DiagramLanguage language = DiagramLanguage::Auto;
 
   bool operator==(const DiagramParseOptions&) const = default;
 };
@@ -115,7 +127,7 @@ struct Model;
 struct DocumentAccess;
 }  // namespace detail
 
-/// @brief Immutable result of parsing one Mermaid source.
+/// @brief Immutable result of parsing one diagram source.
 ///
 /// Copies share the source, parsed model and diagnostics. The document may be
 /// parsed on a worker thread and passed to the UI thread for measurement.
@@ -123,6 +135,9 @@ class DiagramDocument final {
 public:
   /// Creates an empty document with type DiagramType::Unknown and no diagnostics.
   DiagramDocument();
+
+  /// @return The resolved language, or Auto for an empty snapshot or before detection.
+  DiagramLanguage Language() const noexcept;
 
   /// @return The detected family, even if a later statement failed to parse.
   DiagramType Type() const noexcept;
@@ -148,7 +163,24 @@ private:
   friend struct detail::DocumentAccess;
 };
 
-/// @brief Parses one Mermaid diagram without measuring text or creating a view.
+/// @brief Parses one diagram without measuring text or creating a view.
+/// @param source UTF-8 text without Markdown fences. The document owns a copy.
+/// @param options Language selection and limits on input size, complexity and nesting.
+/// @return An immutable snapshot with original source ranges and diagnostics.
+/// @throws std::invalid_argument If any limit is zero.
+/// @code{.cpp}
+/// auto document = huxerui::diagram::ParseDiagram("flowchart LR\nA --> B");
+/// @endcode
+DiagramDocument ParseDiagram(std::string_view source, const DiagramParseOptions& options = {});
+
+/// @brief Parses one PlantUML diagram, overriding options.language.
+/// @param source UTF-8 text with or without `@startuml` and `@enduml` delimiters.
+/// @param options Resource limits as in ParseDiagram().
+/// @return A document retaining the original input even on failure.
+/// @throws std::invalid_argument If any limit is zero.
+DiagramDocument ParsePlantUml(std::string_view source, const DiagramParseOptions& options = {});
+
+/// @brief Parses one Mermaid diagram, overriding options.language.
 /// @param source UTF-8 Mermaid text without a surrounding Markdown fence. The document owns a copy.
 /// @param options Limits on input size, graph complexity and nesting.
 /// @return A document that retains the input and diagnostics even when parsing fails.
