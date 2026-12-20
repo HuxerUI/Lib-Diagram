@@ -26,7 +26,7 @@ Select a diagram to open the full-size SVG exported by Lib-Diagram. Examples use
   <tr valign="top">
     <td align="center">
       <strong>Swimlane</strong><br>
-      <a href="docs/swimlane.svg"><img src="docs/swimlane.svg" alt="Renewal handoffs between the reader, loan desk and catalog"></a>
+      <a href="docs/swimlane.svg"><img src="docs/swimlane.svg" alt="Loan renewal with separate Yes and No paths across three lanes"></a>
     </td>
     <td align="center">
       <strong>Gantt chart</strong><br>
@@ -552,6 +552,11 @@ Lanes retain their declaration order. A repeated activity belongs to its first l
 Nested lanes, per-lane directions and activities outside all lanes are unsupported. Lane headings report
 `Group` hits. Activities and connectors use `Node` and `Edge`. Empty lane space clears the selection.
 
+Orthogonal layout keeps the lane order and handoff tracks, moves captions beside clear segments and
+reuses outside tracks for return paths that occupy separate rows or columns. Layered styling emphasizes
+lane headings, decisions and returns. The preview calls this routing option **Optimize routes** because
+classic swimlanes already use horizontal and vertical lines.
+
 ### Syntax boundaries
 
 Lib-Diagram implements a subset of Mermaid. Basic `style`, `classDef` and class assignments support fill,
@@ -587,7 +592,7 @@ const bool canRoute = SupportsLayoutMode(document, DiagramLayoutMode::Orthogonal
 const bool canStyle = SupportsAppearance(document, DiagramAppearance::Layered);
 ```
 
-Flowcharts and diagrams of components, classes, states, entities, requirements, use cases and activities without
+Flowcharts and diagrams of components, classes, states, entities, requirements, use cases, swimlanes and activities without
 lanes support two independent options. Both default to `Classic`. Other diagram types keep their
 existing layout and drawing rules.
 
@@ -792,7 +797,7 @@ huxerui run windows -e preview
 
 Choose Mermaid or PlantUML, select a [sample](examples/preview/src/samples.h) and edit its source.
 Switching languages loads the corresponding example when available, or the sequence example otherwise.
-For supported diagrams, toggle **Orthogonal** and **Layered** independently. The preview
+For supported diagrams, toggle **Orthogonal** (or **Optimize routes**) and **Layered** independently. The preview
 starts with both enabled. Turn both off to compare the classic rendering.
 Use **Export** to save the current diagram with those settings. The preview grid stays out of exported files.
 On Web, a separate **Save** action opens the browser

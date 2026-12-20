@@ -1,5 +1,6 @@
 #include "scene.h"
 
+#include <map>
 #include <set>
 
 namespace huxerui::diagram::detail {
@@ -48,6 +49,39 @@ struct Track {
   float exit = 0, entry = 0, outside = 0;
 };
 
+struct ReturnSpan {
+  int first, last;
+  float width;
+  std::size_t edge;
+};
+
+// A track can be reused after its last occupied gap. The widest caption determines its width.
+void AssignTracks(std::vector<ReturnSpan>& spans, std::vector<Track>& tracks) {
+  std::stable_sort(spans.begin(), spans.end(), [](auto a, auto b) { return a.first < b.first; });
+  std::multimap<int, std::size_t> ends;
+  std::vector<float> widths;
+  std::vector<std::size_t> slots;
+  for (const auto& span : spans) {
+    auto slot = widths.size();
+    if (!ends.empty() && ends.begin()->first < span.first) {
+      slot = ends.begin()->second;
+      ends.erase(ends.begin());
+    } else {
+      widths.push_back(0);
+    }
+    ends.emplace(span.last, slot);
+    widths[slot] = std::max(widths[slot], span.width);
+    slots.push_back(slot);
+  }
+  float offset = 0;
+  for (auto& width : widths) {
+    const float center = offset + width / 2;
+    offset += width;
+    width = center;
+  }
+  for (std::size_t i = 0; i < spans.size(); ++i) tracks[spans[i].edge].outside = widths[slots[i]];
+}
+
 }  // namespace
 
 Color Builder::LaneColor(std::size_t index) const {
@@ -56,6 +90,9 @@ Color Builder::LaneColor(std::size_t index) const {
 }
 
 void Builder::PlaceSwimlanes(const Graph& graph, std::span<Rect> nodes, std::span<GraphRoute> routes) {
+  const bool optimize = options.layout_mode == DiagramLayoutMode::Orthogonal &&
+                        SupportsLayoutMode(scene.document, options.layout_mode);
+  const bool layered = graph_style && options.appearance == DiagramAppearance::Layered;
   const auto ranks = Ranks(graph);
   const auto count = graph.subgraphs.size();
   const int rows = *std::max_element(ranks.begin(), ranks.end()) + 1;
@@ -93,6 +130,7 @@ void Builder::PlaceSwimlanes(const Graph& graph, std::span<Rect> nodes, std::spa
     return gaps[gap] - band / 2;
   };
   std::vector<Track> tracks(graph.edges.size());
+  std::vector<ReturnSpan> returns;
   std::set<std::pair<int, int>> direct;
   float outside = 0;
   for (std::size_t i = 0; i < graph.edges.size(); ++i) {
@@ -127,10 +165,15 @@ void Builder::PlaceSwimlanes(const Graph& graph, std::span<Rect> nodes, std::spa
       track.exit = reserve(start + 1, 0);
       track.entry = reserve(finish, 0);
       const float band = label.x + 2 * spacing;
-      track.outside = outside + band / 2;
-      outside += band;
+      if (optimize) {
+        returns.push_back({std::min(start + 1, finish), std::max(start + 1, finish), band, i});
+      } else {
+        track.outside = outside + band / 2;
+        outside += band;
+      }
     }
   }
+  AssignTracks(returns, tracks);
 
   std::vector<float> centers(count), levels(rows), channels(rows + 1);
   float width = 0, length = header;
@@ -154,12 +197,13 @@ void Builder::PlaceSwimlanes(const Graph& graph, std::span<Rect> nodes, std::spa
   for (std::size_t lane = 0; lane < count; ++lane) {
     const auto& group = graph.subgraphs[lane];
     const auto tint = LaneColor(lane);
-    const auto base = palette.background.value_or(palette.node_fill);
+    const auto base = palette.background.value_or(layered ? LabelInk(palette.text) : palette.node_fill);
     const auto frame = axes(span[lane], length), title = axes(span[lane], header);
     const Rect box = Centered(axes(centers[lane], length / 2), {frame.x, frame.y});
     const Rect heading = Centered(axes(centers[lane], header / 2), {title.x, title.y});
-    RectBox(box, MixColor(base, tint, .04F), MixColor(base, tint, .46F), em * .55F, 1.F);
-    RectBox(heading, MixColor(base, tint, .16F), MixColor(base, tint, .46F), em * .55F, 1.F);
+    nodes[graph.nodes.size() + lane] = heading;
+    RectBox(box, MixColor(base, tint, .04F), MixColor(base, tint, layered ? .3F : .46F), em * .55F, 1.F);
+    RectBox(heading, MixColor(base, tint, layered ? .2F : .16F), MixColor(base, tint, .46F), em * .55F, 1.F);
     Text(group.title, Center(heading), MixColor(tint, palette.text, .48F), true);
     Element({DiagramElementKind::Group, group.id, group.title, heading, group.range});
   }
@@ -177,6 +221,7 @@ void Builder::PlaceSwimlanes(const Graph& graph, std::span<Rect> nodes, std::spa
     const auto u = center[a], v = center[b];
     const auto track = tracks[i];
     auto& route = routes[i];
+    route.returning = ranks[b] < ranks[a] || a == b;
     if (track.run == Run::Across) {
       const float sign = u.x < v.x ? 1.F : -1.F;
       const float left = u.x + sign * extent[a].x / 2, right = v.x - sign * extent[b].x / 2;

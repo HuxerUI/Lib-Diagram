@@ -9,7 +9,7 @@ namespace {
 bool SupportsGraphOptions(DiagramType type) {
   return type == DiagramType::Flowchart || type == DiagramType::Component || type == DiagramType::Class ||
          type == DiagramType::State || type == DiagramType::Activity || type == DiagramType::EntityRelationship ||
-         type == DiagramType::Requirement || type == DiagramType::UseCase;
+         type == DiagramType::Requirement || type == DiagramType::UseCase || type == DiagramType::Swimlane;
 }
 
 bool CanDisplay(const DiagramDocument& document, bool classic) {

@@ -183,7 +183,7 @@ inline constexpr std::array<std::string_view, 11> kSamples = {
     G[Update due date]
   end
   subgraph catalog [Catalog]
-    C[Look up holds]
+    C[Find reservations]
     F[Record renewal]
   end
   A --> B

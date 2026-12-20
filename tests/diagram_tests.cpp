@@ -94,7 +94,8 @@ void GraphCapabilities() {
     const auto type = doc.Type();
     const bool supported = type == DiagramType::Flowchart || type == DiagramType::Class ||
                            type == DiagramType::State || type == DiagramType::EntityRelationship ||
-                           type == DiagramType::Requirement || type == DiagramType::UseCase;
+                           type == DiagramType::Requirement || type == DiagramType::UseCase ||
+                           type == DiagramType::Swimlane;
     Check(SupportsLayoutMode(type, DiagramLayoutMode::Classic) &&
               SupportsAppearance(doc, DiagramAppearance::Classic), "Classic diagram capabilities");
     Check(SupportsLayoutMode(doc, DiagramLayoutMode::Orthogonal) == supported &&
@@ -1253,6 +1254,38 @@ void Requirements() {
   }
 }
 
+void SwimlaneRouting() {
+  const auto source = preview::kSamples[10];
+  const auto layout = CheckGraphPresets(source);
+  const auto classic = Render(source);
+  for (auto id : {"reader", "loan", "catalog", "A", "D", "G"})
+    Check(Find(layout, id).bounds == Find(classic, id).bounds, "Keep the original lane slots");
+  for (int i : {3, 4}) {
+    const auto& hit = EdgeHit(layout, i);
+    Check(hit.line.size() == 2 && hit.label.y + hit.label.height < hit.line.front().y,
+          "Detached decision caption above the lane crossing");
+    const auto link = layout.HitTest(Middle(hit.label));
+    Check(link && link->id == "edge:" + std::to_string(i), "Lane caption selects its edge");
+  }
+  Check(EdgeHit(layout, 2).line.size() > 4, "Round both handoff corners");
+  auto palette = DiagramPalette::Light();
+  palette.return_edge = Color::Rgb(83, 76, 145);
+  palette.decision_fill = Color::Rgb(244, 223, 189);
+  for (std::string direction : {"TB", "BT", "LR", "RL"}) {
+    const auto lanes = Render("swimlane " + direction +
+        "\nsubgraph L\nA{Retry?} --> B --> C --> D\nend\nA --> A\nD --> D\nD --> D",
+        {.palette = palette, .layout_mode = DiagramLayoutMode::Orthogonal, .edge_corner_radius = 0});
+    auto track = [&](int i) {
+      const auto& path = EdgeHit(lanes, i).line;
+      Check(path.size() == 6, "Keep the outer loop track");
+      return direction == "TB" || direction == "BT" ? path[2].x : path[2].y;
+    };
+    Check(track(3) == track(4) && track(4) != track(5), "Only disjoint returns share an outside track");
+    Check(lanes.ToSvg().find("rgb(83,76,145)") != std::string::npos &&
+              lanes.ToSvg().find("rgb(244,223,189)") != std::string::npos, "Swimlane palette overrides");
+  }
+}
+
 void Swimlanes() {
   const auto source = preview::kSamples[10];
   const auto layout = Render(source);
@@ -1834,7 +1867,7 @@ void Preview() {
   ui.Find(UiSelector::Text("Swimlane")).Tap();
   ui.Pump();
   Check(ui.Find(UiSelector::Text("swimlane TB")).Exists(), "Switch to swimlane");
-  Check(!routing.Exists() && !colors.Exists(), "Keep lane layout controls separate");
+  Check(routing.One().in_viewport && colors.One().in_viewport, "Swimlane options in compact preview");
   ui.Find(UiSelector::Key("source-3")).Tap();
   ui.Pump();
   Check(ui.Find(UiSelector::Key("locate")).One().enabled, "Swimlane source selection");
@@ -2099,6 +2132,7 @@ int main() {
   run("Requirements", Requirements);
   run("Requirement routing", RequirementRouting);
   run("Swimlanes", Swimlanes);
+  run("Swimlane routing", SwimlaneRouting);
   run("Diagnostics", Diagnostics);
   run("CacheAndExport", CacheAndExport);
   run("PlantUML views", PlantViews);

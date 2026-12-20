@@ -683,7 +683,8 @@ void DrawEdge(Builder& b, const Model& model, const Placement& layout, std::size
   Rect label{};
   if (!edge.label.empty()) {
     label = Pad(Centered(route.label, b.Measure(edge.label)), 3);
-    if (!route.detached) b.RectBox(label, palette.background.value_or(palette.node_fill), {}, 4, 0);
+    if (!route.detached || UsesLanes(model))
+      b.RectBox(label, palette.background.value_or(palette.node_fill), {}, 4, 0);
     b.Text(edge.label, route.label, palette.edge_label);
   }
   const float radius = std::max(5.F, stroke / 2);
@@ -716,12 +717,13 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
   }
   auto style = graph.Style(node.id);
   if (model.language == DiagramLanguage::PlantUml && style.fill) style.text = LabelInk(*style.fill);
-  if (UsesLanes(model)) {
+  const bool layered = b.graph_style && b.options.appearance == DiagramAppearance::Layered;
+  const bool decision = node.shape == NodeShape::Diamond || node.shape == NodeShape::Choice;
+  if (UsesLanes(model) && !(decision && (layered || (b.graph_style && b.palette.decision_fill)))) {
     const auto accent = b.LaneColor(node.subgraph);
     if (!style.stroke) style.stroke = accent;
-    if (!style.fill) style.fill = MixColor(b.palette.node_fill, accent, .08F);
+    if (!style.fill) style.fill = MixColor(layered ? LabelInk(b.palette.text) : b.palette.node_fill, accent, .08F);
   }
-  const bool layered = b.graph_style && b.options.appearance == DiagramAppearance::Layered;
   if (model.kind == DiagramType::UseCase &&
       (node.shape == NodeShape::UseCase || (layered && node.shape == NodeShape::Rect))) {
     const auto id = static_cast<int>(&node - graph.nodes.data());
@@ -763,7 +765,6 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
   const auto& palette = b.palette;
   const bool note = node.shape == NodeShape::Note;
   const bool styled = b.graph_style;
-  const bool decision = node.shape == NodeShape::Diamond || node.shape == NodeShape::Choice;
   const bool port = IsPort(node.shape);
   const bool terminal = node.shape == NodeShape::Stadium || node.shape == NodeShape::Interface;
   auto surface = palette.node_fill;
@@ -980,7 +981,22 @@ void Builder::DrawGraph(const Model& model) {
       }
     }
     // Lane placement owns its tracks. Only the final label and corner pass is shared.
-    if (!UsesLanes(model)) RouteGraph(*this, model, layout.nodes, layout.routes, obstacles);
+    if (UsesLanes(model)) {
+      for (std::size_t i = 0; i < graph.subgraphs.size(); ++i)
+        obstacles.push_back(layout.nodes[graph.nodes.size() + i]);
+      for (std::size_t i = 0; i < graph.edges.size(); ++i) {
+        auto& path = layout.routes[i];
+        if (path.points.size() < 2) continue;
+        const auto& edge = graph.edges[i];
+        // Lane slots include side notes. Clip both ends against the restored action shapes.
+        auto& line = path.points;
+        line.front() = Boundary(layout.nodes[edge.src], line[1], graph.nodes[edge.src].shape);
+        line.back() = Boundary(layout.nodes[edge.dst], line[line.size() - 2], graph.nodes[edge.dst].shape);
+        path.orthogonal = true;
+      }
+    } else {
+      RouteGraph(*this, model, layout.nodes, layout.routes, obstacles);
+    }
     for (std::size_t i = 0; i < graph.nodes.size(); ++i) obstacles.push_back(Pad(layout.nodes[i], 2));
     FinishGraphRoutes(*this, model, layout.routes, obstacles);
   }
