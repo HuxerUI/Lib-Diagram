@@ -83,7 +83,7 @@ void Builder::DrawMindMap(const Graph& graph) {
       if (child.plain) PathLine(Ellipse(Centered(to, {em * .33F, em * .33F})), child.color, 1.F, false, child.color);
       const auto hit = Pad(Bounds(path), 5);
       Element({DiagramElementKind::Edge, "edge:" + std::to_string(id - 1), {}, hit, graph.nodes[id].range},
-              {std::move(path), {}});
+              {std::move(path), {}, graph.nodes[&parent - boxes.data()].id, graph.nodes[id].id});
     }
   }
   for (size_t i = 0; i < boxes.size(); ++i) {

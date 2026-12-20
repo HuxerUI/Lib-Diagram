@@ -346,7 +346,7 @@ void Builder::DrawArchitecture(const Architecture& diagram) {
     if (link.arrow_end) Arrow(path.back(), path[path.size() - 2], Tip::Open, palette.edge);
     const auto bounds = Pad(Bounds(path), 5);
     Element({DiagramElementKind::Edge, "edge:" + std::to_string(i), {}, bounds, link.range},
-            {std::move(path), {}});
+            {std::move(path), {}, services[link.from].id, services[link.to].id});
   }
   for (size_t i = 0; i < services.size(); ++i) {
     const auto& node = services[i];

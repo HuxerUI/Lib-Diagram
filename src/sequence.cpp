@@ -202,7 +202,7 @@ void Builder::DrawSequence(const Sequence& s) {
       Text(r.label, Center(r.bounds), palette.edge_label);
       const auto hitBounds = Pad(Bounds(path), 5);
       Element({DiagramElementKind::Message, "message:" + std::to_string(i), row.text, hitBounds, row.range},
-              {std::move(path), r.bounds});
+              {std::move(path), r.bounds, s.participantIds[row.src], s.participantIds[row.dst]});
     }
   }
 }

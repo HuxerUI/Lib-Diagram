@@ -11,6 +11,8 @@
 namespace huxerui::diagram {
 namespace detail {
 
+using SelectionRequest = std::function<void(std::optional<DiagramElementKey>)>;
+
 struct DiagramConfig {
   std::variant<std::string, DiagramDocument, DiagramLayout> source;
   std::optional<DiagramStyle> style{};
@@ -23,6 +25,9 @@ struct DiagramConfig {
   DiagramParseOptions parse{};
   std::optional<std::shared_ptr<DiagramCache>> cache{};
   std::function<void(const DiagramElement&)> click{};
+  std::optional<DiagramElementKey> selected;
+  bool related = false;
+  SelectionRequest request;
 };
 
 namespace {
@@ -110,6 +115,7 @@ struct Input {
   std::function<void(const DiagramElement&)> click;
   std::shared_ptr<DiagramBinding> controller;
   ScrollController scroll;
+  SelectionRequest request;
 };
 
 std::shared_ptr<Input> Mounted(const std::shared_ptr<DiagramBinding>& binding) {
@@ -134,10 +140,10 @@ public:
     return PaintInvalidation::None;
   }
 
-  bool HitTest(ViewNode&, Point) const override { return static_cast<bool>(input_->click); }
+  bool HitTest(ViewNode&, Point) const override { return input_->click || input_->request; }
 
   PointerResult OnPointer(ViewNode& node, const PointerEvent& e) override {
-    if (!node.IsEnabled() || !input_->click || e.type == PointerEventType::Cancel) {
+    if (!node.IsEnabled() || (!input_->click && !input_->request) || e.type == PointerEventType::Cancel) {
       down_.reset();
       return PointerResult::Ignored;
     }
@@ -164,8 +170,13 @@ public:
     if (t.scale <= 0) return PointerResult::Ignored;
     auto hit = input_->layout.HitTest((e.position - t.offset) / t.scale);
     auto initial = input_->layout.HitTest((from - t.offset) / t.scale);
+    if (!hit && !initial && input_->request) {
+      input_->request(std::nullopt);
+      return PointerResult::Handled;
+    }
     if (!hit || !initial || hit->kind != initial->kind || hit->id != initial->id) return PointerResult::Ignored;
-    input_->click(*hit);
+    if (input_->request) input_->request(DiagramElementKey{hit->kind, hit->id});
+    if (input_->click) input_->click(*hit);
     return PointerResult::Handled;
   }
 
@@ -259,17 +270,19 @@ View Interactive(View canvas, const Presentation& p, const State<Navigation>& na
   const auto size = layout.MeasuredSize();
   const Presentation p{size, config->overflow.value_or(style.overflow), config->align};
   const Navigation current = config->zoomable ? static_cast<Navigation>(nav) : Navigation{};
-  View canvas = Canvas([layout, p, current](PaintContext& paint, Size actual) {
+  const auto highlight = LayoutAccess::Get(layout).Highlight(config->selected, config->related, theme.colors.primary);
+  View canvas = Canvas([layout, p, current, highlight](PaintContext& paint, Size actual) {
     auto t = Viewport(p, actual, current);
     if (t.scale <= 0) return;
     paint.PushClip({0, 0, actual.width, actual.height});
     paint.PushTransform({.m11 = t.scale, .m22 = t.scale, .translate_x = t.offset.x, .translate_y = t.offset.y});
-    layout.Paint(paint);
+    LayoutAccess::Get(layout).Paint(paint, {}, {}, highlight);
     paint.PopTransform();
     paint.PopClip();
   });
-  if (config->click || config->zoomable)
-    canvas = std::move(canvas).With(Input{layout, p, current, metrics, config->click, controller, scroll});
+  if (config->click || config->request || config->zoomable)
+    canvas = std::move(canvas).With(Input{layout, p, current, metrics, config->click, controller, scroll,
+                                         config->request});
   if (config->zoomable) canvas = Interactive(std::move(canvas), p, nav, metrics, scroll);
   if (p.overflow == DiagramOverflow::HorizontalScroll)
     canvas = ScrollView(std::move(canvas).With(Frame{.width = size.width, .height = size.height}))
@@ -421,6 +434,18 @@ Diagram Diagram::ParseWith(DiagramParseOptions options) && {
 
 Diagram Diagram::Cache(std::shared_ptr<DiagramCache> cache) && {
   return Change([&](auto& c) { c.cache = std::move(cache); });
+}
+
+Diagram Diagram::Selection(std::optional<DiagramElementKey> selected) && {
+  return Change([&](auto& c) { c.selected = std::move(selected); });
+}
+
+Diagram Diagram::HighlightRelated(bool enabled) && {
+  return Change([&](auto& c) { c.related = enabled; });
+}
+
+Diagram Diagram::OnSelectionRequested(std::function<void(std::optional<DiagramElementKey>)> callback) && {
+  return Change([&](auto& c) { c.request = std::move(callback); });
 }
 
 Diagram Diagram::OnElementClick(std::function<void(const DiagramElement&)> callback) && {

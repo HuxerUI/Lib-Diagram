@@ -633,6 +633,82 @@ void Navigation() {
   Check(!controller.ResetView(), "Detached controller");
 }
 
+struct SelectionFixture {
+  static inline State<std::optional<DiagramElementKey>> selected;
+  static inline State<bool> related;
+  static inline bool accept = false;
+  static inline int requests = 0, clicks = 0;
+
+  static void Test();
+};
+
+[[huxerui::composable]] View SelectableDiagram(DiagramLayout layout) {
+  using Test = SelectionFixture;
+  Test::selected = UseState(std::optional<DiagramElementKey>{});
+  Test::related = UseState(false);
+  return FlatTheme {
+    Column {
+      Diagram(layout)
+        .Selection(Test::selected)
+        .HighlightRelated(Test::related)
+        .OnSelectionRequested([](std::optional<DiagramElementKey> next) {
+          ++Test::requests;
+          if (Test::accept) Test::selected = next;
+        })
+        .OnElementClick([](const DiagramElement&) { ++Test::clicks; })
+        .Key("select"),
+      Diagram(layout).Key("other"),
+    }.With(CrossAlign(CrossAxisAlignment::Start))
+  };
+}
+
+void SelectionFixture::Test() {
+  static const auto layout = Render("graph LR\nA --> B{Ready?} --> C --> D");
+  const Application app([]() -> View {
+    return SelectableDiagram(layout);
+  }, {.show_debug_overlay = false});
+  UiTest ui(app, {.viewport = {960, 480}});
+  const auto svg = layout.ToSvg();
+  const auto base = ui.CaptureSnapshot();
+  const auto area = ui.Find(UiSelector::Key("select")).One().bounds;
+  const auto origin = Point{area.x + (area.width - layout.MeasuredSize().width) / 2, area.y};
+  const auto center = origin + Middle(Find(layout, "B").bounds);
+  auto tap = [&](Point at, bool drag = false) {
+    PointerEvent e{.type = PointerEventType::Down, .pointer_id = 7, .position = at,
+                   .device_kind = PointerDeviceKind::Touch, .changed_button = PointerButton::Primary,
+                   .pressed_buttons = PointerButton::Primary};
+    ui.SendPointer(e);
+    if (drag) {
+      e.type = PointerEventType::Move;
+      e.position.x += 12;
+      ui.SendPointer(e);
+    }
+    e.type = PointerEventType::Up;
+    e.pressed_buttons = PointerButton::None;
+    ui.SendPointer(e);
+    ui.Pump();
+  };
+  tap(center);
+  Check(requests == 1 && clicks == 1 && ui.CaptureSnapshot() == base, "Selection is controlled");
+  accept = true;
+  tap(center);
+  const auto outline = ui.CaptureSnapshot();
+  Check(selected->has_value() && selected->value().id == "B" && outline != base, "Select diamond");
+  related = true;
+  ui.Pump();
+  Check(ui.CaptureSnapshot() != outline, "Direct neighbors");
+  tap(center, true);
+  Check(requests == 2 && clicks == 2, "Drag must not select");
+  tap(origin + Point{2, 2});
+  Check(!selected->has_value() && requests == 3 && clicks == 2 && ui.CaptureSnapshot() == base, "Clear on blank");
+  selected = DiagramElementKey{DiagramElementKind::Edge, "edge:0"};
+  ui.Pump();
+  Check(ui.CaptureSnapshot() != base && layout.ToSvg() == svg, "Connector highlight is view-only");
+  selected = DiagramElementKey{DiagramElementKind::Node, "missing"};
+  ui.Pump();
+  Check(ui.CaptureSnapshot() == base && requests == 3, "Missing key and programmatic requests");
+}
+
 void Themes() {
   static const auto body = []() -> View {
     return ProvideEnvironment(
@@ -702,6 +778,15 @@ void Preview() {
   const auto dotted = ui.CaptureSnapshot();
   grid.Tap();
   Check(dotted != ui.CaptureSnapshot(), "Grid toggle");
+  ui.Find(UiSelector::Key("source-2")).Tap();
+  ui.Pump();
+  ui.Find(UiSelector::Text("New order  ·  A")).Tap();
+  ui.Pump();
+  Check(ui.Find(UiSelector::Key("locate")).One().enabled, "Locate from ambiguous source line");
+  const auto linked = ui.CaptureSnapshot();
+  ui.Find(UiSelector::Key("related")).Tap();
+  Check(ui.CaptureSnapshot() != linked, "Preview relationship toggle");
+  ui.Find(UiSelector::Key("fit")).Tap();
   const auto expand = ui.Find(UiSelector::Key("expand"));
   expand.Tap();
   Check(!source.Exists() && ui.Find(UiSelector::Key("diagram")).Exists(), "Expanded preview");
@@ -712,6 +797,12 @@ void Preview() {
   Check(editor.One().focused, "Edit did not focus the input");
   editor.ReplaceText("invalid");
   Check(ui.Find(UiSelector::Key("diagnostic")).Exists(), "Missing live diagnostic");
+  editor.ReplaceText("flowchart LR\nA[借书]; B[还书]; A --> B");
+  ui.Find(UiSelector::Key("edit")).Tap();
+  ui.Pump();
+  Check(ui.Find(UiSelector::Text("A[借书]; B[还书]; A --> B")).Exists(), "Disjoint UTF-8 statements");
+  ui.Find(UiSelector::Key("edit")).Tap();
+  ui.Pump();
   editor.ReplaceText("sequenceDiagram\nAlice->>Bob: Hi");
   Check(ui.Find(UiSelector::Key("diagram")).Exists(), "Live preview did not recover");
   for (std::size_t i = 3; i < preview::kSamples.size(); ++i) {
@@ -832,6 +923,7 @@ int main() {
   run("CacheAndExport", CacheAndExport);
   run("ViewInteractions", ViewInteractions);
   run("Navigation", Navigation);
+  run("Selection", SelectionFixture::Test);
   run("Themes", Themes);
   run("Preview", Preview);
 #if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)

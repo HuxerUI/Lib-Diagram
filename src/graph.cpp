@@ -335,7 +335,9 @@ void DrawEdge(Builder& b, const Model& model, const Placement& layout, std::size
   }
   const auto hitBounds = Pad(Bounds(path), 5);
   b.Element({DiagramElementKind::Edge, "edge:" + std::to_string(index), edge.label, hitBounds, edge.range},
-            {std::move(path), label});
+            {std::move(path), label,
+             edge.srcBox < 0 ? model.graph.nodes[edge.src].id : model.graph.subgraphs[edge.srcBox].id,
+             edge.dstBox < 0 ? model.graph.nodes[edge.dst].id : model.graph.subgraphs[edge.dstBox].id});
 }
 
 void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {

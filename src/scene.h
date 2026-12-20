@@ -34,6 +34,16 @@ struct Label {
 struct HitRegion {
   std::vector<Point> line;
   Rect label;
+  // Endpoints borrow identifiers from the document retained by the scene.
+  std::string_view from{}, to{};
+  std::size_t command_end = 0;
+};
+
+enum class Emphasis { Normal, Muted, Related, Selected };
+
+struct HighlightStyle {
+  std::vector<Emphasis> elements;
+  Color accent;
 };
 
 struct Scene {
@@ -44,7 +54,9 @@ struct Scene {
   std::vector<std::variant<Box, Line, Label>> commands;
   std::vector<DiagramElement> elements;
   std::vector<HitRegion> hits;
-  void Paint(PaintContext& paint, Point origin, std::optional<Color> backdrop) const;
+  HighlightStyle Highlight(const std::optional<DiagramElementKey>& key, bool related, Color accent) const;
+  void Paint(PaintContext& paint, Point origin, std::optional<Color> backdrop,
+             const HighlightStyle& highlight = {}) const;
 };
 
 struct LayoutAccess {

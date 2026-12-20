@@ -294,7 +294,25 @@ Mind map topics use `Node`, and each branch points to the source range of its ch
 Architecture diagrams report `Service`, `Junction`, `Group` and `Edge`. Gantt sections use `Group`. Both the
 task label and the bar or diamond return the same `Task` or `Milestone` with its declaration range.
 
-The [preview](examples/preview/src/preview.cpp) uses these offsets to highlight the source line.
+For a controlled selection, keep the element key in application state. A tap on empty canvas requests
+`std::nullopt`. Returning a key through `Selection()` updates the view without firing a click or another
+request. Clear generated IDs when replacing the source, since a new statement may reuse an ordinal.
+
+```cpp
+auto selection = UseState(std::optional<DiagramElementKey>{});
+return Diagram(layout)
+  .Selection(selection)
+  .HighlightRelated()
+  .OnSelectionRequested([selection](std::optional<DiagramElementKey> next) {
+    selection = std::move(next);
+  });
+```
+
+`HighlightRelated()` emphasizes directly connected nodes and links, or the endpoints of the selected link.
+Sequence messages connect their sender and receiver. Groups, notes and elements without recorded connections
+(including Gantt tasks) retain their selection outline. Highlighting is off by default and never affects exports.
+The [preview](examples/preview/src/preview.cpp) links source ranges and diagram elements in both directions.
+Use the element picker to focus a target, or choose a candidate when a statement describes several elements.
 
 For custom interactions, use `DiagramLayout::Elements()` and `HitTest(point)`. Bounds and hit-test coordinates
 are in unscaled device-independent pixels (DIPs) from the top-left corner of the padded layout.

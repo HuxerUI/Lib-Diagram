@@ -191,6 +191,19 @@ public:
   /// @param cache Shared cache, or nullptr to use the view's own cache.
   Diagram Cache(std::shared_ptr<DiagramCache> cache) &&;
 
+  /// @brief Displays the application-owned selection without sending a change request.
+  /// @param selected Key in the current layout, or std::nullopt to clear. Missing keys draw no highlight.
+  Diagram Selection(std::optional<DiagramElementKey> selected) &&;
+
+  /// @brief Emphasizes direct neighbors of a selected node or both endpoints of a selected connector.
+  /// @param enabled Enables one-hop highlighting. Off by default. Isolated elements retain only their outline.
+  Diagram HighlightRelated(bool enabled = true) &&;
+
+  /// @brief Requests a controlled selection change on a primary click or tap.
+  /// @param callback Receives the element key or std::nullopt for empty canvas. Supply the accepted
+  /// key to Selection() to display it. An empty callback disables requests.
+  Diagram OnSelectionRequested(std::function<void(std::optional<DiagramElementKey>)> callback) &&;
+
   /// @brief Handles a click or tap on a diagram element.
   /// @param callback Receives the hit element in natural diagram coordinates. Copy the
   /// element to retain it after the callback returns. An empty callback disables delivery.

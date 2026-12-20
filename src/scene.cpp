@@ -2,6 +2,7 @@
 
 #include <numbers>
 #include <stdexcept>
+#include <unordered_set>
 
 namespace huxerui::diagram::detail {
 
@@ -182,6 +183,7 @@ void Builder::DrawActor(Point p) {
 }
 
 void Builder::Element(DiagramElement item, HitRegion hit) {
+  hit.command_end = scene.commands.size();
   scene.elements.push_back(std::move(item));
   scene.hits.push_back(std::move(hit));
 }
@@ -213,29 +215,88 @@ void Builder::Finish() {
   }
 }
 
-void Scene::Paint(PaintContext& paint, Point origin, std::optional<Color> backdrop) const {
+HighlightStyle Scene::Highlight(const std::optional<DiagramElementKey>& key, bool related, Color accent) const {
+  if (!key) return {};
+  const auto selected = std::find_if(elements.begin(), elements.end(), [&](const DiagramElement& e) {
+    return e.kind == key->kind && e.id == key->id;
+  });
+  if (selected == elements.end()) return {};
+  const std::size_t index = selected - elements.begin();
+  HighlightStyle result{std::vector<Emphasis>(elements.size(), Emphasis::Normal), accent};
+  result.elements[index] = Emphasis::Selected;
+  if (!related || key->kind == DiagramElementKind::Group || key->kind == DiagramElementKind::Note ||
+      key->kind == DiagramElementKind::Attribute)
+    return result;
+
+  const bool connector = !hits[index].from.empty();
+  std::unordered_set<std::string_view> neighbors;
+  for (std::size_t i = 0; i < hits.size(); ++i) {
+    const auto& hit = hits[i];
+    if (hit.from.empty()) continue;
+    if (connector ? i != index : hit.from != key->id && hit.to != key->id) continue;
+    neighbors.insert(hit.from);
+    neighbors.insert(hit.to);
+    if (i != index) result.elements[i] = Emphasis::Related;
+  }
+  if (neighbors.empty()) return result;
+  for (std::size_t i = 0; i < elements.size(); ++i) {
+    if (result.elements[i] != Emphasis::Normal || elements[i].kind == DiagramElementKind::Group) continue;
+    result.elements[i] = hits[i].from.empty() && neighbors.contains(elements[i].id)
+                             ? Emphasis::Related : Emphasis::Muted;
+  }
+  return result;
+}
+
+void Scene::Paint(PaintContext& paint, Point origin, std::optional<Color> backdrop,
+                  const HighlightStyle& highlight) const {
   paint.PushTransform({.translate_x = origin.x, .translate_y = origin.y});
   if (auto c = backdrop ? backdrop : background) paint.DrawRect({0, 0, size.width, size.height}, *c);
-  for (const auto& command : commands) {
+  std::size_t owner = 0;
+  bool outlined = false;
+  for (std::size_t i = 0; i < commands.size(); ++i) {
+    const auto& command = commands[i];
+    while (owner < highlight.elements.size() && hits[owner].command_end <= i) {
+      ++owner;
+      outlined = false;
+    }
+    const auto state = owner < highlight.elements.size() ? highlight.elements[owner] : Emphasis::Normal;
+    const bool selected = state == Emphasis::Selected;
+    const bool link = (selected || state == Emphasis::Related) && !hits[owner].line.empty();
+    const auto tint = [&](Color c) {
+      if (state == Emphasis::Muted) c.alpha *= .46F;
+      return c;
+    };
     if (const auto* box = std::get_if<Box>(&command)) {
-      paint.DrawRect(box->bounds, box->fill, CornerRadii{box->radius});
-      if (box->width > 0)
-        paint.DrawBorder(box->bounds, box->stroke, StrokeStyle{.width = box->width}, CornerRadii{box->radius});
+      const bool border = selected && box->bounds == elements[owner].bounds;
+      paint.DrawRect(box->bounds, tint(box->fill), CornerRadii{box->radius});
+      if (box->width > 0 || border)
+        paint.DrawBorder(box->bounds, border ? highlight.accent : tint(box->stroke),
+                         StrokeStyle{.width = box->width + (border ? 2.5F : 0.F)}, CornerRadii{box->radius});
+      outlined |= border;
     } else if (const auto* label = std::get_if<Label>(&command)) {
-      paint.DrawTextRun(label->bounds, label->baseline, label->text, label->style, {.locale = locale});
+      auto style = label->style;
+      style.foreground = link ? highlight.accent : tint(style.foreground);
+      paint.DrawTextRun(label->bounds, label->baseline, label->text, style, {.locale = locale});
     } else {
       const auto& line = std::get<Line>(command);
       Path path;
       path.MoveTo(line.points.front());
-      for (std::size_t i = 1; i < line.points.size(); ++i) path.LineTo(line.points[i]);
+      for (std::size_t j = 1; j < line.points.size(); ++j) path.LineTo(line.points[j]);
       if (line.fill) {
         path.Close();
-        paint.FillPath(path, *line.fill);
+        paint.FillPath(path, link ? highlight.accent : tint(*line.fill));
       }
       StrokeStyle stroke{.width = line.width, .cap = StrokeCap::Round, .join = StrokeJoin::Round};
       if (line.dashed) stroke.dash_pattern = {5, 5};
-      if (line.width > 0) paint.StrokePath(std::move(path), line.stroke, stroke);
+      // Preserve the original contour of diamonds, ellipses and other filled node shapes.
+      const bool border = selected && line.fill && Bounds(line.points) == elements[owner].bounds;
+      outlined |= border;
+      if (link || border) stroke.width += selected ? 2.5F : 1.F;
+      if (stroke.width > 0)
+        paint.StrokePath(std::move(path), link || border ? highlight.accent : tint(line.stroke), stroke);
     }
+    if (selected && !link && !outlined && i + 1 == hits[owner].command_end)
+      paint.DrawBorder(elements[owner].bounds, highlight.accent, StrokeStyle{.width = 2.5F}, CornerRadii{3.F});
   }
   paint.PopTransform();
 }

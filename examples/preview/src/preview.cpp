@@ -274,35 +274,152 @@ AttributedText SourceLine(std::string_view line, const ColorScheme& c) {
   return AttributedText(spans);
 }
 
-View SourceListing(std::string_view text, std::size_t selected, const ColorScheme& c) {
-  Views lines;
-  for (std::size_t i = 1;; ++i) {
-    const auto end = text.find('\n');
-    const auto color = selected == i ? c.primary : c.on_surface_variant;
-    lines.Add(Row {
-      Text(std::to_string(i))
-        .Style({Font::Monospace(13.F), color})
-        .Align(TextAlign::Trailing)
-        .With(Frame{.width = 26.F}),
-      Text(SourceLine(text.substr(0, end), c))
-        .Style({Font::Monospace(14.F), c.on_surface})
-        .With(Grow()),
-    }.With(
-      CrossAlign(CrossAxisAlignment::Start),
-      Spacing(14.F),
-      Padding(EdgeInsets::Symmetric(10.F, 5.F)),
-      Background(selected == i ? c.primary_container : Color::Transparent())
-    ));
-    if (end == text.npos) break;
-    text.remove_prefix(end + 1);
+struct Inspector {
+  DiagramLayout layout;
+  DiagramController controller;
+  State<std::optional<DiagramElementKey>> selection;
+
+  void Locate(const DiagramElement& element) const {
+    const DiagramElementKey key{element.kind, element.id};
+    selection = key;
+    controller.FocusElement(key);
   }
-  return ScrollView(
-    Column {std::move(lines)}.With(CrossAlign(CrossAxisAlignment::Stretch), Padding(EdgeInsets::Symmetric(0.F, 12.F)))
-  );
+
+  void Clear() const {
+    selection = std::nullopt;
+    controller.ResetView();
+  }
+
+  std::size_t SelectedIndex() const {
+    const auto elements = layout.Elements();
+    if (selection->has_value()) {
+      for (std::size_t i = 0; i < elements.size(); ++i) {
+        const auto& e = elements[i];
+        if (e.kind == selection->value().kind && e.id == selection->value().id) return i;
+      }
+    }
+    return elements.size();
+  }
+};
+
+std::string ElementLabel(const DiagramElement& element) {
+  if (element.label.empty() || element.label == element.id) return element.id;
+  return element.label + "  ·  " + element.id;
 }
 
-[[huxerui::composable]] View SourcePanel(State<TextEditingValue> input, State<std::size_t> selected,
-                                       State<bool> editing, std::function<void()> reset, bool valid) {
+struct Statement {
+  std::size_t begin, end;
+  std::vector<std::size_t> matches;
+};
+
+struct SourceRow {
+  std::string text;
+  std::size_t number;
+  std::vector<Statement> statements;
+  bool active = false;
+};
+
+[[huxerui::composable]] View SourceEntry(SourceRow line, Inspector inspector) {
+  const auto& c = UseTheme().colors;
+  const auto menu = UseMenu();
+  const auto anchor = UseViewHandle();
+  auto activate = [inspector, menu, anchor](const Statement& statement) {
+    const auto elements = inspector.layout.Elements();
+    if (statement.matches.size() == 1) {
+      inspector.Locate(elements[statement.matches.front()]);
+      return;
+    }
+    std::vector<MenuEntry> entries;
+    for (auto i : statement.matches) {
+      entries.emplace_back(MenuItem(ElementLabel(elements[i]), [inspector, i] {
+        inspector.Locate(inspector.layout.Elements()[i]);
+      }));
+    }
+    menu.Show(anchor, std::move(entries));
+  };
+  auto source = SourceLine(line.text, c);
+  View content;
+  if (line.statements.size() > 1) {
+    // The parser counts UTF-8 bytes, while attributed text links use UTF-16 offsets.
+    std::vector<TextLinkRange> links;
+    for (const auto& statement : line.statements) {
+      const auto start = AttributedText(line.text.substr(0, statement.begin)).Length();
+      const auto end = AttributedText(line.text.substr(0, statement.end)).Length();
+      links.push_back({{start, end}, Uri("diagram:statement/" + std::to_string(links.size()))});
+    }
+    auto styles = source.StyleRanges();
+    source = AttributedText::FromRanges(line.text, {styles.begin(), styles.end()}, links);
+    content = Text(source)
+      .Style({Font::Monospace(14.F), c.on_surface})
+      .On<TextEvents::LinkActivated>([links, activate, statements = line.statements](const TextLinkActivation& link) {
+        for (std::size_t i = 0; i < links.size(); ++i)
+          if (links[i].range == link.range) activate(statements[i]);
+      });
+  } else {
+    content = Text(source).Style({Font::Monospace(14.F), c.on_surface});
+  }
+  auto row = Row {
+    Text(std::to_string(line.number))
+      .Style({Font::Monospace(13.F), line.active ? c.primary : c.on_surface_variant})
+      .Align(TextAlign::Trailing)
+      .With(Frame{.width = 26.F}),
+    std::move(content).With(Grow()),
+  }.With(
+    CrossAlign(CrossAxisAlignment::Start),
+    Spacing(14.F),
+    Padding(EdgeInsets::Symmetric(10.F, 5.F)),
+    Background(line.active ? c.primary_container : Color::Transparent()),
+    anchor
+  );
+  if (line.statements.size() != 1) return row;
+  return std::move(row)
+    .With(PointerCursor(PointerCursorKind::Hand))
+    .OnClick([activate, statement = std::move(line.statements.front())] { activate(statement); })
+    .Key("source-" + std::to_string(line.number));
+}
+
+[[huxerui::composable]] View SourceListing(std::string text, Inspector inspector) {
+  const auto scroll = UseScrollController();
+  const auto elements = inspector.layout.Elements();
+  const auto current = inspector.SelectedIndex();
+  std::vector<SourceRow> lines;
+  std::size_t first = 0;
+  for (std::size_t start = 0;;) {
+    const auto end = text.find('\n', start);
+    SourceRow line{text.substr(start, end - start), lines.size() + 1, {}};
+    for (std::size_t i = 0; i < elements.size(); ++i) {
+      const auto range = elements[i].source_range;
+      if (range.end <= start || range.begin >= end) continue;
+      if (i == current) {
+        line.active = true;
+        if (range.begin >= start) first = lines.size();
+      }
+      const auto left = std::max(start, range.begin) - start;
+      const auto right = std::min(end, range.end) - start;
+      if (left >= right) continue;
+      auto& parts = line.statements;
+      const auto part = std::find_if(parts.begin(), parts.end(), [&](const Statement& s) {
+        return s.begin < right && left < s.end;
+      });
+      if (part == parts.end()) parts.push_back({left, right, {i}});
+      else if (part->begin == left && part->end == right) part->matches.push_back(i);
+      else if (right - left < part->end - part->begin) *part = {left, right, {i}};
+    }
+    std::sort(line.statements.begin(), line.statements.end(),
+              [](const Statement& a, const Statement& b) { return a.begin < b.begin; });
+    lines.push_back(std::move(line));
+    if (end == text.npos) break;
+    start = end + 1;
+  }
+  Lifecycle([scroll, first] { scroll.ScrollToItem(first, ScrollAlignment::Center); }, first);
+  return VirtualList(std::move(lines), [inspector](const SourceRow& row) {
+    return SourceEntry(row, inspector);
+  }).EstimatedItemExtent(28.F).Controller(scroll);
+}
+
+[[huxerui::composable]] View SourcePanel(State<TextEditingValue> input, Inspector inspector,
+                                       State<bool> editing, std::function<void()> reset) {
+  const bool valid = !inspector.layout.Empty();
   const auto& c = UseTheme().colors;
   const auto& text = input->text;
   const auto count = std::count(text.begin(), text.end(), '\n') + 1;
@@ -317,9 +434,9 @@ View SourceListing(std::string_view text, std::size_t selected, const ColorSchem
       .Label("Mermaid source")
       .LineLimits(TextFieldLineLimits::MultiLine(4, 16))
       .VerticalAlign(TextVerticalAlign::Top)
-      .OnChanged([input, selected](const TextEditingValue& value) {
+      .OnChanged([input, inspector](const TextEditingValue& value) {
+        if (input->text != value.text) inspector.Clear();
         input = value;
-        selected = 0;
       })
       .With(focus)
       .Key("editor");
@@ -327,11 +444,8 @@ View SourceListing(std::string_view text, std::size_t selected, const ColorSchem
     // Keep large pastes in one text layout instead of allocating a view per line.
     View listing = count > 200 || text.size() > 16384
         ? ScrollView(Text(text).Style({Font::Monospace(14.F), c.on_surface}).With(Padding(16.F)))
-        : SourceListing(text, selected, c);
-    body = std::move(listing)
-      .OnClick(toggle)
-      .With(PointerCursor(PointerCursorKind::Text))
-      .Key("listing");
+        : SourceListing(text, inspector);
+    body = std::move(listing).Key("listing");
   }
 
   auto heading = Row {
@@ -372,15 +486,22 @@ View SourceListing(std::string_view text, std::size_t selected, const ColorSchem
   return Panel(std::move(heading), std::move(body), std::move(footer), c).Key("source");
 }
 
-[[huxerui::composable]] View PreviewPanel(DiagramLayout layout, std::string error,
-                                        State<std::size_t> selected, State<bool> expanded) {
+[[huxerui::composable]] View PreviewPanel(Inspector inspector, std::string error, State<bool> expanded) {
+  const auto& layout = inspector.layout;
+  const auto& controller = inspector.controller;
+  const auto selected = inspector.selection;
+  auto related = UseState(true);
   const auto& c = UseTheme().colors;
   auto grid = UseState(true);
-  auto controller = UseDiagramController();
   auto heading = Row {
     Glyph(icons::preview, c.primary, 19.F),
     Text("Preview").Style(Label(15.F, c.on_surface, FontWeight::SemiBold)),
     Spacer(),
+    IconButton(icons::related, "Highlight related elements")
+      .OnClick([related] { related = !related; })
+      .With(Background(related ? c.primary_container : Color::Transparent()), CornerRadius(8.F),
+            Tooltip("Highlight related elements"))
+      .Key("related"),
     IconButton(icons::grid, "Toggle grid")
       .OnClick([grid] { grid = !grid; })
       .With(Background(grid ? c.primary_container : Color::Transparent()), CornerRadius(8.F), Tooltip("Toggle grid"))
@@ -405,10 +526,9 @@ View SourceListing(std::string_view text, std::size_t selected, const ColorSchem
     diagram = Diagram(layout)
       .Zoomable()
       .Controller(controller)
-      .OnElementClick([selected, layout](const DiagramElement& element) {
-        const auto prefix = layout.Document().Source().substr(0, element.source_range.begin);
-        selected = 1 + std::count(prefix.begin(), prefix.end(), '\n');
-      })
+      .Selection(selected)
+      .HighlightRelated(related)
+      .OnSelectionRequested([selected](std::optional<DiagramElementKey> key) { selected = std::move(key); })
       .Key("diagram");
   }
   const bool visible = grid;
@@ -421,12 +541,28 @@ View SourceListing(std::string_view text, std::size_t selected, const ColorSchem
     }),
     Stack {std::move(diagram)}.With(Align(HorizontalAlignment::Center, VerticalAlignment::Center)),
   }.With(Align(HorizontalAlignment::Stretch, VerticalAlignment::Stretch), ClipChildren());
-  auto footer = Row {
-    Text(selected ? "Source line " + std::to_string(selected) : "Select an element to see its source")
-      .Style(Label(12.F, selected ? c.primary : c.on_surface_variant))
-      .LineLimit(1)
-      .Overflow(TextOverflow::Ellipsis)
-      .With(Grow()),
+  const auto elements = layout.Elements();
+  const auto current = inspector.SelectedIndex();
+  std::vector<std::string> options{"Select element"};
+  for (const auto& element : elements) options.push_back(ElementLabel(element));
+  auto chooser = Row {
+    Select(std::move(options), current < elements.size() ? current + 1 : 0, [c](const std::string& label) {
+      return Text(label).Style(Label(13.F, c.on_surface)).LineLimit(1).Overflow(TextOverflow::Ellipsis);
+    })
+      .OnChanged([inspector](std::size_t index) {
+        if (index) inspector.Locate(inspector.layout.Elements()[index - 1]);
+        else inspector.selection = std::nullopt;
+      })
+      .With(Grow(), Enabled{!layout.Empty()})
+      .Key("elements"),
+    IconButton(icons::locate, "Locate selection")
+      .OnClick([selected, controller] {
+        if (selected->has_value()) controller.FocusElement(selected->value());
+      })
+      .With(Enabled{current < elements.size()}, Tooltip("Locate selection"))
+      .Key("locate"),
+  }.With(CrossAlign(CrossAxisAlignment::Center), Spacing(4.F));
+  auto zoom = Row {
     IconButton(icons::minus, "Zoom out")
       .OnClick([controller] { controller.ZoomBy(0.8F); })
       .With(Enabled{!layout.Empty() && controller.Zoom() > 1.F}, Tooltip("Zoom out"))
@@ -445,10 +581,22 @@ View SourceListing(std::string_view text, std::size_t selected, const ColorSchem
       .Key("fit"),
   }.With(
     Spacing(3.F),
-    CrossAlign(CrossAxisAlignment::Center),
-    Padding(EdgeInsets::Symmetric(12.F, 5.F))
+    CrossAlign(CrossAxisAlignment::Center)
   );
-  return Panel(std::move(heading), std::move(body), std::move(footer), c);
+  View footer;
+  if (UseViewportClass() == ViewportClass::Expanded) {
+    footer = Row {
+      std::move(chooser).With(Grow()),
+      std::move(zoom),
+    }.With(Spacing(8.F), CrossAlign(CrossAxisAlignment::Center));
+  } else {
+    footer = Column {
+      std::move(chooser),
+      std::move(zoom),
+    }.With(CrossAlign(CrossAxisAlignment::Center));
+  }
+  return Panel(std::move(heading), std::move(body),
+               std::move(footer).With(Padding(EdgeInsets::Symmetric(12.F, 5.F))), c);
 }
 
 [[huxerui::composable]] View Editor(State<bool> dark) {
@@ -457,7 +605,8 @@ View SourceListing(std::string_view text, std::size_t selected, const ColorSchem
   const bool wide = UseViewportClass() == ViewportClass::Expanded;
   auto sample = UseState(std::size_t{0});
   auto input = UseState(TextEditingValue{.text = std::string(kSamples[0])});
-  auto selected = UseState(std::size_t{0});
+  auto selected = UseState(std::optional<DiagramElementKey>{});
+  const auto controller = UseDiagramController();
   auto editing = UseState(false);
   auto expanded = UseState(false);
   auto cache = UseState(std::make_shared<DiagramCache>(4));
@@ -477,18 +626,19 @@ View SourceListing(std::string_view text, std::size_t selected, const ColorSchem
     .locale = std::string(UseEnvironment<Locale>().LanguageTag()),
   }, &UseTextMeasurer());
   const auto layout = result.Succeeded() ? result.Value() : DiagramLayout{};
+  const Inspector inspector{layout, controller, selected};
   const auto load = [=](std::size_t index) {
     sample = index;
     input = TextEditingValue{.text = std::string(kSamples[index])};
-    selected = 0;
+    inspector.Clear();
     editing = false;
   };
-  auto canvas = PreviewPanel(layout, result.Succeeded() ? "" : result.Error().message, selected, expanded);
+  auto canvas = PreviewPanel(inspector, result.Succeeded() ? "" : result.Error().message, expanded);
   View content;
   if (expanded) {
     content = std::move(canvas);
   } else {
-    auto source = SourcePanel(input, selected, editing, [=] { load(sample); }, result.Succeeded());
+    auto source = SourcePanel(input, inspector, editing, [=] { load(sample); });
     if (wide) {
       content = Row {
         std::move(source).With(Grow(0.38F)),
