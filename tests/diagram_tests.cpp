@@ -113,7 +113,12 @@ void GraphCapabilities() {
             !SupportsLayoutMode(DiagramType::Unknown, DiagramLayoutMode::Classic), "Unknown diagram type");
   for (const auto& doc : {DiagramDocument{}, ParseDiagram("flowchart LR\nA -->")})
     Check(!SupportsLayoutMode(doc, DiagramLayoutMode::Classic) &&
+              !SupportsLayoutMode(doc, DiagramLayoutMode::Adaptive) &&
               !SupportsAppearance(doc, DiagramAppearance::Layered), "Invalid document capabilities");
+  const auto flow = preview::kSamples[0];
+  Check(!SupportsLayoutMode(DiagramType::Flowchart, DiagramLayoutMode::Adaptive) &&
+            Render(flow, {.layout_mode = DiagramLayoutMode::Adaptive}).ToSvg() == Render(flow).ToSvg(),
+        "Adaptive preserves classic geometry on graphs");
 }
 
 void ConnectorGeometry() {
@@ -1896,7 +1901,7 @@ void Preview() {
   const Application app(preview::Workspace, {.show_debug_overlay = false});
   UiTest ui(app, {.viewport = {360, 800}, .resource_provider = std::make_shared<PreviewResources>()});
   Check(ui.Find(UiSelector::Key("diagram")).Exists(), "Missing preview diagram");
-  const auto routing = ui.Find(UiSelector::Key("orthogonal"));
+  const auto routing = ui.Find(UiSelector::Key("layout-mode"));
   const auto colors = ui.Find(UiSelector::Key("layered"));
   Check(routing.One().in_viewport && colors.One().in_viewport, "Compact diagram options");
   const auto enhanced = ui.CaptureSnapshot();

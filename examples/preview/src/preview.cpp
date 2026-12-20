@@ -516,8 +516,14 @@ struct SourceRow {
   return Panel(std::move(heading), std::move(body), std::move(footer), c).Key("source");
 }
 
+DiagramLayoutMode EnhancedMode(const DiagramDocument& document) {
+  if (SupportsLayoutMode(document, DiagramLayoutMode::Adaptive)) return DiagramLayoutMode::Adaptive;
+  if (SupportsLayoutMode(document, DiagramLayoutMode::Orthogonal)) return DiagramLayoutMode::Orthogonal;
+  return DiagramLayoutMode::Classic;
+}
+
 [[huxerui::composable]] View PreviewPanel(Inspector inspector, std::string error, State<bool> expanded,
-                                         State<bool> orthogonal, State<bool> layered) {
+                                         State<bool> enhanced, State<bool> layered) {
   const auto& layout = inspector.layout;
   const auto& controller = inspector.controller;
   const auto selected = inspector.selection;
@@ -547,25 +553,28 @@ struct SourceRow {
     Padding(EdgeInsets::Symmetric(16.F, 7.F))
   );
 
-  const bool canRoute = SupportsLayoutMode(layout.Document(), DiagramLayoutMode::Orthogonal);
+  const auto mode = EnhancedMode(layout.Document());
+  const bool canLayout = mode != DiagramLayoutMode::Classic;
   const bool canStyle = SupportsAppearance(layout.Document(), DiagramAppearance::Layered);
-  if (canRoute || canStyle) {
+  if (canLayout || canStyle) {
     const auto family = layout.Document().Type();
     const bool tracks = family == DiagramType::Swimlane || family == DiagramType::Activity ||
                         family == DiagramType::Architecture;
-    const auto hint = family == DiagramType::Architecture ? "Separate shared ports and avoid service labels"
+    const bool adaptive = mode == DiagramLayoutMode::Adaptive;
+    const auto hint = adaptive ? "Fit the layout to the diagram content"
+                      : family == DiagramType::Architecture ? "Separate shared ports and avoid service labels"
                       : tracks ? "Separate branches, handoffs and returns"
                                : "Route connections horizontally and vertically";
     heading = Column {
       std::move(heading),
       Row {
-        Switch(tracks ? "Optimize routes" : "Orthogonal", orthogonal)
-          .OnChanged([orthogonal, controller](bool enabled) {
-            orthogonal = enabled;
+        Switch(adaptive ? "Adaptive" : tracks ? "Optimize routes" : "Orthogonal", enhanced)
+          .OnChanged([enhanced, controller](bool enabled) {
+            enhanced = enabled;
             controller.ResetView();
           })
-          .With(Enabled{canRoute}, Tooltip(hint))
-          .Key("orthogonal"),
+          .With(Enabled{canLayout}, Tooltip(hint))
+          .Key("layout-mode"),
         Switch("Layered", layered)
           .OnChanged([layered](bool enabled) { layered = enabled; })
           .With(Enabled{canStyle}, Tooltip("Emphasize node roles and headers"))
@@ -672,7 +681,7 @@ struct SourceRow {
   const auto controller = UseDiagramController();
   auto editing = UseState(false);
   auto expanded = UseState(false);
-  auto orthogonal = UseState(true);
+  auto enhanced = UseState(true);
   auto layered = UseState(true);
   auto cache = UseState(std::make_shared<DiagramCache>(4));
   const std::shared_ptr<DiagramCache> diagrams = cache;
@@ -690,7 +699,7 @@ struct SourceRow {
     .font_family = theme.typography.family,
     .palette = palette,
     .locale = std::string(UseEnvironment<Locale>().LanguageTag()),
-    .layout_mode = orthogonal ? DiagramLayoutMode::Orthogonal : DiagramLayoutMode::Classic,
+    .layout_mode = enhanced ? EnhancedMode(doc) : DiagramLayoutMode::Classic,
     .appearance = layered ? DiagramAppearance::Layered : DiagramAppearance::Classic,
     .edge_corner_radius = 8.F,
   }, &UseTextMeasurer());
@@ -705,7 +714,7 @@ struct SourceRow {
     editing = false;
   };
   auto canvas = PreviewPanel(inspector, result.Succeeded() ? "" : result.Error().message,
-                             expanded, orthogonal, layered);
+                             expanded, enhanced, layered);
   View content;
   if (expanded) {
     content = std::move(canvas);

@@ -56,7 +56,7 @@ struct DiagramStyle {
   DiagramErrorMode error_mode = DiagramErrorMode::FallbackSource;
   /// Optional shared cache. Without one, each view keeps its most recent document and layout.
   std::shared_ptr<DiagramCache> cache{};
-  /// Preferred routing policy for supported graphs.
+  /// Preferred layout policy. Unsupported modes keep the diagram's classic geometry.
   DiagramLayoutMode layout_mode = DiagramLayoutMode::Classic;
   /// Color treatment for supported graphs.
   DiagramAppearance appearance = DiagramAppearance::Classic;
@@ -187,11 +187,11 @@ public:
   /// @throws std::invalid_argument If the gap is negative or nonfinite.
   Diagram EdgeSpacing(float spacing) &&;
 
-  /// @brief Overrides the graph routing policy inherited from the style.
-  /// @param mode Preferred layout for supported graphs.
+  /// @brief Overrides the layout policy inherited from the style.
+  /// @param mode Preferred layout for the document's diagram family.
   Diagram LayoutMode(DiagramLayoutMode mode) &&;
 
-  /// @brief Overrides the visual treatment without changing the routing policy.
+  /// @brief Overrides the visual treatment without changing the layout policy.
   /// @param appearance Preset for supported graphs.
   Diagram Appearance(DiagramAppearance appearance) &&;
 

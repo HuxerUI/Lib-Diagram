@@ -6,7 +6,7 @@
 namespace huxerui::diagram {
 namespace {
 
-bool SupportsGraphOptions(DiagramType type) {
+bool SupportsOrthogonal(DiagramType type) {
   return type == DiagramType::Flowchart || type == DiagramType::Component || type == DiagramType::Class ||
          type == DiagramType::State || type == DiagramType::Activity || type == DiagramType::EntityRelationship ||
          type == DiagramType::Requirement || type == DiagramType::UseCase || type == DiagramType::Swimlane ||
@@ -21,7 +21,7 @@ bool CanDisplay(const DiagramDocument& document) {
 
 bool SupportsLayoutMode(DiagramType type, DiagramLayoutMode mode) noexcept {
   if (mode == DiagramLayoutMode::Classic) return type != DiagramType::Unknown;
-  return mode == DiagramLayoutMode::Orthogonal && SupportsGraphOptions(type);
+  return mode == DiagramLayoutMode::Orthogonal && SupportsOrthogonal(type);
 }
 
 bool SupportsLayoutMode(const DiagramDocument& document, DiagramLayoutMode mode) noexcept {
@@ -30,7 +30,8 @@ bool SupportsLayoutMode(const DiagramDocument& document, DiagramLayoutMode mode)
 
 bool SupportsAppearance(DiagramType type, DiagramAppearance appearance) noexcept {
   if (appearance == DiagramAppearance::Classic) return type != DiagramType::Unknown;
-  return appearance == DiagramAppearance::Layered && SupportsGraphOptions(type);
+  return appearance == DiagramAppearance::Layered && type != DiagramType::Unknown &&
+         type != DiagramType::Sequence && type != DiagramType::Gantt && type != DiagramType::MindMap;
 }
 
 bool SupportsAppearance(const DiagramDocument& document, DiagramAppearance appearance) noexcept {

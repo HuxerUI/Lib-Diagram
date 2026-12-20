@@ -68,12 +68,14 @@ struct DiagramPalette {
   bool operator==(const DiagramPalette&) const = default;
 };
 
-/// @brief Routing policy for graph connections.
+/// @brief Placement and routing policy for a diagram.
 enum class DiagramLayoutMode {
   /// Keep the original layout and label positions.
   Classic,
   /// Prefer horizontal and vertical segments, falling back to the original path when blocked.
-  Orthogonal
+  Orthogonal,
+  /// Fit the diagram's native layout to its content independently of view size and zoom.
+  Adaptive
 };
 
 /// @brief Visual treatment of supported graph elements.
@@ -84,15 +86,15 @@ enum class DiagramAppearance {
   Layered
 };
 
-/// @brief Checks the routing modes available to a diagram family.
+/// @brief Checks the layout modes available to a diagram family.
 /// @param type Diagram family to inspect before parsing a document.
-/// @param mode Routing policy to check.
+/// @param mode Layout policy to check.
 /// @return True when the family supports the policy. Unknown has no supported modes.
 bool SupportsLayoutMode(DiagramType type, DiagramLayoutMode mode) noexcept;
 
-/// @brief Checks the routing policy for a specific parsed document.
+/// @brief Checks the layout policy for a specific parsed document.
 /// @param document Parsed diagram, including any layout constraints in the source.
-/// @param mode Routing policy to check.
+/// @param mode Layout policy to check.
 /// @return False for empty or invalid documents and unsupported policies.
 bool SupportsLayoutMode(const DiagramDocument& document, DiagramLayoutMode mode) noexcept;
 
@@ -129,9 +131,9 @@ struct DiagramLayoutOptions {
   std::optional<DiagramPalette> palette{};
   /// Locale tag passed to the text shaper. Leave empty for the platform default.
   std::string locale{};
-  /// Routing policy for supported graphs. Other diagram types keep their native layout.
+  /// Layout policy. Unsupported modes keep the diagram's classic geometry.
   DiagramLayoutMode layout_mode = DiagramLayoutMode::Classic;
-  /// Color treatment, independent of routing.
+  /// Color treatment, independent of layout.
   DiagramAppearance appearance = DiagramAppearance::Classic;
   /// Maximum radius of orthogonal bends in DIPs. Use zero for sharp corners.
   float edge_corner_radius = 8.F;
