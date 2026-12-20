@@ -33,6 +33,7 @@ int AddParticipant(Sequence& seq, string_view id, string_view label = {}, bool a
   seq.participantLabels.push_back(CleanLabel(label.empty() ? id : label));
   seq.roles.push_back(actor ? Lifeline::Actor : Lifeline::Participant);
   seq.colors.emplace_back();
+  seq.lifetimes.emplace_back();
   return (int)seq.participantIds.size() - 1;
 }
 
@@ -83,6 +84,35 @@ struct SequenceParser {
   std::vector<std::pair<int, int>> openFrames;      // index in seq.frames, line of the opening
   std::map<int, std::vector<int>> openActivations;  // participant -> indices in seq.activations
   int nextNumber = 0, numberStep = 1;               // autonumber (0: off)
+
+  int pending = -1;
+
+  void Create(int id, int number) {
+    auto& life = seq.lifetimes[id];
+    if (life.birth >= 0 || life.death >= 0 || pending >= 0) LineError(number, "Repeated or pending creation");
+    life.birth = static_cast<int>(seq.rows.size());
+    pending = id;
+  }
+
+  void Destroy(int id, int number) {
+    auto& life = seq.lifetimes[id];
+    const int row = static_cast<int>(seq.rows.size()) - 1;
+    if (row < 0 || seq.rows.back().isNote || seq.rows.back().pause != SequenceBreak::None ||
+        (seq.rows.back().src != id && seq.rows.back().dst != id) || life.death >= 0 || life.birth == row)
+      LineError(number, "Destroy requires a preceding message involving a live participant");
+    life.death = row;
+    life.destruction = seq.current;
+    while (Deactivate(id, row)) {}
+  }
+
+  void CheckMessage(const SequenceRow& row, int number) {
+    if (pending >= 0 && (row.dst != pending || row.src == pending ||
+                         seq.lifetimes[pending].birth != static_cast<int>(seq.rows.size())))
+      LineError(number, "Expected a creation message to the new participant");
+    if (seq.lifetimes[row.src].death >= 0 || seq.lifetimes[row.dst].death >= 0)
+      LineError(number, "Message references a destroyed participant");
+    pending = -1;
+  }
 
   void Number(SequenceRow& row, int line) {
     if (nextNumber <= 0) return;
@@ -158,9 +188,12 @@ bool ScanMessage(const SourceLine& line, SequenceParser& parser, bool uml, std::
   sc.SkipSpaces();
   const auto dst = uml ? UmlToken(sc, line.number) : sc.Word();
   sc.SkipSpaces();
+  bool create = false, destroy = false;
   if (uml) {
-    activate = sc.Eat("++");
-    deactivate = !activate && sc.Eat("--");
+    create = sc.Eat("**");
+    destroy = !create && sc.Eat("!!");
+    activate = !create && !destroy && sc.Eat("++");
+    deactivate = !create && !destroy && !activate && sc.Eat("--");
     sc.SkipSpaces();
   }
   if (dst.empty() || (!sc.Eat(":") && (!uml || !sc.AtEnd()))) return false;
@@ -175,10 +208,13 @@ bool ScanMessage(const SourceLine& line, SequenceParser& parser, bool uml, std::
     std::swap(row.arrowStart, row.arrowEnd);
   }
   row.text = uml ? UmlText(sc.Rest()) : CleanLabel(sc.Rest());
+  if (create) parser.Create(row.dst, line.number);
+  if (uml) parser.CheckMessage(row, line.number);
   parser.Number(row, line.number);
   int index = (int)seq.rows.size();
   row.range = seq.current;
   seq.rows.push_back(row);
+  if (destroy) parser.Destroy(row.dst, line.number);
   if (activate) parser.Activate(row.dst, index);
   if (deactivate && !parser.Deactivate(row.src, index)) {
     *error = "`" + std::string(src) + "` is not active";
@@ -203,6 +239,40 @@ void ParseSequence(const std::vector<SourceLine>& lines, Model& d) {
     string_view rest = AfterFirstWord(line.text);
     if (!uml && (word == "sequenceDiagram" || word == "title" || word.starts_with("title:")))
       continue;
+    const bool create = uml && word == "create";
+    if (create) {
+      word = FirstWord(rest);
+      if (word == "actor" || word == "participant" || word == "entity" || word == "queue" ||
+          word == "database" || word == "boundary" || word == "control" || word == "collections")
+        rest = AfterFirstWord(rest);
+      else
+        word = "participant";
+    }
+    if (uml && word == "destroy") {
+      Scanner sc{rest};
+      const auto id = UmlToken(sc, line.number);
+      if (!sc.AtEnd()) LineError(line.number, "Unexpected destroy suffix");
+      parser.Destroy(AddParticipant(seq, id), line.number);
+      continue;
+    }
+    if (uml && (line.text.starts_with("==") || line.text.starts_with("..."))) {
+      const bool divider = line.text.starts_with("==");
+      const string_view marker = divider ? "==" : "...";
+      auto label = line.text.substr(marker.size());
+      if (!divider && label.empty()) {
+        label = "…";
+      } else {
+        if (!label.ends_with(marker)) LineError(line.number, "Unclosed sequence separator or delay");
+        label.remove_suffix(marker.size());
+      }
+      SequenceRow row;
+      row.pause = divider ? SequenceBreak::Divider : SequenceBreak::Delay;
+      row.text = UmlText(label);
+      if (row.text.empty()) row.text = divider ? "—" : "…";
+      row.range = line.range;
+      seq.rows.push_back(std::move(row));
+      continue;
+    }
     if (uml && word == "box") {
       if (inBox) LineError(line.number, "Nested participant boxes are unsupported");
       Scanner sc{rest};
@@ -238,6 +308,7 @@ void ParseSequence(const std::vector<SourceLine>& lines, Model& d) {
       reply.dashed = true;
       reply.text = UmlText(rest);
       reply.range = line.range;
+      parser.CheckMessage(reply, line.number);
       parser.Number(reply, line.number);
       parser.Deactivate(reply.src, static_cast<int>(seq.rows.size()));
       seq.rows.push_back(std::move(reply));
@@ -245,7 +316,7 @@ void ParseSequence(const std::vector<SourceLine>& lines, Model& d) {
     }
     if (word == "participant" || word == "actor" ||
         (uml && (word == "database" || word == "boundary" || word == "control" || word == "collections" ||
-                 word == "entity"))) {
+                 word == "entity" || word == "queue"))) {
       if (uml) {
         Scanner sc{rest};
         const auto name = UmlDeclaration(sc, line.number);
@@ -253,6 +324,9 @@ void ParseSequence(const std::vector<SourceLine>& lines, Model& d) {
         if (!sc.AtEnd()) LineError(line.number, "Unexpected participant suffix");
         const int id = AddParticipant(seq, name.id, {}, word == "actor");
         CheckLimit(seq.participantIds.size() + seq.boxes.size() > d.graph.limits.max_nodes, line.range);
+        if (create) parser.Create(id, line.number);
+        if (word == "entity") seq.roles[id] = Lifeline::Entity;
+        if (word == "queue") seq.roles[id] = Lifeline::Queue;
         if (word == "database") seq.roles[id] = Lifeline::Database;
         if (word == "boundary") seq.roles[id] = Lifeline::Boundary;
         if (word == "control") seq.roles[id] = Lifeline::Control;
@@ -285,6 +359,8 @@ void ParseSequence(const std::vector<SourceLine>& lines, Model& d) {
       Scanner sc{rest};
       int participant = AddParticipant(seq, uml ? UmlToken(sc, line.number) : Trim(rest));
       if (uml && !sc.AtEnd()) LineError(line.number, "Invalid activation target");
+      if (uml && (seq.lifetimes[participant].death >= 0 || parser.pending == participant))
+        LineError(line.number, "Activation outside the participant lifetime");
       int row = (int)seq.rows.size() - 1;  // the message just before
       if (word == "activate")
         parser.Activate(participant, row);
@@ -355,6 +431,26 @@ void ParseSequence(const std::vector<SourceLine>& lines, Model& d) {
     LineError(line.number, error.empty() ? "cannot parse `" + std::string(line.text) + "`" : error);
   }
   CheckLimit(seq.rows.size() > limit || seq.frames.size() > limit || seq.activations.size() > limit, seq.current);
+  if (parser.pending >= 0)
+    throw DiagramDiagnostic{DiagramErrorCode::InvalidSyntax, DiagramDiagnosticSeverity::Error,
+                            seq.ranges[parser.pending], "Missing creation message"};
+  if (uml) {
+    for (size_t i = 0; i < seq.rows.size(); ++i) {
+      const auto& row = seq.rows[i];
+      const auto validate = [&](int id) {
+        const auto& life = seq.lifetimes[id];
+        if (life.birth > static_cast<int>(i) || (life.death >= 0 && life.death < static_cast<int>(i)))
+          throw DiagramDiagnostic{DiagramErrorCode::InvalidSyntax, DiagramDiagnosticSeverity::Error,
+                                  row.range, "Reference outside the participant lifetime"};
+      };
+      if (row.isNote) {
+        for (int id : row.over) validate(id);
+      } else if (row.pause == SequenceBreak::None) {
+        validate(row.src);
+        validate(row.dst);
+      }
+    }
+  }
   if (inBox)
     throw DiagramDiagnostic{DiagramErrorCode::InvalidSyntax, DiagramDiagnosticSeverity::Error, seq.boxes.back().range,
                             "Unclosed participant box"};

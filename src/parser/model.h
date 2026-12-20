@@ -121,8 +121,11 @@ struct Relation {
   std::string cardinalitySrc, cardinalityDst;
 };
 
+enum class SequenceBreak { None, Divider, Delay };
+
 struct SequenceRow {
   bool isNote = false;
+  SequenceBreak pause = SequenceBreak::None;
   int src = 0, dst = 0;
   bool dashed = false;
   SequenceArrow arrowStart = SequenceArrow::None, arrowEnd = SequenceArrow::Filled;
@@ -154,7 +157,12 @@ struct SequenceActivation {
   int startRow = -1, endRow = -1;
 };
 
-enum class Lifeline { Participant, Actor, Database, Boundary, Control, Collections };
+enum class Lifeline { Participant, Actor, Database, Boundary, Control, Collections, Entity, Queue };
+
+struct Lifetime {
+  int birth = -1, death = -1;
+  DiagramSourceRange destruction;
+};
 
 struct ParticipantBox {
   std::string label;
@@ -168,6 +176,7 @@ struct Sequence {
   std::vector<std::string> participantIds, participantLabels;
   std::vector<DiagramSourceRange> ranges;
   std::vector<Lifeline> roles;
+  std::vector<Lifetime> lifetimes;
   std::vector<std::optional<Color>> colors;
   std::vector<ParticipantBox> boxes;
   std::vector<SequenceRow> rows;

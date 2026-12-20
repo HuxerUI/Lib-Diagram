@@ -19,7 +19,7 @@ struct RowLayout {
   std::string label;
   Rect bounds;
   float y = 0;
-  float loop = 0;
+  float loop = 0, targetInset = 0;
 };
 
 struct FrameLayout {
@@ -54,8 +54,11 @@ void Builder::DrawSequence(const Sequence& s) {
     const auto& row = s.rows[i];
     auto& r = rows[i];
     r.label = row.number ? std::to_string(row.number) + ". " + row.text : row.text;
-    auto size = Measure(r.label);
-    if (row.isNote) {
+    auto size = Measure(r.label, row.pause == SequenceBreak::Divider);
+    if (row.pause != SequenceBreak::None) {
+      size.width += 2 * em;
+      size.height += em;
+    } else if (row.isNote) {
       size.width += 2 * em;
       size.height += em;
       const auto participant = row.over.front();
@@ -69,7 +72,9 @@ void Builder::DrawSequence(const Sequence& s) {
       if (lane < count) gap[lane] = std::max(gap[lane], r.loop + em);
     } else {
       int lo = std::min(row.src, row.dst), hi = std::max(row.src, row.dst);
-      float minGap = (size.width + 2 * em) / static_cast<float>(hi - lo);
+      if (s.lifetimes[row.dst].birth == static_cast<int>(i))
+        r.targetInset = (row.src < row.dst ? -1.F : 1.F) * heads[row.dst].width / 2;
+      float minGap = (size.width + std::abs(r.targetInset) + 2 * em) / static_cast<float>(hi - lo);
       for (int j = lo + 1; j <= hi; ++j) gap[j] = std::max(gap[j], minGap);
     }
     r.bounds = {0, 0, size.width, size.height};
@@ -110,7 +115,11 @@ void Builder::DrawSequence(const Sequence& s) {
     auto& box = r.bounds;
     y += std::max(em * .5F, options.edge_spacing * .5F);
     box.y = y;
-    if (row.isNote) {
+    if (row.pause != SequenceBreak::None) {
+      box.x = (left + right - box.width) / 2;
+      r.y = Center(box).y;
+      y += box.height;
+    } else if (row.isNote) {
       const auto [first, last] = std::minmax_element(row.over.begin(), row.over.end());
       const float mid = (x[*first] + x[*last]) / 2;
       if (*first != *last) box.width = std::max(box.width, x[*last] - x[*first] + em * 2);
@@ -118,10 +127,15 @@ void Builder::DrawSequence(const Sequence& s) {
       r.y = Center(box).y;
       y += box.height;
     } else {
-      box.x = (x[row.src] + x[row.dst] + r.loop - box.width) / 2;
+      box.x = (x[row.src] + x[row.dst] + r.targetInset + r.loop - box.width) / 2;
       y += box.height + .38F * em;
+      if (r.targetInset != 0) y = std::max(y, box.y + heads[row.dst].height / 2);
       r.y = y;
+      box.y = r.y - box.height - .38F * em;
+      if (r.targetInset != 0) y += heads[row.dst].height / 2;
       if (r.loop > 0) y += 1.45F * em;
+      if (s.lifetimes[row.src].death == static_cast<int>(i) || s.lifetimes[row.dst].death == static_cast<int>(i))
+        y += em;
     }
     left = std::min(left, box.x);
     right = std::max({right, box.x + box.width, x[row.src] + r.loop});
@@ -142,8 +156,14 @@ void Builder::DrawSequence(const Sequence& s) {
     Element({DiagramElementKind::Group, "box:" + std::to_string(group.first), group.label, bounds, group.range});
   }
   std::vector<Rect> captions;
-  for (const auto& row : rows) {
-    if (!row.label.empty()) captions.push_back(Pad(row.bounds, em * .15F));
+  for (std::size_t i = 0; i < rows.size(); ++i) {
+    auto& row = rows[i];
+    if (s.rows[i].pause != SequenceBreak::None) {
+      row.bounds.x = (left + right - row.bounds.width) / 2;
+      captions.push_back({left, row.bounds.y, right - left, row.bounds.height});
+    } else if (!row.label.empty()) {
+      captions.push_back(Pad(row.bounds, em * .15F));
+    }
   }
   for (std::size_t i = 0; i < frames.size(); ++i) {
     const auto& f = s.frames[i];
@@ -181,8 +201,11 @@ void Builder::DrawSequence(const Sequence& s) {
     if (top < end) draw(top, end);
   };
   for (std::size_t i = 0; i < count; ++i) {
-    const auto head = Centered({x[i], -heads[i].height / 2}, heads[i]);
-    visibleSpans(x[i], 1.F, 0.F, bottom, [&](float start, float end) {
+    const auto& life = s.lifetimes[i];
+    const float origin = life.birth < 0 ? -heads[i].height / 2 : rows[life.birth].y;
+    const auto head = Centered({x[i], origin}, heads[i]);
+    const float finish = life.death < 0 ? bottom : rows[life.death].y;
+    visibleSpans(x[i], 1.F, head.y + head.height, finish, [&](float start, float end) {
       PathLine({{x[i], start}, {x[i], end}}, palette.group_border, 1.3F, true);
     });
     const auto fill = s.colors[i].value_or(palette.node_fill);
@@ -200,6 +223,14 @@ void Builder::DrawSequence(const Sequence& s) {
         base.insert(base.end(), lid.begin() + 32, lid.end());
         PathLine(std::move(base), ink, 1.5F, false, fill);
         PathLine(std::move(lid), ink, 1.5F, false, fill);
+      } else if (role == Lifeline::Entity) {
+        PathLine(Ellipse(rect), ink, 1.5F, false, fill);
+        PathLine({{cx - em, cy + em}, {cx + em, cy + em}}, ink);
+      } else if (role == Lifeline::Queue) {
+        const float half = em * .8F;
+        const Rect body{cx - em * 1.25F, cy - half, em * 2.5F, half * 2};
+        RectBox(body, fill, ink, half);
+        PathLine(Ellipse({cx + em * .48F, body.y, em * .77F, body.height}), ink, 1.3F, false, fill);
       } else if (role == Lifeline::Collections) {
         RectBox({rect.x + .25F * em, rect.y, rect.width, rect.height * .85F}, fill, ink, .1F * em);
         RectBox({rect.x - .25F * em, rect.y + .35F * em, rect.width, rect.height * .85F}, fill, ink, .1F * em);
@@ -214,8 +245,8 @@ void Builder::DrawSequence(const Sequence& s) {
                     {cx + em * .45F, rect.y + em * .35F}}, ink);
         }
       }
-      Text(s.participantLabels[i], {x[i], -Measure(s.participantLabels[i], true).height / 2 - em * .25F},
-           palette.text, true);
+      const float labelY = head.y + head.height - Measure(s.participantLabels[i], true).height / 2 - em * .25F;
+      Text(s.participantLabels[i], {x[i], labelY}, palette.text, true);
     } else {
       RectBox(head, fill, palette.node_border, .55F * em);
       Text(s.participantLabels[i], Center(head), s.colors[i] ? LabelInk(fill) : palette.text, true);
@@ -224,17 +255,29 @@ void Builder::DrawSequence(const Sequence& s) {
   }
   auto at = [&](int row) { return row < 0 ? 0.F : rows[row].y; };
   for (const auto& activation : s.activations) {
-    const float top = at(activation.startRow);
+    const auto& life = s.lifetimes[activation.participant];
+    const float birth = life.birth < 0 ? 0 : at(life.birth) + heads[activation.participant].height / 2;
+    const float top = std::max(birth, at(activation.startRow));
     const float center = x[activation.participant];
     const float half = .36F * em;
-    visibleSpans(center, half, top, std::max(top + em, at(activation.endRow)), [&](float start, float end) {
+    const float finish = life.death < 0 ? bottom : at(life.death);
+    visibleSpans(center, half, top, std::min(finish, std::max(top + em, at(activation.endRow))), [&](float start, float end) {
       RectBox({center - half, start, 2 * half, end - start}, palette.node_fill, palette.node_border, .1F * em);
     });
   }
   for (std::size_t i = 0; i < rows.size(); ++i) {
     const auto& row = s.rows[i];
     const auto& r = rows[i];
-    if (row.isNote) {
+    if (row.pause != SequenceBreak::None) {
+      const bool divider = row.pause == SequenceBreak::Divider;
+      if (divider) {
+        PathLine({{left, r.y}, {right, r.y}}, palette.group_border, 1.4F);
+        RectBox(r.bounds, palette.node_fill, palette.node_border, em * .35F);
+      }
+      Text(r.label, Center(r.bounds), palette.text, divider, !divider);
+      const auto id = (divider ? "divider:" : "delay:") + std::to_string(i);
+      Element({DiagramElementKind::Note, id, row.text, r.bounds, row.range});
+    } else if (row.isNote) {
       RectBox(r.bounds, palette.note_fill, palette.note_border, .28F * em, 1);
       Text(r.label, Center(r.bounds), palette.text);
       Element({DiagramElementKind::Note, "note:" + std::to_string(i), row.text, r.bounds, row.range});
@@ -244,7 +287,7 @@ void Builder::DrawSequence(const Sequence& s) {
         path.push_back({x[row.src] + r.loop, r.y});
         path.push_back({x[row.src] + r.loop, r.y + 1.45F * em});
       }
-      path.push_back({x[row.dst], path.back().y});
+      path.push_back({x[row.dst] + r.targetInset, path.back().y});
       PathLine(path, palette.edge, 1.5F, row.dashed);
       Arrow(path.front(), path[1], MessageTip(row.arrowStart), palette.edge);
       Arrow(path.back(), path[path.size() - 2], MessageTip(row.arrowEnd), palette.edge);
@@ -253,6 +296,17 @@ void Builder::DrawSequence(const Sequence& s) {
       Element({DiagramElementKind::Message, "message:" + std::to_string(i), row.text, hitBounds, row.range},
               {std::move(path), r.bounds, s.participantIds[row.src], s.participantIds[row.dst]});
     }
+  }
+  for (std::size_t i = 0; i < count; ++i) {
+    const auto& life = s.lifetimes[i];
+    if (life.death < 0) continue;
+    const auto& row = rows[life.death];
+    const float yEnd = row.y + (row.loop > 0 ? 1.45F : 0.F) * em + em * .58F;
+    const float h = em * .43F;
+    PathLine({{x[i] - h, yEnd - h}, {x[i] + h, yEnd + h}}, palette.edge, 2.F);
+    PathLine({{x[i] - h, yEnd + h}, {x[i] + h, yEnd - h}}, palette.edge, 2.F);
+    Element({DiagramElementKind::Message, "destroy:" + s.participantIds[i], "destroy",
+             Centered({x[i], yEnd}, {em, em}), life.destruction});
   }
 }
 }  // namespace huxerui::diagram::detail

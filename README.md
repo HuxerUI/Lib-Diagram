@@ -189,7 +189,7 @@ theme, interaction and export APIs as Mermaid. No Java runtime, Graphviz install
 
 | Family | Supported PlantUML syntax |
 | --- | --- |
-| [Sequence](https://plantuml.com/en/sequence-diagram) | Participants, actors, `boundary`, `control`, `collections`, `database`, aliases, `box`, arrows, `return`, notes, activation, numbering and grouped messages |
+| [Sequence](https://plantuml.com/en/sequence-diagram) | Participants, actors, `boundary`, `control`, `collections`, `database`, `entity`, `queue`, aliases, `box`, arrows, `return`, notes, activation, numbering, grouped messages, lifetimes, dividers and delays |
 | [Class](https://plantuml.com/en/class-diagram) | Classes, interfaces, enums, abstract classes, aliases, member visibility, static and abstract members, packages, notes, `extends`, `implements`, `hide empty members`, `hide circle`, aggregation, composition and multiplicity |
 | [State](https://plantuml.com/en/state-diagram) | Initial and final states, transitions, aliases, descriptions, history, composite states, choices, forks, joins and side notes |
 | [Use case](https://plantuml.com/en/use-case-diagram) | Named actors and use cases, aliases, shorthand endpoints, nested boundaries, side notes, associations, generalization, inclusion and extension |
@@ -216,6 +216,11 @@ return Book list
 auto document = ParsePlantUml("Reader -> API : Find book");
 auto view = Diagram(document).Zoomable();
 ```
+
+Place `create queue Jobs` or `create Worker` immediately before the message that creates the
+participant. Use `destroy Worker` after its last message. Message suffixes `**` and `!!` create and
+destroy the recipient. Use `== Phase ==` for a divider and `... waiting ...` or `...` for a delay.
+These rows do not advance message numbering.
 
 Declare a class before using an ambiguous association such as `A --> B`. Without a type declaration
 or a distinguishing marker, a message arrow selects a sequence diagram. Use `class Book {` to open

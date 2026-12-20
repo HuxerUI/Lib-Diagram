@@ -239,6 +239,30 @@ void PlantSyntax() {
   PlantError("usecase A\nnote left of A : note", DiagramErrorCode::LimitExceeded, {.max_nodes = 1});
 }
 
+void PlantLifetimes() {
+  const std::string source = "@startuml\nentity Reader\nqueue Jobs\n== Processing ==\nReader -> Jobs : Submit\n"
+                             "... waiting ...\ncreate control Worker\nJobs -> Worker : Start\n"
+                             "Worker --> Jobs : Done\ndestroy Worker\n@enduml";
+  auto layout = Render(source);
+  const auto head = Find(layout, "Worker"), end = Find(layout, "destroy:Worker");
+  Check(head.bounds.y > Find(layout, "delay:2").bounds.y && head.bounds.y < end.bounds.y &&
+            Find(layout, "divider:0").label == "Processing", "Lifeline and separator ordering");
+  Check(source.substr(end.source_range.begin, end.source_range.end - end.source_range.begin) == "destroy Worker",
+        "Destruction source range");
+  const auto hit = layout.HitTest(Middle(head.bounds));
+  Check(hit && hit->id == head.id, "Created participant hit");
+  auto shortForm = Render("@startuml\nautonumber\nA -> B ** : New\n...\nA -> B !! : Close\n@enduml");
+  Check(Find(shortForm, "destroy:B").bounds.y > Find(shortForm, "B").bounds.y &&
+            shortForm.ToSvg().find("2. Close") != std::string::npos, "Lifecycle shorthand and numbering");
+  Render("@startuml\ncreate B\nA -> B ++ : Call\nreturn Done\ndestroy B\n@enduml");
+  PlantError("create A");
+  PlantError("create A\nB -> C");
+  PlantError("A -> B\ncreate B\nA -> B");
+  PlantError("A -> B\ndestroy B\nB -> A");
+  PlantError("queue Q\n== Unclosed");
+  PlantError("participant A\n...\n== End ==", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
+}
+
 void PlantSequences() {
   const auto demo = Render(preview::kPlantSamples[0].source);
   Check(demo.Document().Language() == DiagramLanguage::PlantUml && demo.Document().Type() == DiagramType::Sequence,
@@ -1512,6 +1536,7 @@ int main() {
   run("Sequences", Sequences);
   run("PlantUML compatibility", PlantCompatibility);
   run("PlantUML syntax", PlantSyntax);
+  run("PlantUML lifetimes", PlantLifetimes);
   run("PlantUML sequences", PlantSequences);
   run("Classes", Classes);
   run("PlantUML classes", PlantClasses);

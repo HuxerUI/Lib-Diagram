@@ -192,16 +192,21 @@ inline constexpr std::array kPlantSamples = {
 actor Reader
 box "Library services" #LightBlue
 control "Library" as API
-database "Catalog" as DB
+entity "Catalog" as DB
 end box
 
+== Search ==
 Reader -> API : Find book
 activate API
 API -> DB : Search by title
 activate DB
 return Results
+... Matching titles ...
 alt Matches
-  API --> Reader : Book list
+  create queue "Updates" as Q
+  API -> Q : Publish
+  Q --> Reader : Book list
+  destroy Q
 else Empty
   API --> Reader : Suggestions
 end

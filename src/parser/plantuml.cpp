@@ -80,7 +80,9 @@ DiagramType Family(const std::vector<SourceLine>& lines) {
     if (word == "class" || word == "abstract" || word == "enum" || (word == "interface" && line.text.ends_with('{')))
       return DiagramType::Class;
     if (word == "participant" || word == "autonumber" || word == "box" || word == "boundary" ||
-        word == "control" || word == "collections") return DiagramType::Sequence;
+        word == "control" || word == "collections" || word == "queue" || word == "create" ||
+        word == "destroy" || line.text.starts_with("==") || line.text.starts_with("..."))
+      return DiagramType::Sequence;
     if (word == "database") sequence = true;
     // An entity without fields may be a lifeline. Look for a message or a cardinality first.
     if (word == "entity") {
