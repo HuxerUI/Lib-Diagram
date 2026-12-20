@@ -198,9 +198,46 @@ private:
     return false;
   }
 
-  // Let the ranker order ports and route their internal links, then pin each row
-  // to the component boundary. The parent reserves space for the protruding halves.
-  void PinPorts(int group, const std::vector<int>& children, bool vertical) {
+  int PortPeer(int id, int group) const {
+    for (const auto& edge : g.edges) {
+      const int a = End(edge, true), z = End(edge, false);
+      if (a != id && z != id) continue;
+      const int peer = Branch(a == id ? z : a, group);
+      if (peer >= 0 && (peer >= Group(0) || !IsPort(g.nodes[peer].shape))) return peer;
+    }
+    return id;
+  }
+
+  // A service between two boundary ports can share their axis. Reclaim the
+  // rank occupied by the input port without moving nested groups or notes.
+  Point AlignService(int group, const std::vector<int>& children, int service, bool vertical, float header, float depth) {
+    auto& frame = nodes[Group(group)];
+    const auto center = Center(nodes[service]);
+    const float margin = b.em * 1.3F;
+    float first = vertical ? frame.height : frame.width;
+    for (int id : children) {
+      if (id >= Group(0) || !g.nodes[id].notes.empty()) return {};
+      if (!IsPort(g.nodes[id].shape)) first = std::min(first, vertical ? nodes[id].y : nodes[id].x);
+    }
+    Point shift{};
+    if (vertical) {
+      const float title = b.Measure(g.subgraphs[group].title, true).width;
+      const float half = std::max({center.x, frame.width - center.x, title + 3 * b.em});
+      shift = {half - center.x, std::min(0.F, std::max(header, depth / 2) + margin - first)};
+      frame.width = 2 * half;
+      frame.height += shift.y;
+    } else {
+      const float half = std::max(center.y - header, frame.height - center.y);
+      shift = {std::min(0.F, depth / 2 + margin + b.options.rank_spacing / 2 - first), header + half - center.y};
+      frame.height = header + 2 * half;
+      frame.width += shift.x;
+    }
+    for (int id : children) Translate(id, shift);
+    return shift;
+  }
+
+  // The parent reserves space for the protruding halves of the ports.
+  Point PinPorts(int group, const std::vector<int>& children, bool vertical) {
     auto& frame = nodes[Group(group)];
     const auto heading = b.Measure(g.subgraphs[group].title, true);
     const float gap = b.em * .8F;
@@ -215,7 +252,7 @@ private:
       spans[side] += (vertical ? port.width : port.height) + gap;
       depth = std::max(depth, vertical ? port.height : port.width);
     }
-    if (!depth) return;
+    if (!depth) return {};
     const float required = std::max(spans[0], spans[1]) + gap;
     const float header = heading.height + 2 * b.em;
     if (vertical) {
@@ -225,14 +262,33 @@ private:
       frame.height = std::max(frame.height, required + header);
       overhang[group].width = depth;
     }
+    const bool align = b.options.layout_mode == DiagramLayoutMode::Orthogonal;
+    Point shift{};
+    if (align && sides[0].size() == 1 && sides[1].size() == 1) {
+      const int peer = PortPeer(sides[0].front(), group);
+      if (peer == PortPeer(sides[1].front(), group))
+        shift = AlignService(group, children, peer, vertical, header, depth);
+    }
+    auto position = [&](int id) {
+      const auto c = Center(nodes[align ? PortPeer(id, group) : id]);
+      return vertical ? c.x : c.y;
+    };
     for (int side = 0; side < 2; ++side) {
       auto& ports = sides[side];
       std::stable_sort(ports.begin(), ports.end(), [&](int a, int z) {
-        return vertical ? Center(nodes[a]).x < Center(nodes[z]).x : Center(nodes[a]).y < Center(nodes[z]).y;
+        return position(a) < position(z);
       });
       float cursor = ((vertical ? frame.width : frame.height + header) - spans[side] + gap) / 2;
+      float remaining = spans[side];
+      if (align && ports.size() > 1) cursor = (vertical ? 0.F : header) + gap;
       for (int id : ports) {
         auto& port = nodes[id];
+        const float span = vertical ? port.width : port.height;
+        if (align && ports.size() > 1) {
+          const float limit = (vertical ? frame.width : frame.height) - remaining;
+          cursor = std::max(cursor, std::min(position(id) - span / 2, limit));
+          remaining -= span + gap;
+        }
         if (vertical) {
           port.x = cursor;
           port.y = (side ? frame.height : 0) - port.height / 2;
@@ -244,6 +300,7 @@ private:
         }
       }
     }
+    return shift;
   }
 
   void Place(int group) {
@@ -307,7 +364,7 @@ private:
       frame.height = static_cast<float>(out.height) + title.height + pad * 2.5F;
       inset = {(frame.width - static_cast<float>(out.width)) / 2, title.height + pad * 1.5F};
     }
-    auto point = [inset](engine::Point p) {
+    auto point = [&inset](engine::Point p) {
       return inset + Point{static_cast<float>(p.x), static_cast<float>(p.y)};
     };
     for (std::size_t i = 0; i < children.size(); ++i) {
@@ -315,7 +372,7 @@ private:
       const int id = children[i];
       Translate(id, pos - Center(nodes[id]));
     }
-    if (box && box->component) PinPorts(group, children, vertical);
+    if (box && box->component) inset += PinPorts(group, children, vertical);
     for (std::size_t i = 0; i < arcs.size(); ++i) {
       auto& route = routes[arcs[i]];
       for (auto p : out.edges[i].points) route.points.push_back(point(p));
@@ -626,7 +683,8 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
 void Builder::DrawGraph(const Model& model) {
   const auto& graph = model.graph;
   Placement layout(*this, model);
-  const bool route = options.layout_mode == DiagramLayoutMode::Orthogonal && model.kind == DiagramType::Flowchart;
+  const bool route = options.layout_mode == DiagramLayoutMode::Orthogonal &&
+                     (model.kind == DiagramType::Flowchart || model.kind == DiagramType::Component);
   std::vector<Rect> obstacles;
   for (std::size_t i = 0; i < graph.subgraphs.size(); ++i) {
     const auto& group = graph.subgraphs[i];
@@ -643,6 +701,8 @@ void Builder::DrawGraph(const Model& model) {
     const float titleY = r.y + em * (group.component ? 1.35F : .75F) + heading.height / 2;
     Text(group.title, {titleX, titleY}, style.text.value_or(palette.text), true);
     if (route) obstacles.push_back(Pad(Centered({titleX, titleY}, heading), em * .35F));
+    if (route && group.component)
+      obstacles.push_back(Centered({r.x + r.width - em * 1.35F, titleY}, {2 * em, 2 * em}));
     if (group.component)
       ComponentSymbol(*this, {r.x + r.width - em * 1.35F, titleY}, style.fill.value_or(palette.group_fill),
                       style.text.value_or(palette.node_border), 1.4F);

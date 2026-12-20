@@ -662,6 +662,21 @@ void PlantPorts() {
   const auto demo = Render(preview::kPlantSamples[7].source);
   Check(std::abs(Middle(Find(demo, "Requests").bounds).y - Find(demo, "Library").bounds.y) < .01F,
         "Vertical component input");
+  const DiagramLayoutOptions options{.layout_mode = DiagramLayoutMode::Orthogonal};
+  const auto routed = Render(preview::kPlantSamples[7].source, options);
+  const auto axis = Middle(Find(routed, "Loans").bounds).x;
+  for (auto id : {"Requests", "Records", "API", "DB"})
+    Check(std::abs(Middle(Find(routed, id).bounds).x - axis) < .01F, "Aligned component chain");
+  for (int i : {0, 2, 4, 5})
+    Check(EdgeHit(routed, i).line.size() == 2, "Direct port connection");
+  Check(routed.MeasuredSize().height < demo.MeasuredSize().height, "Reuse the input rank");
+  const auto multi = Render(source, options);
+  const auto p = Find(multi, "in1").bounds, q = Find(multi, "in2").bounds;
+  Check(p.y + p.height < q.y || q.y + q.height < p.y, "Separate horizontal ports");
+  const auto horizontal = Render("@startuml\nleft to right direction\ncomponent Lib {\nportin a\nportout b\n"
+                                 "a --> [Service]\n[Service] --> b\n}\n@enduml", options);
+  Check(EdgeHit(horizontal, 0).line.size() == 2 && EdgeHit(horizontal, 1).line.size() == 2,
+        "Horizontal service axis");
   Render("@startuml\n[X] --> C\ncomponent C {\nportIn p\nportOut q\np --> q\n}\n@enduml");
   PlantError("port p");
   PlantError("package A {\nportin p\n}");

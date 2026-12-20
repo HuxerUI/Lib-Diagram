@@ -37,6 +37,7 @@ struct Search {
   const std::vector<Rect>& obstacles;
   const std::vector<Corridor>& used;
   float gap;
+  Point exit, entry;
   float best = std::numeric_limits<float>::infinity();
   std::vector<Point> path{};
 
@@ -48,6 +49,10 @@ struct Search {
     if (points.size() < 2) return;
     const auto first = Anchor(from, points[1]);
     const auto last = Anchor(to, points[points.size() - 2]);
+    auto accepts = [](Point side, Point d) {
+      return side == Point{} || side.x * d.x + side.y * d.y > 0;
+    };
+    if (!accepts(exit, first - Center(from)) || !accepts(entry, last - Center(to))) return;
     points.front() = first;
     points.back() = last;
     float cost = penalty + (points.size() - 2) * gap;
@@ -134,6 +139,17 @@ void RouteGraph(const Graph& graph, std::span<const Rect> nodes, std::span<Graph
   const auto count = static_cast<int>(graph.nodes.size());
   const float gap = std::max(options.font_size, options.edge_spacing);
   const auto fixed = obstacles.size();
+  auto portSide = [&](int id, int other) -> Point {
+    if (id >= count || !IsPort(graph.nodes[id].shape)) return {};
+    const int group = graph.nodes[id].subgraph;
+    if (group < 0) return {};
+    const auto p = Center(nodes[id]);
+    const Rect frame = nodes[count + group];
+    const float sign = Within(graph, other, group) ? -1.F : 1.F;
+    if (std::abs(p.x - frame.x) < kTolerance) return {-sign, 0};
+    if (std::abs(p.x - frame.x - frame.width) < kTolerance) return {sign, 0};
+    return {0, p.y < Center(frame).y ? -sign : sign};
+  };
   std::vector<Corridor> used;
   std::map<std::pair<int, int>, int> parallel;
   for (std::size_t i = 0; i < routes.size(); ++i) {
@@ -145,11 +161,11 @@ void RouteGraph(const Graph& graph, std::span<const Rect> nodes, std::span<Graph
     for (int j = 0; j < static_cast<int>(nodes.size()); ++j) {
       if (j == a || j == z) continue;
       if (j >= count && (Within(graph, a, j - count) || Within(graph, z, j - count))) continue;
-      obstacles.push_back(Pad(nodes[j], options.font_size * .35F));
+      obstacles.push_back(Pad(nodes[j], options.font_size * .2F));
     }
     auto& route = routes[i];
     const float offset = gap * (1.6F + parallel[std::minmax(a, z)]++);
-    Search search{nodes[a], nodes[z], obstacles, used, options.font_size};
+    Search search{nodes[a], nodes[z], obstacles, used, options.font_size, portSide(a, z), portSide(z, a)};
     search.Connect(route.returning, a == z, offset);
     if (search.path.empty()) continue;
     route.orthogonal = true;
