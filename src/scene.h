@@ -132,7 +132,8 @@ public:
   void DrawRequirement(const Node& node, Rect bounds);
   Size MeasureEntity(const Node& entity);
   void DrawEntity(const Node& entity, Rect bounds, const NodeStyle& style);
-  void Cardinality(Point tip, Point inside, EdgeEnd end);
+  float CardinalityLength() const;
+  void Cardinality(Point tip, Point inside, EdgeEnd end, Color color, float width);
   void DrawGraph(const Model& model);
   void PlaceSwimlanes(const Graph& graph, std::span<Rect> nodes, std::span<GraphRoute> routes);
   Color SeriesColor(std::size_t index) const;

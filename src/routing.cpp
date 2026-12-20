@@ -38,6 +38,7 @@ struct Search {
   const std::vector<Corridor>& used;
   float gap;
   Point exit, entry;
+  float marker = 0;
   std::optional<Rect> scope{};
   float best = std::numeric_limits<float>::infinity();
   std::vector<Point> path{};
@@ -69,6 +70,7 @@ struct Search {
       if (line.width > kTolerance && line.height > kTolerance) return;
       const float length = line.width + line.height;
       if (length < kTolerance || ((i == 1 || i + 1 == points.size()) && length < gap * .6F)) return;
+      if (length < (i == 1 ? marker : 0) + (i + 1 == points.size() ? marker : 0)) return;
       if (Overlap(line, Pad(from, -kTolerance)) || Overlap(line, Pad(to, -kTolerance))) return;
       cost += length;
       if (cost >= best) return;
@@ -97,6 +99,22 @@ struct Search {
       return;
     }
     const float penalty = returning ? 12 * gap : 0;
+    // Facing tables can share a straight track even when neither center projects onto the other table.
+    if (flatStart && flatEnd) {
+      const float x = std::max(from.x, to.x), y = std::max(from.y, to.y);
+      const float w = std::min(from.x + from.width, to.x + to.width) - x;
+      const float h = std::min(from.y + from.height, to.y + to.height) - y;
+      if (w >= 2 * gap) {
+        const float axis = x + w / 2;
+        Try({}, penalty, Point{axis, a.y < z.y ? from.y + from.height : from.y},
+            Point{axis, a.y < z.y ? to.y : to.y + to.height});
+      }
+      if (h >= 2 * gap) {
+        const float axis = y + h / 2;
+        Try({}, penalty, Point{a.x < z.x ? from.x + from.width : from.x, axis},
+            Point{a.x < z.x ? to.x : to.x + to.width, axis});
+      }
+    }
     if (flatStart && std::abs(a.x - z.x) < from.width / 2 - gap * .4F)
       Try({}, penalty, Point{z.x, a.y < z.y ? from.y + from.height : from.y});
     if (flatStart && std::abs(a.y - z.y) < from.height / 2 - gap * .4F)
@@ -166,7 +184,8 @@ void PlaceLabels(Builder& b, const Model& model, std::span<GraphRoute> routes, s
     const auto& line = route.points;
     for (std::size_t j = 1; j < line.size(); ++j)
       occupied.push_back(Pad(Segment(line[j - 1], line[j]), b.options.edge_width / 2));
-    for (auto p : {line.front(), line.back()}) occupied.push_back(Centered(p, {b.em, b.em}));
+    const float extent = model.kind == DiagramType::EntityRelationship ? 2 * b.CardinalityLength() : b.em;
+    for (auto p : {line.front(), line.back()}) occupied.push_back(Centered(p, {extent, extent}));
   }
   if (model.kind == DiagramType::Class) {
     for (std::size_t i = 0; i < routes.size(); ++i) {
@@ -224,6 +243,8 @@ void RouteGraph(Builder& builder, const Model& model, std::span<const Rect> node
   const auto& options = builder.options;
   const auto count = static_cast<int>(graph.nodes.size());
   const float gap = std::max(options.font_size, options.edge_spacing);
+  const bool entity = model.kind == DiagramType::EntityRelationship;
+  const float marker = entity ? builder.CardinalityLength() : 0;
   const auto fixed = obstacles.size();
   auto portSide = [&](int id, int other) -> Point {
     if (id >= count || !IsPort(graph.nodes[id].shape)) return {};
@@ -251,8 +272,9 @@ void RouteGraph(Builder& builder, const Model& model, std::span<const Rect> node
       obstacles.push_back(Pad(nodes[j], clearance));
     }
     auto& route = routes[i];
-    const float offset = gap * (1.6F + parallel[std::minmax(a, z)]++);
+    const float offset = std::max(1.6F * gap, marker + builder.em * .5F) + gap * parallel[std::minmax(a, z)]++;
     Search search{nodes[a], nodes[z], obstacles, used, options.font_size, portSide(a, z), portSide(z, a)};
+    search.marker = marker;
     const auto shape = a < count ? graph.nodes[a].shape : NodeShape::Rect;
     const auto target = z < count ? graph.nodes[z].shape : NodeShape::Rect;
     bool acrossFirst = model.kind == DiagramType::Activity && shape == NodeShape::Diamond;
@@ -274,8 +296,8 @@ void RouteGraph(Builder& builder, const Model& model, std::span<const Rect> node
       acrossFirst = vertical ? shape == NodeShape::Choice :
                               z < count && graph.nodes[z].shape == NodeShape::Final;
     }
-    search.Connect(route.returning, a == z, offset, shape == NodeShape::Component || shape == NodeShape::Bar,
-                   target == NodeShape::Bar, acrossFirst);
+    search.Connect(route.returning, a == z, offset, entity || shape == NodeShape::Component || shape == NodeShape::Bar,
+                   entity || target == NodeShape::Bar, acrossFirst);
     if (search.path.empty()) continue;
     route.orthogonal = true;
     float longest = 0;
@@ -294,8 +316,8 @@ void RouteGraph(Builder& builder, const Model& model, std::span<const Rect> node
   PlaceLabels(builder, model, routes, obstacles);
   for (auto& route : routes) {
     if (!route.orthogonal) continue;
-    const float marker = std::clamp(builder.em * .68F, 6.F, 16.F) * 1.52F;
-    route.points = Rounded(std::move(route.points), options.edge_corner_radius, marker);
+    const float clearance = entity ? marker : std::clamp(builder.em * .68F, 6.F, 16.F) * 1.52F;
+    route.points = Rounded(std::move(route.points), options.edge_corner_radius, clearance);
   }
 }
 

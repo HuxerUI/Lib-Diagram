@@ -86,14 +86,15 @@ class Placement {
 public:
   Placement(Builder& builder, const Model& model)
       : b(builder), g(model.graph), nodes(g.nodes.size() + g.subgraphs.size()), routes(g.edges.size()),
-        align_classes(model.kind == DiagramType::Class && b.options.layout_mode == DiagramLayoutMode::Orthogonal) {
+        align_tables(b.options.layout_mode == DiagramLayoutMode::Orthogonal &&
+                     (model.kind == DiagramType::Class || model.kind == DiagramType::EntityRelationship)) {
     noteBoxes.resize(g.nodes.size());
     overhang.resize(g.subgraphs.size());
     for (std::size_t i = 0; i < g.nodes.size(); ++i) {
       Size s = NodeSize(b, g, g.nodes[i]);
       nodes[i] = {0, 0, s.width, s.height};
     }
-    if (align_classes) AlignClasses();
+    if (align_tables) AlignTables();
     if (UsesLanes(model)) {
       // Reserve the note columns for lane placement, then restore the actual node boundaries.
       for (std::size_t i = 0; i < g.nodes.size(); ++i) {
@@ -127,8 +128,8 @@ public:
   std::vector<std::vector<Rect>> noteBoxes;
 
 private:
-  // Equalize short class chains before ranking so wider boxes cannot collide with peers.
-  void AlignClasses() {
+  // Equalize short class and entity chains before ranking so wider boxes cannot collide with peers.
+  void AlignTables() {
     std::vector<std::vector<int>> peers(g.nodes.size());
     for (const auto& edge : g.edges) {
       if (edge.srcBox >= 0 || edge.dstBox >= 0) continue;
@@ -145,7 +146,8 @@ private:
       for (std::size_t i = 0; i < chain.size(); ++i) {
         const int id = chain[i];
         const auto& node = g.nodes[id];
-        if (peers[id].size() > 2 || node.compartments.empty() || node.subgraph != g.nodes[start].subgraph)
+        if (peers[id].size() > 2 || (node.compartments.empty() && node.shape != NodeShape::Entity) ||
+            node.subgraph != g.nodes[start].subgraph)
           align = false;
         wide = std::max(wide, nodes[id].width);
         narrow = std::min(narrow, nodes[id].width);
@@ -422,7 +424,11 @@ private:
     input.options.rankdir = vertical ? (reverse ? Dir::BT : Dir::TB) : (reverse ? Dir::RL : Dir::LR);
     input.options.nodesep = b.options.node_spacing;
     input.options.ranksep = b.options.rank_spacing;
-    if (align_classes) input.options.ranksep = std::max(b.options.rank_spacing, b.em * 5.F);
+    if (align_tables) {
+      const auto minimum = b.scene.document.Type() == DiagramType::EntityRelationship ?
+                           2 * b.CardinalityLength() + b.em : b.em * 5.F;
+      input.options.ranksep = std::max(b.options.rank_spacing, minimum);
+    }
     input.options.edgesep = b.options.edge_spacing;
     std::vector<int> children;
     for (int i = 0; i < static_cast<int>(nodes.size()); ++i) {
@@ -486,7 +492,7 @@ private:
     }
   }
 
-  const bool align_classes;
+  const bool align_tables;
   std::vector<Size> overhang;
   std::vector<int> owners = std::vector<int>(g.edges.size(), -2);
 };
@@ -588,7 +594,7 @@ void DrawEdge(Builder& b, const Model& model, const Placement& layout, std::size
     auto tip = start ? path.front() : path.back();
     auto inside = start ? path[1] : path[path.size() - 2];
     if (model.kind == DiagramType::EntityRelationship) {
-      b.Cardinality(tip, inside, start ? edge.start : edge.end);
+      b.Cardinality(tip, inside, start ? edge.start : edge.end, color, width);
       return;
     }
     b.Arrow(tip, inside,

@@ -47,6 +47,8 @@ struct DiagramPalette {
   std::optional<Color> class_header_fill{};
   /// Optional color for connections going against the rank direction.
   std::optional<Color> return_edge{};
+  /// Optional fill for entity names above their attribute rows.
+  std::optional<Color> entity_header_fill{};
 
   /// @return The default palette for layout on a light surface.
   static DiagramPalette Light();

@@ -8,7 +8,7 @@ namespace {
 
 bool SupportsGraphOptions(DiagramType type) {
   return type == DiagramType::Flowchart || type == DiagramType::Component || type == DiagramType::Class ||
-         type == DiagramType::State || type == DiagramType::Activity;
+         type == DiagramType::State || type == DiagramType::Activity || type == DiagramType::EntityRelationship;
 }
 
 bool CanDisplay(const DiagramDocument& document, bool classic) {

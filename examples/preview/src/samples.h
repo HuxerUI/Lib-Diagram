@@ -56,16 +56,23 @@ inline constexpr std::array<std::string_view, 11> kSamples = {
   style Approved fill:#cfe,stroke:#298,color:#154
   style Rejected fill:#fee,stroke:#e77,color:#833)",
     R"(erDiagram
-  CUSTOMER ||--o{ ORDER : places
-  CUSTOMER {
+  READER ||--o{ LOAN : borrows
+  BOOK ||..o{ LOAN : appears in
+  READER {
     int id PK
     string name
     string email UK
   }
-  ORDER {
+  BOOK {
     int id PK
-    int customer_id FK
-    date created_at
+    string title
+    string isbn UK
+  }
+  LOAN {
+    int id PK
+    int reader_id FK
+    int book_id FK
+    date due_at
   })",
     R"(usecase
   direction LR

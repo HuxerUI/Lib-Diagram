@@ -92,7 +92,8 @@ void GraphCapabilities() {
   for (const auto source : preview::kSamples) {
     const auto doc = ParseDiagram(source);
     const auto type = doc.Type();
-    const bool supported = type == DiagramType::Flowchart || type == DiagramType::Class || type == DiagramType::State;
+    const bool supported = type == DiagramType::Flowchart || type == DiagramType::Class ||
+                           type == DiagramType::State || type == DiagramType::EntityRelationship;
     Check(SupportsLayoutMode(type, DiagramLayoutMode::Classic) &&
               SupportsAppearance(doc, DiagramAppearance::Classic), "Classic diagram capabilities");
     Check(SupportsLayoutMode(doc, DiagramLayoutMode::Orthogonal) == supported &&
@@ -101,7 +102,8 @@ void GraphCapabilities() {
   for (const auto& sample : preview::kPlantSamples) {
     const auto doc = ParseDiagram(sample.source);
     const bool supported = doc.Type() == DiagramType::Component || doc.Type() == DiagramType::Class ||
-                           doc.Type() == DiagramType::State || doc.Type() == DiagramType::Activity;
+                           doc.Type() == DiagramType::State || doc.Type() == DiagramType::Activity ||
+                           doc.Type() == DiagramType::EntityRelationship;
     Check(SupportsLayoutMode(doc.Type(), DiagramLayoutMode::Orthogonal) == supported &&
               SupportsAppearance(doc, DiagramAppearance::Layered) == supported, "PlantUML capabilities");
   }
@@ -631,6 +633,36 @@ Active --> [*]
   PlantError("state A {\n[*] --> X");
   PlantError("state A {\nstate B {\nstate C\n}\n}", DiagramErrorCode::LimitExceeded, {.max_nesting = 1});
   PlantError("[*] --> A\nA --> [*]", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
+}
+
+void EntityRouting() {
+  const auto loan = CheckGraphPresets(preview::kSamples[4]);
+  Check(EdgeHit(loan, 0).line.back() != EdgeHit(loan, 1).line.back(), "Separate foreign key relationships");
+  Check(loan.ToSvg().find("stroke-dasharray") != std::string::npos, "Non-identifying relationship");
+  const auto row = Find(loan, "LOAN.book_id");
+  const auto hit = loan.HitTest(Middle(row.bounds));
+  Check(hit && hit->id == row.id && row.bounds.width == Find(loan, "LOAN").bounds.width, "Full attribute row hit");
+  CheckGraphPresets(preview::kPlantSamples[4].source);
+  auto palette = DiagramPalette::Dark();
+  palette.entity_header_fill = Color::Rgb(22, 44, 66);
+  DiagramLayoutOptions options{.rank_spacing = 0, .palette = palette, .layout_mode = DiagramLayoutMode::Orthogonal,
+                               .edge_corner_radius = 1000, .edge_width = 3, .node_border_width = 2};
+  for (std::string dir : {"LR", "RL", "TB", "BT"}) {
+    const auto chain = Render("erDiagram\ndirection " + dir + "\nA }o--o{ B : links\nB { int user_id FK }",
+                              options);
+    const auto& line = EdgeHit(chain, 0).line;
+    const auto d = line.back() - line.front();
+    Check(line.size() == 2 && std::hypot(d.x, d.y) >= 44.F, "Space for both cardinality symbols");
+    if (dir == "TB" || dir == "BT")
+      Check(Find(chain, "A").bounds.width == Find(chain, "B").bounds.width, "Aligned entity chain");
+    Check(chain.ToSvg().find("rgb(22,44,66)") != std::string::npos, "Custom entity header");
+    const auto label = chain.HitTest(Middle(EdgeHit(chain, 0).label));
+    Check(label && label->id == "edge:0", "Relationship name hit");
+  }
+  const auto loop = Render("erDiagram\nA ||--o{ A : manages", options);
+  const auto& line = EdgeHit(loop, 0).line;
+  for (const auto d : {line[1] - line.front(), line.back() - line[line.size() - 2]})
+    Check(std::hypot(d.x, d.y) >= 21.F, "Rounded self link clears the markers");
 }
 
 void Entities() {
@@ -1967,6 +1999,7 @@ int main() {
   run("State routing", StateRouting);
   run("PlantUML states", PlantStates);
   run("Entities", Entities);
+  run("Entity routing", EntityRouting);
   run("Use cases", UseCases);
   run("PlantUML use cases", PlantUseCases);
   run("PlantUML ports", PlantPorts);

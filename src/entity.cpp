@@ -40,23 +40,34 @@ Table MeasureTable(Builder& builder, const Node& entity) {
   return table;
 }
 
-} // namespace
+float MarkerUnit(float em) {
+  return std::clamp(em * .42F, 4.F, 8.F);
+}
+
+}  // namespace
 
 Size Builder::MeasureEntity(const Node& entity) {
   return MeasureTable(*this, entity).size;
 }
 
 void Builder::DrawEntity(const Node& entity, Rect r, const NodeStyle& style) {
-  const auto table = MeasureTable(*this, entity);
-  const auto border = style.stroke.value_or(palette.node_border);
+  auto table = MeasureTable(*this, entity);
+  table.widths[1] += r.width - table.size.width;
+  const bool layered = options.appearance == DiagramAppearance::Layered;
+  const auto paper = MixColor(palette.node_fill, LabelInk(palette.text), .7F);
+  const auto border = style.stroke.value_or(layered ? MixColor(palette.edge, paper, .28F) : palette.node_border);
   const auto ink = style.text.value_or(palette.text);
-  const float width = style.width.value_or(1.5F);
+  const float width = style.width.value_or(options.node_border_width);
   const float radius = em * 0.48F;
   const float left = r.x, right = r.x + r.width, bottom = r.y + r.height;
   float y = r.y + table.heading;
   auto rule = border;
-  rule.alpha *= 0.42F;
-  RectBox(r, style.fill.value_or(palette.node_fill), border, radius, width);
+  rule.alpha *= layered ? .3F : .42F;
+  RectBox(r, style.fill.value_or(layered ? paper : palette.node_fill), border, radius, width);
+  if (!style.fill && (layered || palette.entity_header_fill)) {
+    const auto header = palette.entity_header_fill.value_or(MixColor(palette.node_fill, palette.accent, .12F));
+    Header(r, table.heading, radius, width, header);
+  }
   Text(entity.label, {Center(r).x, r.y + table.heading / 2}, ink, true);
   Element({DiagramElementKind::Entity, entity.id, entity.label, r, entity.range});
   if (entity.attributes.empty()) return;
@@ -75,7 +86,12 @@ void Builder::DrawEntity(const Node& entity, Rect r, const NodeStyle& style) {
     const auto values = Values(field);
     for (size_t i = 0; i < values.size(); ++i) {
       if (!values[i].empty()) {
-        const auto color = i == 2 ? style.text.value_or(palette.accent) : ink;
+        auto color = i == 2 ? style.text.value_or(palette.accent) : ink;
+        if (layered && i == 2 && !style.text) {
+          auto key = std::string_view(field.keys);
+          if (key.starts_with("* ")) key.remove_prefix(2);
+          if (key == "FK" || key == "UK") color = MixColor(SeriesColor(key == "FK" ? 2 : 3), ink, .35F);
+        }
         Text(values[i], {x + em * 0.65F, y + table.row / 2}, color, i == 2, false, false, true);
       }
       x += table.widths[i];
@@ -89,26 +105,31 @@ void Builder::DrawEntity(const Node& entity, Rect r, const NodeStyle& style) {
   }
 }
 
+// The optional circle reaches farther than the mandatory bar.
+float Builder::CardinalityLength() const {
+  return MarkerUnit(em) * (2.45F + 1.45F / 2) + options.edge_width;
+}
+
 // Measure each symbol along the incoming segment so the optional circle,
 // mandatory bar and crow's foot rotate with the routed line.
-void Builder::Cardinality(Point tip, Point inside, EdgeEnd end) {
+void Builder::Cardinality(Point tip, Point inside, EdgeEnd end, Color color, float width) {
   const Point axis = Unit(inside - tip);
-  const float unit = std::clamp(em * 0.42F, 4.F, 8.F);
+  const float unit = MarkerUnit(em);
   const Point side = Normal(axis) * unit;
-  auto bar = [&](Point p) { PathLine({p - side, p + side}, palette.edge, 1.6F); };
+  auto bar = [&](Point p) { PathLine({p - side, p + side}, color, width); };
   const auto outer = tip + axis * (unit * 1.45F);
   if (end == EdgeEnd::ZeroOrMany || end == EdgeEnd::OneOrMany)
-    PathLine({tip + side, outer, tip - side}, palette.edge, 1.6F);
+    PathLine({tip + side, outer, tip - side}, color, width);
   else
     bar(tip + axis * unit);
   const auto inner = tip + axis * (unit * 2.45F);
   if (end == EdgeEnd::ZeroOrOne || end == EdgeEnd::ZeroOrMany) {
     const float size = unit * 1.45F;
-    PathLine(Ellipse(Centered(inner, {size, size})), palette.edge, 1.5F, false,
+    PathLine(Ellipse(Centered(inner, {size, size})), color, width * .9375F, false,
              palette.background.value_or(palette.node_fill));
   } else {
     bar(inner);
   }
 }
 
-} // namespace huxerui::diagram::detail
+}  // namespace huxerui::diagram::detail

@@ -9,8 +9,8 @@ no WebView, JavaScript diagram engine or external rendering service.
 
 ## Gallery
 
-Select a diagram to open the full-size SVG exported by Lib-Diagram. The flowchart, component, class, state and activity
-examples use [orthogonal routing and layered colors](#routing-and-graph-styles).
+Select a diagram to open the full-size SVG exported by Lib-Diagram. Examples use
+[orthogonal routing and layered colors](#routing-and-graph-styles) where supported.
 
 <table>
   <tr valign="top">
@@ -60,7 +60,7 @@ examples use [orthogonal routing and layered colors](#routing-and-graph-styles).
     </td>
     <td align="center">
       <strong>ER diagram</strong><br>
-      <a href="docs/er.svg"><img src="docs/er.svg" width="170" alt="Customer and order entities with primary and foreign keys"></a>
+      <a href="docs/er.svg"><img src="docs/er.svg" width="314" alt="Reader and book entities linked to a loan by separate relationships"></a>
     </td>
   </tr>
   <tr valign="top">
@@ -415,6 +415,9 @@ erDiagram
 Read the marker at each end from the adjacent entity. A circle means zero, a bar means one and a crow's
 foot means many. Use `--` for an identifying relationship and `..` for a non-identifying relationship.
 The renderer mirrors the markers for the two endpoints and supports `direction LR`, `RL`, `TB` and `BT`.
+Orthogonal routing reserves straight segments for both markers and aligns short vertical chains of
+similarly sized entities. Layered styling separates headings from attribute rows and distinguishes
+primary, foreign and unique keys. Set `DiagramPalette::entity_header_fill` to override the heading fill.
 
 ### Use cases and mind maps
 
@@ -574,8 +577,8 @@ const bool canRoute = SupportsLayoutMode(document, DiagramLayoutMode::Orthogonal
 const bool canStyle = SupportsAppearance(document, DiagramAppearance::Layered);
 ```
 
-Flowcharts, component, class, state and lane-free activity diagrams support two independent options. Both default to
-`Classic`. Other diagram types keep their existing layout and drawing rules.
+Flowcharts, component, class, state, ER and lane-free activity diagrams support two independent options.
+Both default to `Classic`. Other diagram types keep their existing layout and drawing rules.
 
 - `DiagramLayoutMode::Orthogonal` prefers horizontal and vertical segments. It separates return paths,
   connects ports at their final positions and places captions beside clear segments where possible.
@@ -611,7 +614,8 @@ View ReviewDiagrams(std::string_view workflow, std::string_view classes) {
 All sizes are in DIPs. A zero corner radius keeps sharp bends. Larger radii are limited by the space
 available near arrows and adjacent bends. Stroke widths must be finite and positive. Thick connections
 use twice the base edge width. To customize role colors, set `decision_fill`, `port_fill`,
-`class_header_fill` or `return_edge` on a `DiagramPalette` created with `Light()`, `Dark()` or `FromTheme(theme)`.
+`class_header_fill`, `entity_header_fill` or `return_edge` on a `DiagramPalette` created with `Light()`, `Dark()`
+or `FromTheme(theme)`.
 
 ### Viewport commands
 
