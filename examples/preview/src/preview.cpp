@@ -199,8 +199,8 @@ Task<std::shared_ptr<Prepared>> Prepare(DiagramLayout layout, std::size_t format
   }).Key("export");
 }
 
-[[huxerui::composable]] View Toolbar(State<bool> dark, State<std::size_t> sample,
-                                   std::function<void(std::size_t)> load, DiagramLayout layout) {
+[[huxerui::composable]] View Toolbar(State<bool> dark, std::size_t sample, bool plant,
+                                   std::function<void(std::size_t, bool)> load, DiagramLayout layout) {
   const auto& c = UseTheme().colors;
   const bool wide = UseViewportClass() == ViewportClass::Expanded;
   struct Sample {
@@ -221,7 +221,27 @@ Task<std::shared_ptr<Prepared>> Prepare(DiagramLayout layout, std::size_t format
     Sample{icons::swimlane, "Swimlane"},
   };
   static_assert(samples.size() == kSamples.size());
-  auto picker = Select(samples, sample, [c](const Sample& item) {
+  std::vector<Sample> choices;
+  if (plant) {
+    for (auto& item : kPlantSamples) choices.push_back(samples[item.family]);
+  } else {
+    choices.assign(samples.begin(), samples.end());
+  }
+  auto languages = Select(std::array{"Mermaid", "PlantUML"}, plant ? 1U : 0U, [c](const char* name) {
+    return Text(name).Style(Label(14.F, c.on_surface, FontWeight::SemiBold));
+  })
+    .OnChanged([=](std::size_t index) {
+      if (plant == (index == 1)) return;
+      if (plant) {
+        load(kPlantSamples[sample].family, false);
+      } else {
+        const auto match = std::find_if(kPlantSamples.begin(), kPlantSamples.end(),
+                                        [sample](auto& item) { return item.family == sample; });
+        load(match == kPlantSamples.end() ? 0 : static_cast<std::size_t>(match - kPlantSamples.begin()), true);
+      }
+    })
+    .Key("language");
+  auto picker = Select(choices, sample, [c](const Sample& item) {
     return Row {
       Glyph(item.icon, c.primary),
       Text(item.name).Style(Label(14.F, c.on_surface, FontWeight::SemiBold)),
@@ -231,14 +251,18 @@ Task<std::shared_ptr<Prepared>> Prepare(DiagramLayout layout, std::size_t format
       Semantics{.label = item.name}
     );
   })
-    .OnChanged(load)
+    .OnChanged([=](std::size_t index) { load(index, plant); })
     .Key("samples");
+  auto inputs = Row {
+    std::move(languages).With(Frame{.width = 124.F}),
+    std::move(picker).With(Grow()),
+  }.With(Spacing(8.F), CrossAlign(CrossAxisAlignment::Center));
   return Column {
     Row {
       Image(icons::brand).With(Frame{.width = 36.F, .height = 36.F}),
       Text("Lib-Diagram").Style(Label(wide ? 19.F : 17.F, c.on_surface, FontWeight::Bold)),
       Spacer(),
-      wide ? std::move(picker).With(Frame{.width = 238.F}) : View{},
+      wide ? std::move(inputs).With(Frame{.width = 370.F}) : View{},
       wide ? Spacer() : View{},
       IconButton(dark ? icons::sun : icons::moon, "Toggle theme")
         .OnClick([dark] { dark = !dark; })
@@ -246,7 +270,7 @@ Task<std::shared_ptr<Prepared>> Prepare(DiagramLayout layout, std::size_t format
         .Key("dark"),
       ExportButton(layout),
     }.With(CrossAlign(CrossAxisAlignment::Center), Spacing(8.F)),
-    wide ? View{} : std::move(picker),
+    wide ? View{} : std::move(inputs),
   }.With(
     CrossAlign(CrossAxisAlignment::Stretch),
     Spacing(12.F),
@@ -259,7 +283,7 @@ Task<std::shared_ptr<Prepared>> Prepare(DiagramLayout layout, std::size_t format
 AttributedText SourceLine(std::string_view line, const ColorScheme& c) {
   const auto start = line.find_first_not_of(" \t");
   if (start == line.npos) return AttributedText(" ");
-  if (line.substr(start).starts_with("%%")) {
+  if (line.substr(start).starts_with("%%") || line[start] == '\'') {
     return AttributedText{TextSpan(std::string(line)).Style({.foreground = c.on_surface_variant})};
   }
   const auto end = std::min(line.find_first_of(" \t[({-:", start), line.size());
@@ -607,6 +631,7 @@ struct SourceRow {
   const auto& c = theme.colors;
   const bool wide = UseViewportClass() == ViewportClass::Expanded;
   auto sample = UseState(std::size_t{0});
+  auto plant = UseState(false);
   auto input = UseState(TextEditingValue{.text = std::string(kSamples[0])});
   auto selected = UseState(std::optional<DiagramElementKey>{});
   const auto controller = UseDiagramController();
@@ -619,7 +644,8 @@ struct SourceRow {
   palette.node_border = dark ? c.primary : Color::Rgb(123, 106, 223);
   palette.edge = c.on_surface_variant;
   palette.edge_label = c.on_surface;
-  const auto doc = diagrams->Parse(input->text);
+  const auto language = plant ? DiagramLanguage::PlantUml : DiagramLanguage::Mermaid;
+  const auto doc = diagrams->Parse(input->text, {.language = language});
   const auto result = diagrams->Layout(doc, {
     .font_size = 16.F,
     .node_spacing = 72.F,
@@ -630,9 +656,11 @@ struct SourceRow {
   }, &UseTextMeasurer());
   const auto layout = result.Succeeded() ? result.Value() : DiagramLayout{};
   const Inspector inspector{layout, controller, selected};
-  const auto load = [=](std::size_t index) {
+  const auto load = [=](std::size_t index, bool uml) {
+    const auto source = uml ? kPlantSamples[index].source : kSamples[index];
     sample = index;
-    input = TextEditingValue{.text = std::string(kSamples[index])};
+    plant = uml;
+    input = TextEditingValue{.text = std::string(source)};
     inspector.Clear();
     editing = false;
   };
@@ -641,7 +669,7 @@ struct SourceRow {
   if (expanded) {
     content = std::move(canvas);
   } else {
-    auto source = SourcePanel(input, inspector, editing, doc.Language(), [=] { load(sample); });
+    auto source = SourcePanel(input, inspector, editing, language, [=] { load(sample, plant); });
     if (wide) {
       content = Row {
         std::move(source).With(Grow(0.38F)),
@@ -670,7 +698,7 @@ struct SourceRow {
   return ProvideEnvironment(
     picker,
     Column {
-      Toolbar(dark, sample, load, layout),
+      Toolbar(dark, sample, plant, load, layout),
       Rule(c.outline),
       Column {std::move(content).With(Grow())}
         .With(Grow(), Padding(wide ? 22.F : 12.F), CrossAlign(CrossAxisAlignment::Stretch)),

@@ -32,7 +32,66 @@ void ReadLines(string_view source, Visitor visit) {
   if (comment.number) Reject(comment, DiagramErrorCode::InvalidSyntax, "Unclosed PlantUML comment");
 }
 
+DiagramType Family(const std::vector<SourceLine>& lines) {
+  bool sequence = false;
+  for (const auto& line : lines) {
+    const auto word = FirstWord(line.text);
+    if (word == "participant" || word == "actor" || word == "autonumber" ||
+        line.text.find("->") != string_view::npos || line.text.find("<-") != string_view::npos)
+      sequence = true;
+  }
+  return sequence ? DiagramType::Sequence : DiagramType::Unknown;
+}
+
 }  // namespace
+
+string_view UmlToken(Scanner& sc, int number) {
+  sc.SkipSpaces();
+  const bool quoted = sc.Eat("\"");
+  const auto start = sc.i;
+  if (quoted) {
+    while (!sc.AtEnd() && sc.Peek() != '"') {
+      if (sc.Peek() == '\\' && sc.Peek(1)) ++sc.i;
+      ++sc.i;
+    }
+    if (sc.AtEnd()) LineError(number, "Unclosed quoted name");
+  } else {
+    while (IsWordChar(sc.Peek()) || (sc.Peek() == '.' && IsWordChar(sc.Peek(1)))) ++sc.i;
+  }
+  const auto name = sc.s.substr(start, sc.i - start);
+  if (Trim(name).empty()) LineError(number, "Expected a name");
+  if (quoted) ++sc.i;
+  sc.SkipSpaces();
+  return name;
+}
+
+// PlantUML accepts both "Display name" as ID and ID as "Display name".
+UmlName UmlDeclaration(Scanner& sc, int number) {
+  const auto first = UmlToken(sc, number);
+  if (FirstWord(sc.Rest()) != "as") return {first, first};
+  sc.Eat("as");
+  sc.SkipSpaces();
+  const bool display = sc.Peek() == '"';
+  const auto second = UmlToken(sc, number);
+  return display ? UmlName{first, second} : UmlName{second, first};
+}
+
+std::string UmlText(string_view value) {
+  value = Trim(value);
+  std::string text;
+  for (size_t i = 0; i < value.size(); ++i) {
+    if (value[i] == '\\' && i + 1 < value.size()) {
+      const auto next = value[i + 1];
+      if (next == 'n' || next == '"' || next == '\\') {
+        text += next == 'n' ? '\n' : next;
+        ++i;
+        continue;
+      }
+    }
+    text += value[i];
+  }
+  return text;
+}
 
 bool HasPlantUmlHeader(string_view source) {
   bool found = false;
@@ -69,7 +128,11 @@ void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model) {
   });
   if (header.number && !closed) Reject(header, DiagramErrorCode::InvalidSyntax, "Missing @enduml");
   if (lines.empty()) Reject(header, DiagramErrorCode::EmptyDiagram, "Empty PlantUML diagram");
-  Reject(lines.front(), DiagramErrorCode::UnsupportedDiagram, "Unsupported PlantUML diagram");
+  model.kind = Family(lines);
+  if (model.kind == DiagramType::Sequence)
+    ParseSequence(lines, model);
+  else
+    Reject(lines.front(), DiagramErrorCode::UnsupportedDiagram, "Unsupported PlantUML diagram");
 }
 
 }  // namespace huxerui::diagram::detail::syntax

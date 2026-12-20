@@ -3,7 +3,7 @@ namespace   = "huxerui"
 name        = "diagram"
 version     = "0.1.0"
 standard    = "c++23"
-description = "Native Mermaid diagrams and vector and bitmap export for HuxerUI"
+description = "Native Mermaid and PlantUML diagrams and vector and bitmap export for HuxerUI"
 license     = "MIT"
 repo        = "https://github.com/HuxerUI/Lib-Diagram"
 

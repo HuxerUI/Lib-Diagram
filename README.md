@@ -1,6 +1,6 @@
 # Lib-Diagram
 
-Lib-Diagram renders Mermaid diagrams in [HuxerUI](https://github.com/HuxerUI/HuxerUI).
+Lib-Diagram renders Mermaid and PlantUML diagrams in [HuxerUI](https://github.com/HuxerUI/HuxerUI).
 Embed a native `Diagram` view, inspect elements by their source
 ranges, or export a complete diagram as SVG, PNG or JPEG. Parsing and automatic layout run in C++ and require
 no WebView, JavaScript diagram engine or external rendering service.
@@ -120,7 +120,7 @@ import huxerui.diagram;
 
 ## Quick start
 
-Pass UTF-8 Mermaid source directly to `Diagram`. For diagrams embedded in Markdown, pass the contents of the
+Pass UTF-8 diagram source directly to `Diagram`. For diagrams embedded in Markdown, pass the contents of the
 code block without its opening and closing fences.
 
 ```cpp
@@ -170,6 +170,38 @@ The document stores the original UTF-8 text. Diagnostics and selectable elements
 in that text, including the original line endings. The language participates in the parse cache key.
 
 ## Supported diagrams
+
+### PlantUML
+
+The native C++ parser reads a subset of [PlantUML](https://plantuml.com/). It uses the same layout,
+theme, interaction and export APIs as Mermaid. No Java runtime, Graphviz installation or server is required.
+
+| Family | Supported PlantUML syntax |
+| --- | --- |
+| [Sequence](https://plantuml.com/en/sequence-diagram) | Participants, actors, aliases, forward and reverse arrows, replies, self-messages, notes, activation, numbering and grouped messages |
+
+```text
+@startuml
+actor Reader
+participant "Library API" as API
+Reader -> API : Find book
+activate API
+API --> Reader : Book list
+deactivate API
+@enduml
+```
+
+```cpp
+auto document = ParsePlantUml("Reader -> API : Find book");
+auto view = Diagram(document).Zoomable();
+```
+
+Use one statement per line. Full-line apostrophe comments and standalone `/' ... '/` comment blocks
+are skipped. Titles and single-line `skinparam` settings generate warnings. Preprocessor commands
+including `!include`, `!includeurl` and macros are rejected. The parser never loads files or URLs.
+PlantUML styling, sprites and standard libraries are outside the supported subset.
+
+### Mermaid
 
 | Family | Mermaid syntax | Supported features |
 | --- | --- | --- |
@@ -354,8 +386,8 @@ Nested lanes, per-lane directions and activities outside all lanes are unsupport
 ### Syntax boundaries
 
 Lib-Diagram implements a subset of Mermaid. Basic `style`, `classDef` and class assignments support fill,
-stroke, stroke width and text color. HTML, JavaScript actions, advanced CSS, external resources, Mermaid
-configuration directives and PlantUML syntax are outside this subset. Text metrics and routing can differ
+stroke, stroke width and text color. HTML, JavaScript actions, advanced CSS, external resources
+and Mermaid configuration directives are outside this subset. Text metrics and routing can differ
 from Mermaid.js.
 
 ## Native view
@@ -517,7 +549,7 @@ Run the [interactive preview](examples/preview) from the repository root. Replac
 huxerui run windows -e preview
 ```
 
-Choose a [sample](examples/preview/src/samples.h), edit the source and select **Export** to save the current
+Choose Mermaid or PlantUML, select a [sample](examples/preview/src/samples.h) and edit its source. Use **Export** to save the current
 diagram. The preview grid stays out of exported files. On Web, a separate **Save** action opens the browser
 picker after encoding.
 

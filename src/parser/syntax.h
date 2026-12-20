@@ -29,6 +29,7 @@ void Parse(Model& model);
 void ParseMermaidSource(std::vector<SourceLine>& lines, Model& model);
 bool HasPlantUmlHeader(string_view source);
 void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model);
+void ParseSequence(const std::vector<SourceLine>& lines, Model& model);
 
 // A cursor over the original statement keeps source offsets in UTF-8 bytes.
 struct Scanner {
@@ -59,6 +60,15 @@ struct Scanner {
 
   string_view Rest() const { return i < s.size() ? s.substr(i) : string_view(); }
 };
+
+struct UmlName {
+  string_view id;
+  string_view label;
+};
+
+string_view UmlToken(Scanner& sc, int number);
+UmlName UmlDeclaration(Scanner& sc, int number);
+std::string UmlText(string_view value);
 
 string_view Trim(string_view text);
 string_view FirstWord(string_view line);

@@ -181,6 +181,46 @@ void Sequences() {
   Render("sequenceDiagram\nparticipant A\nactivate A\nopt empty\nend\ndeactivate A");
 }
 
+void PlantError(std::string_view source, DiagramErrorCode code = DiagramErrorCode::InvalidSyntax,
+                DiagramParseOptions options = {}) {
+  auto doc = ParsePlantUml(source, options);
+  Check(doc.HasErrors() && doc.Diagnostics().back().code == code && !LayoutDiagram(doc).Succeeded(),
+        "Unexpected PlantUML diagnostic for " + std::string(source));
+}
+
+void PlantSequences() {
+  const auto demo = Render(preview::kPlantSamples[0].source);
+  Check(demo.Document().Language() == DiagramLanguage::PlantUml && demo.Document().Type() == DiagramType::Sequence,
+        "PlantUML sequence detection");
+  Check(Find(demo, "API").label == "Library" && Find(demo, "frame:0").label == "Matches", "Alias and frame");
+  const std::string input = "\xef\xbb\xbf' example\r\n@startuml test\r\nactor 用户\r\nparticipant S as \"Server\"\r\n"
+                            "autonumber 2 3\r\n用户 -> S ++ : Login; 50%%\r\nS ->> S : Lookup\r\n"
+                            "note over 用户,S\r\n  Session\r\n  token\r\nend note\r\n用户 <-- S -- : Done\r\n@enduml";
+  auto layout = Render(input);
+  Check(Find(layout, "S").label == "Server", "Quoted participant label");
+  auto range = Find(layout, "message:0").source_range;
+  Check(input.substr(range.begin, range.end - range.begin) == "用户 -> S ++ : Login; 50%%", "Original UTF-8 bytes");
+  Check(Find(layout, "note:2").label == "Session\ntoken", "Multiline note");
+  auto svg = layout.ToSvg();
+  for (auto label : {"2. Login; 50%%", "5. Lookup", "8. Done", "stroke-dasharray"})
+    Check(svg.find(label) != std::string::npos, label);
+  const auto& scene = huxerui::diagram::detail::LayoutAccess::Get(layout);
+  const auto& seq = huxerui::diagram::detail::DocumentAccess::Get(scene.document).sequence;
+  Check(seq.activations.size() == 1 && seq.activations[0].endRow == 3 && seq.rows[3].src == 1 &&
+            seq.rows[3].dst == 0 && seq.rows[1].arrowEnd == huxerui::diagram::detail::SequenceArrow::Open,
+        "Reverse message direction and activation");
+  auto body = ParsePlantUml("Alice -> Bob : Ping");
+  Check(!body.HasErrors() && body.Type() == DiagramType::Sequence, "Explicit body");
+  Check(ParseMermaid(input).HasErrors(), "Mermaid parser stays strict");
+  Render("@startuml\nA -> B\nloop More\nopt Active\nnote right of B : Click\nend\nend\n@enduml");
+  PlantError("participant A\nA -> : bad");
+  PlantError("participant A\ndeactivate A");
+  PlantError("A -> B\nalt Missing end");
+  PlantError("A -> B : X", DiagramErrorCode::LimitExceeded, {.max_nodes = 1});
+  PlantError("A -> B\nB -> A", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
+  PlantError("participant A\nalt X\nloop Y\nend\nend", DiagramErrorCode::LimitExceeded, {.max_nesting = 1});
+}
+
 void Classes() {
   auto layout = Render(R"(classDiagram
     direction LR
@@ -915,6 +955,18 @@ void Preview() {
   Check(ui.Find(UiSelector::Text("125%")).Exists(), "Zoom toolbar");
   ui.Find(UiSelector::Key("fit")).Tap();
   Check(ui.Find(UiSelector::Text("100%")).Exists(), "Reset toolbar");
+  const auto languages = ui.Find(UiSelector::Key("language"));
+  languages.Tap();
+  ui.Pump();
+  ui.Find(UiSelector::Text("PlantUML")).Tap();
+  ui.Pump();
+  Check(ui.Find(UiSelector::Text("@startuml")).Exists() && ui.Find(UiSelector::Text("Valid syntax")).Exists(),
+        "Switch to PlantUML");
+  languages.Tap();
+  ui.Pump();
+  ui.Find(UiSelector::Text("Mermaid")).Tap();
+  ui.Pump();
+  Check(ui.Find(UiSelector::Text("sequenceDiagram")).Exists(), "Keep the diagram family on language change");
   const auto samples = ui.Find(UiSelector::Key("samples"));
   samples.Tap();
   ui.Pump();
@@ -1019,7 +1071,9 @@ struct EncodingTest {
   static View Root() {
     return EncodeButton([]() -> Task<void> {
       try {
-        for (auto source : preview::kSamples) {
+        std::vector<std::string_view> inputs(preview::kSamples.begin(), preview::kSamples.end());
+        for (const auto& sample : preview::kPlantSamples) inputs.push_back(sample.source);
+        for (auto source : inputs) {
           auto bitmap = Render(source).RenderBitmap();
           Check(bitmap.Succeeded(), "Preview bitmap");
           png = co_await bitmap->EncodeAsync({.format = ImageFormat::Png});
@@ -1090,6 +1144,7 @@ int main() {
   run("Languages", Languages);
   run("Flowcharts", Flowcharts);
   run("Sequences", Sequences);
+  run("PlantUML sequences", PlantSequences);
   run("Classes", Classes);
   run("States", States);
   run("Entities", Entities);

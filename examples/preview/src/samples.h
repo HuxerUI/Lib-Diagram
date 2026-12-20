@@ -182,4 +182,30 @@ inline constexpr std::array<std::string_view, 11> kSamples = {
   G --> H)",
 };
 
+struct PlantSample {
+  std::size_t family;
+  std::string_view source;
+};
+
+inline constexpr std::array kPlantSamples = {
+    PlantSample{1, R"(@startuml
+actor Reader
+participant "Library" as API
+participant "Catalog" as DB
+
+Reader -> API : Find book
+activate API
+API -> DB : Search by title
+activate DB
+DB --> API : Results
+deactivate DB
+alt Matches
+  API --> Reader : Book list
+else Empty
+  API --> Reader : Suggestions
+end
+deactivate API
+@enduml)"},
+};
+
 } // namespace preview
