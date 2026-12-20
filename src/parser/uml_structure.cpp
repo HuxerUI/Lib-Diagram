@@ -83,6 +83,9 @@ NodeShape DeclarationShape(string_view word, bool component) {
     if (word == "component") return NodeShape::Component;
     if (word == "interface") return NodeShape::Interface;
     if (word == "database") return NodeShape::Cylinder;
+    if (word == "port") return NodeShape::Port;
+    if (word == "portin" || word == "portIn") return NodeShape::PortIn;
+    if (word == "portout" || word == "portOut") return NodeShape::PortOut;
   } else if (word == "usecase") {
     return NodeShape::UseCase;
   }
@@ -99,19 +102,52 @@ void ParseUmlStructure(const std::vector<SourceLine>& lines, Model& model) {
   int group = -1;
   std::vector<bool> declared;
   size_t notes = 0;
+  struct PendingLink {
+    UmlEndpoint from, to;
+    int owner;
+    SourceLine line;
+    bool declaration;
+  };
+  std::vector<PendingLink> links;
+
+  // An untyped endpoint may acquire its shape and owner from a later declaration.
+  const auto resolve = [&](const UmlEndpoint& item, bool declaration, int owner, const SourceLine& line) {
+    const auto id = item.name.id;
+    if (FindSubgraph(graph, id) >= 0) LineError(line.number, "A boundary cannot be an endpoint");
+    const auto index = AddNode(graph, id, -1);
+    auto& node = graph.nodes[index];
+    declared.resize(graph.nodes.size());
+    if (declaration && declared[index]) LineError(line.number, "Repeated element declaration");
+    if (item.shape != NodeShape::Plain) {
+      if (node.shape != NodeShape::Rect && node.shape != item.shape)
+        LineError(line.number, "Conflicting element types");
+      node.shape = item.shape;
+    }
+    if (declaration || node.range == line.range) {
+      node.label = UmlText(item.name.label);
+      node.range = line.range;
+      node.subgraph = owner;
+    }
+    if (declaration) declared[index] = true;
+    return index;
+  };
+
   for (size_t i = 0; i < lines.size(); ++i) {
     const auto& line = lines[i];
     graph.current = line.range;
     const auto word = FirstWord(line.text);
-    const bool container = component && (word == "node" || word == "cloud" || word == "folder" ||
+    const bool composite = component && word == "component" && line.text.ends_with('{');
+    const bool container = component && (composite || word == "node" || word == "cloud" || word == "folder" ||
                                         word == "frame" || (word == "database" && line.text.ends_with('{')));
     if (word == "rectangle" || word == "package" || container) {
       Scanner sc{AfterFirstWord(line.text)};
-      const auto name = UmlDeclaration(sc, line.number);
+      const auto name = composite ? ReadEndpoint(sc, line.number, true, NodeShape::Component).name
+                                  : UmlDeclaration(sc, line.number);
       const auto color = UmlColor(sc, line.number);
       if (sc.Rest() != "{" || FindSubgraph(graph, name.id) >= 0 || FindNode(graph, name.id) >= 0)
         LineError(line.number, "Invalid or repeated system boundary");
       group = AddSubgraph(graph, name.id, UmlText(name.label), group);
+      graph.subgraphs[group].component = composite;
       if (color) graph.styles[std::string(name.id)].fill = color;
       continue;
     }
@@ -121,53 +157,39 @@ void ParseUmlStructure(const std::vector<SourceLine>& lines, Model& model) {
       continue;
     }
 
-    // An untyped endpoint may acquire its shape and owner from a later declaration.
-    const auto resolve = [&](const UmlEndpoint& item, bool declaration) {
-      const auto id = item.name.id;
-      if (FindSubgraph(graph, id) >= 0) LineError(line.number, "A boundary cannot be an endpoint");
-      const auto index = AddNode(graph, id, -1);
-      auto& node = graph.nodes[index];
-      declared.resize(graph.nodes.size());
-      if (declaration && declared[index]) LineError(line.number, "Repeated element declaration");
-      if (item.shape != NodeShape::Plain) {
-        if (node.shape != NodeShape::Rect && node.shape != item.shape)
-          LineError(line.number, "Conflicting element types");
-        node.shape = item.shape;
-      }
-      if (declaration || node.range == line.range) {
-        node.label = UmlText(item.name.label);
-        node.range = line.range;
-        node.subgraph = group;
-      }
-      if (declaration) declared[index] = true;
-      return index;
-    };
     if (word == "note") {
       Scanner sc{AfterFirstWord(line.text)};
       const auto side = sc.Word();
       sc.SkipSpaces();
       if ((side != "left" && side != "right") || sc.Word() != "of")
         LineError(line.number, "Expected note left or right of an element");
-      const int target = resolve(ReadEndpoint(sc, line.number, component), false);
+      const int target = resolve(ReadEndpoint(sc, line.number, component), false, group, line);
       UmlNote(lines, i, sc, side == "left", graph.nodes[target]);
       ++notes;
       CheckLimit(graph.nodes.size() + graph.subgraphs.size() + notes > graph.limits.max_nodes, line.range);
       continue;
     }
     const auto kind = DeclarationShape(word, component);
+    if (IsPort(kind) && (group < 0 || !graph.subgraphs[group].component))
+      LineError(line.number, "A port must be declared inside a component");
     const bool keyword = kind != NodeShape::Plain;
     Scanner sc{keyword ? AfterFirstWord(line.text) : line.text};
     const auto first = ReadEndpoint(sc, line.number, component, kind);
     if (auto fill = UmlColor(sc, line.number)) graph.styles[std::string(first.name.id)].fill = fill;
     if (sc.AtEnd()) {
       if (first.shape == NodeShape::Plain) LineError(line.number, "Expected an element declaration");
-      resolve(first, true);
+      resolve(first, true, group, line);
       continue;
     }
     CheckLimit(graph.edges.size() >= graph.limits.max_edges, line.range);
     auto edge = UmlAssociation(sc, line.number);
-    edge.src = resolve(first, keyword);
-    edge.dst = resolve(ReadEndpoint(sc, line.number, component), false);
+    const auto second = ReadEndpoint(sc, line.number, component);
+    if (component) {
+      links.push_back({first, second, group, line, keyword});
+    } else {
+      edge.src = resolve(first, keyword, group, line);
+      edge.dst = resolve(second, false, group, line);
+    }
     if (sc.Eat(":")) {
       edge.label = UmlText(sc.Rest());
       if (edge.label.empty()) LineError(line.number, "Empty relationship label");
@@ -182,6 +204,23 @@ void ParseUmlStructure(const std::vector<SourceLine>& lines, Model& model) {
   if (group >= 0)
     throw DiagramDiagnostic{DiagramErrorCode::InvalidSyntax, DiagramDiagnosticSeverity::Error,
                             graph.subgraphs[group].range, "Unclosed system boundary"};
+  // Links may precede the declaration that identifies an endpoint as a port or a composite.
+  for (size_t i = 0; i < links.size(); ++i) {
+    const auto& link = links[i];
+    auto& edge = graph.edges[i];
+    graph.current = link.line.range;
+    auto bind = [&](const UmlEndpoint& item, bool declaration, int& node, int& box) {
+      box = FindSubgraph(graph, item.name.id);
+      if (box < 0) {
+        node = resolve(item, declaration, link.owner, link.line);
+      } else if (!graph.subgraphs[box].component || declaration ||
+                 (item.shape != NodeShape::Plain && item.shape != NodeShape::Component)) {
+        LineError(link.line.number, "Invalid component endpoint");
+      }
+    };
+    bind(link.from, link.declaration, edge.src, edge.srcBox);
+    bind(link.to, false, edge.dst, edge.dstBox);
+  }
   CheckLimit(graph.nodes.size() + graph.subgraphs.size() + notes > graph.limits.max_nodes, graph.current);
   for (auto& node : graph.nodes)
     if (node.shape == NodeShape::Rect) node.shape = component ? NodeShape::Component : NodeShape::UseCase;

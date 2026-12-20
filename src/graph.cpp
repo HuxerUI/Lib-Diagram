@@ -40,6 +40,7 @@ Size NodeSize(Builder& b, const Graph& graph, const Node& n) {
     return s;
   }
   auto s = b.Measure(n.label);
+  if (IsPort(n.shape)) return {s.width + 1.3F * em, s.height + .55F * em};
   s.width = std::max(s.width + em * 2.2F, em * 4);
   s.height += em * 1.35F;
   switch (n.shape) {
@@ -86,6 +87,7 @@ public:
   Placement(Builder& builder, const Model& model)
       : b(builder), g(model.graph), nodes(g.nodes.size() + g.subgraphs.size()), routes(g.edges.size()) {
     noteBoxes.resize(g.nodes.size());
+    overhang.resize(g.subgraphs.size());
     for (std::size_t i = 0; i < g.nodes.size(); ++i) {
       Size s = NodeSize(b, g, g.nodes[i]);
       nodes[i] = {0, 0, s.width, s.height};
@@ -151,7 +153,11 @@ private:
   Size Footprint(int id, bool vertical) {
     const auto& box = nodes[id];
     Size size{box.width, box.height};
-    if (id >= Group(0) || g.nodes[id].notes.empty()) return size;
+    if (id >= Group(0)) {
+      const auto extra = overhang[id - Group(0)];
+      return {size.width + extra.width, size.height + extra.height};
+    }
+    if (g.nodes[id].notes.empty()) return size;
     float left = vertical ? 0.F : box.height / 2 + b.em;
     float right = left;
     for (const auto& note : g.nodes[id].notes) {
@@ -178,6 +184,66 @@ private:
       return edge.direction == Direction::Left || edge.direction == Direction::Up;
     return edge.srcBox < 0 && edge.dstBox < 0 && g.nodes[edge.src].shape == NodeShape::RequirementElement &&
            g.nodes[edge.dst].shape == NodeShape::Requirement;
+  }
+
+  // Generic ports follow their first incident link. A message into the component
+  // enters at an input, while a message from an internal child exits at an output.
+  bool IsOutput(int id, int group) const {
+    const auto shape = g.nodes[id].shape;
+    if (shape != NodeShape::Port) return shape == NodeShape::PortOut;
+    for (const auto& edge : g.edges) {
+      if (End(edge, true) == id) return Branch(End(edge, false), group) < 0;
+      if (End(edge, false) == id) return Branch(End(edge, true), group) >= 0;
+    }
+    return false;
+  }
+
+  // Let the ranker order ports and route their internal links, then pin each row
+  // to the component boundary. The parent reserves space for the protruding halves.
+  void PinPorts(int group, const std::vector<int>& children, bool vertical) {
+    auto& frame = nodes[Group(group)];
+    const auto heading = b.Measure(g.subgraphs[group].title, true);
+    const float gap = b.em * .8F;
+    std::array<std::vector<int>, 2> sides;
+    std::array<float, 2> spans{};
+    float depth = 0;
+    for (int id : children) {
+      if (id >= Group(0) || !IsPort(g.nodes[id].shape)) continue;
+      const int side = IsOutput(id, group) ? 1 : 0;
+      const auto& port = nodes[id];
+      sides[side].push_back(id);
+      spans[side] += (vertical ? port.width : port.height) + gap;
+      depth = std::max(depth, vertical ? port.height : port.width);
+    }
+    if (!depth) return;
+    const float required = std::max(spans[0], spans[1]) + gap;
+    const float header = heading.height + 2 * b.em;
+    if (vertical) {
+      frame.width = std::max(frame.width, required);
+      overhang[group].height = depth;
+    } else {
+      frame.height = std::max(frame.height, required + header);
+      overhang[group].width = depth;
+    }
+    for (int side = 0; side < 2; ++side) {
+      auto& ports = sides[side];
+      std::stable_sort(ports.begin(), ports.end(), [&](int a, int z) {
+        return vertical ? Center(nodes[a]).x < Center(nodes[z]).x : Center(nodes[a]).y < Center(nodes[z]).y;
+      });
+      float cursor = ((vertical ? frame.width : frame.height + header) - spans[side] + gap) / 2;
+      for (int id : ports) {
+        auto& port = nodes[id];
+        if (vertical) {
+          port.x = cursor;
+          port.y = (side ? frame.height : 0) - port.height / 2;
+          cursor += port.width + gap;
+        } else {
+          port.x = (side ? frame.width : 0) - port.width / 2;
+          port.y = cursor;
+          cursor += port.height + gap;
+        }
+      }
+    }
   }
 
   void Place(int group) {
@@ -237,7 +303,7 @@ private:
       auto title = b.Measure(box->title, true);
       auto& frame = nodes[Group(group)];
       const float pad = b.em * 1.3F;
-      frame.width = std::max(static_cast<float>(out.width), title.width) + pad * 2;
+      frame.width = std::max(static_cast<float>(out.width), title.width + (box->component ? 2 * b.em : 0)) + pad * 2;
       frame.height = static_cast<float>(out.height) + title.height + pad * 2.5F;
       inset = {(frame.width - static_cast<float>(out.width)) / 2, title.height + pad * 1.5F};
     }
@@ -249,6 +315,7 @@ private:
       const int id = children[i];
       Translate(id, pos - Center(nodes[id]));
     }
+    if (box && box->component) PinPorts(group, children, vertical);
     for (std::size_t i = 0; i < arcs.size(); ++i) {
       auto& route = routes[arcs[i]];
       for (auto p : out.edges[i].points) route.points.push_back(point(p));
@@ -258,6 +325,7 @@ private:
     }
   }
 
+  std::vector<Size> overhang;
   std::vector<int> owners = std::vector<int>(g.edges.size(), -2);
 };
 
@@ -328,6 +396,10 @@ void DrawEdge(Builder& b, const Model& model, const Placement& layout, std::size
       box = Centered({Center(box).x, box.y + b.em * 1.48F}, {b.em * 1.85F, b.em * 2.94F});
     }
     auto& port = start ? path.front() : path.back();
+    if (IsPort(shape)) {
+      port = Boundary(box, start ? path[1] : path[path.size() - 2], shape);
+      return;
+    }
     const Point anchor = Boundary(box, port, shape);
     if (model.kind != DiagramType::UseCase && !Pad(box, 1).Contains(port)) {
       if (start)
@@ -377,6 +449,15 @@ void DrawEdge(Builder& b, const Model& model, const Placement& layout, std::size
             {std::move(path), label,
              edge.srcBox < 0 ? model.graph.nodes[edge.src].id : model.graph.subgraphs[edge.srcBox].id,
              edge.dstBox < 0 ? model.graph.nodes[edge.dst].id : model.graph.subgraphs[edge.dstBox].id});
+}
+
+void ComponentSymbol(Builder& b, Point center, Color fill, Color stroke, float width) {
+  const float unit = b.em * .8F;
+  const float x = center.x - unit * .6F;
+  b.RectBox({x, center.y - unit * .85F, unit * 1.25F, unit * 1.7F}, fill, stroke, 0, width);
+  for (float offset : {-.42F, .42F})
+    b.RectBox({x - unit * .36F, center.y + (offset - .16F) * unit, unit * .72F, unit * .32F},
+              fill, stroke, 0, width);
 }
 
 void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
@@ -441,12 +522,14 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
       b.RectBox(r, symbol, symbol, b.em * 0.15F, 0.F);
       showLabel = false;
       break;
+    case NodeShape::Port:
+    case NodeShape::PortIn:
+    case NodeShape::PortOut:
+      b.RectBox(r, fill, stroke, e * .22F, width);
+      break;
     case NodeShape::Component: {
       b.RectBox(r, fill, stroke, e * .36F, width);
-      const float x = right - e * 2.1F;
-      b.RectBox({x, c.y - e * .85F, e * 1.25F, e * 1.7F}, fill, stroke, 0, width);
-      for (float offset : {-.42F, .42F})
-        b.RectBox({x - e * .36F, c.y + (offset - .16F) * e, e * .72F, e * .32F}, fill, stroke, 0, width);
+      ComponentSymbol(b, {right - e * 1.5F, c.y}, fill, stroke, width);
       b.Text(node.label, {c.x - b.em * .95F, c.y}, text);
       showLabel = false;
       break;
@@ -524,6 +607,7 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
     b.Text(node.label, c, text);
   auto kind = DiagramElementKind::Node;
   if (note) kind = DiagramElementKind::Note;
+  else if (IsPort(node.shape)) kind = DiagramElementKind::Port;
   else if (node.shape == NodeShape::Interface) kind = DiagramElementKind::Interface;
   else if (model.kind == DiagramType::Component) kind = DiagramElementKind::Component;
   else if (model.kind == DiagramType::UseCase) kind = DiagramElementKind::UseCase;
@@ -549,8 +633,13 @@ void Builder::DrawGraph(const Model& model) {
     // Component links often enter through the center of the top border.
     const bool inset = model.kind == DiagramType::Component || model.kind == DiagramType::Activity;
     const float titleX = inset ? r.x + em + heading.width / 2 : Center(r).x;
-    Text(group.title, {titleX, r.y + em * 0.75F + heading.height / 2}, style.text.value_or(palette.text), true);
-    Element({DiagramElementKind::Group, group.id, group.title, r, group.range});
+    const float titleY = r.y + em * (group.component ? 1.35F : .75F) + heading.height / 2;
+    Text(group.title, {titleX, titleY}, style.text.value_or(palette.text), true);
+    if (group.component)
+      ComponentSymbol(*this, {r.x + r.width - em * 1.35F, titleY}, style.fill.value_or(palette.group_fill),
+                      style.text.value_or(palette.node_border), 1.4F);
+    const auto kind = group.component ? DiagramElementKind::Component : DiagramElementKind::Group;
+    Element({kind, group.id, group.title, r, group.range});
     if (model.kind != DiagramType::State) continue;
     std::vector<Rect> regions;
     for (std::size_t j = 0; j < graph.subgraphs.size(); ++j) {

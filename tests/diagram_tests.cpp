@@ -585,6 +585,36 @@ Mark .> Open : <<extend>>
   PlantError(":User: --> (A)\n:User: --> (B)", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
 }
 
+void PlantPorts() {
+  const std::string source = "@startuml\nleft to right direction\n[Client] --> in1\ncomponent \"Library\" as Lib {\n"
+                             "portin \"Search\" as in1\nportin in2\ncomponent Core {\nport input\n"
+                             "[Index]\ninput --> [Index]\n}\nportout result\nin1 --> input\nin2 --> input\n"
+                             "Core --> result\n}\nresult --> [View]\n[Monitor] ..> Lib\n@enduml";
+  const auto layout = Render(source);
+  const auto lib = Find(layout, "Lib"), core = Find(layout, "Core");
+  const auto first = Find(layout, "in1"), second = Find(layout, "in2"), out = Find(layout, "result");
+  Check(lib.kind == DiagramElementKind::Component && lib.bounds.Contains(Middle(core.bounds)) &&
+            core.bounds.Contains(Middle(Find(layout, "Index").bounds)), "Nested components");
+  Check(first.kind == DiagramElementKind::Port && first.label == "Search" &&
+            std::abs(Middle(first.bounds).x - lib.bounds.x) < .01F &&
+            std::abs(Middle(out.bounds).x - lib.bounds.x - lib.bounds.width) < .01F,
+        "Input and output ports are pinned to opposite borders");
+  const auto hit = layout.HitTest(Middle(first.bounds));
+  Check(!first.bounds.Contains(Middle(second.bounds)) && hit && hit->id == "in1",
+        "Distinct ports and hit priority");
+  Check(source.substr(first.source_range.begin, first.source_range.end - first.source_range.begin) ==
+            "portin \"Search\" as in1", "Port source range");
+  const auto demo = Render(preview::kPlantSamples[7].source);
+  Check(std::abs(Middle(Find(demo, "Requests").bounds).y - Find(demo, "Library").bounds.y) < .01F,
+        "Vertical component input");
+  Render("@startuml\n[X] --> C\ncomponent C {\nportIn p\nportOut q\np --> q\n}\n@enduml");
+  PlantError("port p");
+  PlantError("package A {\nportin p\n}");
+  PlantError("component A {\nport p\nportout p\n}");
+  PlantError("component A {\ncomponent B {\nport p\n}\n}", DiagramErrorCode::LimitExceeded, {.max_nesting = 1});
+  PlantError("component A {\nportin p\nportout q\n}", DiagramErrorCode::LimitExceeded, {.max_nodes = 2});
+}
+
 void PlantComponents() {
   const auto demo = Render(preview::kPlantSamples[7].source);
   const auto service = Find(demo, "Loans"), api = Find(demo, "API");
@@ -1574,6 +1604,7 @@ int main() {
   run("Entities", Entities);
   run("Use cases", UseCases);
   run("PlantUML use cases", PlantUseCases);
+  run("PlantUML ports", PlantPorts);
   run("PlantUML components", PlantComponents);
   run("PlantUML activity blocks", PlantActivityBlocks);
   run("PlantUML activities", PlantActivities);

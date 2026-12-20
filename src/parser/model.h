@@ -38,8 +38,16 @@ enum class NodeShape {
   RequirementElement,
   Component,
   Interface,
+  Port,
+  PortIn,
+  PortOut,
   Plain
 };
+
+inline bool IsPort(NodeShape shape) {
+  return shape == NodeShape::Port || shape == NodeShape::PortIn || shape == NodeShape::PortOut;
+}
+
 enum class LineStyle { Solid, Dotted, Thick, Invisible };
 enum class EdgeEnd { None, Arrow, Open, Triangle, Circle, Cross, ZeroOrOne, One, ZeroOrMany, OneOrMany };
 enum class Marker { None, Triangle, Diamond, DiamondFilled, Arrow, Lollipop };
@@ -94,6 +102,7 @@ struct Subgraph {
   int parent = -1;
   bool hasDirection = false, vertical = true, reversed = false;
   bool region = false;
+  bool component = false;
   DiagramSourceRange range;
 };
 
@@ -244,6 +253,7 @@ struct Model {
   std::vector<DiagramDiagnostic> diagnostics;
 
   bool Empty() const noexcept {
+    if (kind == DiagramType::Component && !graph.subgraphs.empty()) return false;
     return graph.nodes.empty() && sequence.participantIds.empty() && architecture.services.empty() &&
            schedule.tasks.empty();
   }

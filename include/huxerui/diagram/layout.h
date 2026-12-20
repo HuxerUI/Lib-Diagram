@@ -128,7 +128,9 @@ enum class DiagramElementKind {
   /// A software component or data store in a component diagram.
   Component,
   /// A named interface in a component diagram.
-  Interface
+  Interface,
+  /// A named connection point on a component boundary.
+  Port
 };
 
 /// @brief An object in the measured scene and its location in the original source.

@@ -307,15 +307,19 @@ stop
     PlantSample{12, R"(@startuml
 [Reader app] as App
 () "API" as API
-package "Library" {
+component "Library" {
+  portin Requests
   component "Loan service" as Loans #dbeafe
   [Catalog] as Books
-  database "Loan store" as DB
+  portout Records
+  Requests --> Loans
   Loans ..> Books : checks
-  Loans --> DB : writes
+  Loans --> Records
 }
+database "Loan store" as DB
 App --> API : HTTPS
-API -- Loans
+API -- Requests
+Records --> DB
 @enduml)"},
 };
 

@@ -73,6 +73,8 @@ DiagramType Family(const std::vector<SourceLine>& lines) {
     if (line.text == "start" || line.text == "fork" || word == "repeat" || word == "while" || word == "if" ||
         line.text.starts_with('|') || action || (line.text.starts_with('#') && line.text.find(':') != string_view::npos))
       return DiagramType::Activity;
+    if (word == "port" || word == "portin" || word == "portout" || word == "portIn" || word == "portOut")
+      return DiagramType::Component;
     if (word == "component" || word == "node" || word == "cloud" || word == "folder" ||
         word == "frame" || line.text.starts_with("()") || (word == "database" && line.text.ends_with('{')))
       return DiagramType::Component;

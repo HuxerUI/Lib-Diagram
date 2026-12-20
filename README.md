@@ -69,7 +69,7 @@ Select a diagram to open the full-size SVG exported by Lib-Diagram.
     </td>
     <td align="center">
       <strong>Component diagram</strong><br>
-      <a href="docs/component.svg"><img src="docs/component.svg" width="224" alt="Reader app using the library API, loan service, catalog and store"></a>
+      <a href="docs/component.svg"><img src="docs/component.svg" width="144" alt="Library component with request and record ports"></a>
     </td>
   </tr>
   <tr>
@@ -196,7 +196,7 @@ theme, interaction and export APIs as Mermaid. No Java runtime, Graphviz install
 | [Entity relationship](https://plantuml.com/en/ie-diagram) | Entities, aliases, typed and mandatory fields, stereotypes, separators and crow's foot relationships |
 | [Mind map](https://plantuml.com/en/mindmap-diagram) | Repeated level markers, signed branches, side switches, topic colors and multiline labels |
 | [Activity](https://plantuml.com/en/activity-diagram-beta) | Actions, decisions, switch cases, loops, break, parallel branches, partitions, notes and swimlanes |
-| [Component](https://plantuml.com/en/component-diagram) | Components, interfaces, databases, nested groups, associations, dependencies and side notes |
+| [Component](https://plantuml.com/en/component-diagram) | Nested components, ports, interfaces, databases, groups, associations, dependencies and side notes |
 
 ```text
 @startuml
@@ -291,19 +291,25 @@ stop
 Use `component` or square brackets for components and `interface` or `()` for interfaces.
 An interface alone selects a class diagram. Use an explicit component or `()` to disambiguate.
 Group elements with `package`, `node`, `rectangle`, `cloud`, `frame`, `folder` or `database`.
-Containers share the native group outline.
+Containers share the native group outline. Within a `component` block, declare named ports with
+`portin`, `portout` or `port`. Input and output ports sit on opposite boundaries. A neutral port
+uses its first connection to choose a side. Use unique IDs across the document.
 
 ```text
 @startuml
 [Reader app] as App
 () "API" as API
-package Library {
+component Library {
+  portin Requests
   component "Loan service" as Loans
-  database Store
-  Loans --> Store
+  portout Records
+  Requests --> Loans
+  Loans --> Records
 }
+database Store
 App ..> API
-API -- Loans
+API -- Requests
+Records --> Store
 @enduml
 ```
 
@@ -559,7 +565,8 @@ ER headers use `Entity`. Selecting an `Attribute` row returns its own source ran
 `ORDER.customer_id`. Transitions and relationships use `Edge`. Use case diagrams report `Actor`, `UseCase` and `Group`.
 Mind map topics use `Node`, and each branch points to the source range of its child.
 Activity steps and control nodes use `Node` with IDs such as `activity:0`. Lane headings use `Group`.
-Component diagrams report `Component` for components and data stores, and `Interface` for interfaces.
+Component diagrams report `Component` for components and data stores, `Interface` for interfaces and
+`Port` for boundary connection points.
 Architecture diagrams report `Service`, `Junction`, `Group` and `Edge`. Gantt sections use `Group`. Both the
 task label and the bar or diamond return the same `Task` or `Milestone` with its declaration range.
 
