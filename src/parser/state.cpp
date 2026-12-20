@@ -15,6 +15,7 @@ struct Declaration {
   string_view id;
   std::string label;
   string_view style;
+  std::optional<Color> fill;
   std::string description;
   NodeShape shape = NodeShape::Rounded;
 };
@@ -44,7 +45,16 @@ Declaration StateDeclaration(const SourceLine& line, string_view text, bool uml)
     state.shape = NodeShape::Choice;
   else if (sc.Eat("<<fork>>") || sc.Eat("<<join>>"))
     state.shape = NodeShape::Bar;
-  else if (sc.Eat(":")) {
+  else if (uml && sc.Eat("<<start>>"))
+    state.shape = NodeShape::Initial;
+  else if (uml && sc.Eat("<<end>>"))
+    state.shape = NodeShape::Final;
+  else if (uml && (sc.Eat("<<history>>") || sc.Eat("<<history*>>"))) {
+    state.shape = NodeShape::Circle;
+    state.label = sc.s.substr(0, sc.i).ends_with("*>>") ? "H*" : "H";
+  }
+  if (uml) state.fill = UmlColor(sc, line.number);
+  if (sc.Eat(":")) {
     if (Trim(sc.Rest()).empty()) LineError(line.number, "Missing state description");
     if (uml)
       state.description = UmlText(sc.Rest());
@@ -153,8 +163,15 @@ void Transition(Graph& graph, const SourceLine& line, int scope, bool uml) {
   const bool reverse = uml && line.text.substr(0, line.text.find(':')).find("<-") != string_view::npos;
   Endpoint(sc, graph, scope, line.number, !reverse, edge.src, edge.srcBox);
   sc.SkipSpaces();
-  const bool arrow = reverse ? sc.Eat("<--") || sc.Eat("<-") : sc.Eat("-->") || (uml && sc.Eat("->"));
-  if (!arrow) LineError(line.number, "Expected a state transition");
+  if (uml) {
+    if (reverse) sc.Eat("<");
+    if (!sc.Eat("-")) LineError(line.number, "Expected a state transition");
+    edge.direction = UmlDirection(sc, '-');
+    if (edge.direction == Direction::Auto) sc.Eat("-");
+    if (!reverse && !sc.Eat(">")) LineError(line.number, "Missing transition arrow");
+  } else if (!sc.Eat("-->")) {
+    LineError(line.number, "Expected a state transition");
+  }
   Endpoint(sc, graph, scope, line.number, reverse, edge.dst, edge.dstBox);
   if (reverse) {
     std::swap(edge.src, edge.dst);
@@ -182,15 +199,20 @@ void Note(const std::vector<SourceLine>& lines, size_t& index, Graph& graph, int
   const auto id = uml ? UmlToken(sc, line.number) : StateId(sc);
   if (id.empty() || FindSubgraph(graph, id) >= 0)
     LineError(line.number, "Expected a simple state for the note");
+  if (uml) {
+    const int target = SimpleState(graph, id, scope, line.number);
+    UmlNote(lines, index, sc, side == "left", graph.nodes[target]);
+    return;
+  }
   StateNote note{{}, side == "left", line.range};
   sc.SkipSpaces();
   if (sc.Eat(":")) {
-    note.text = uml ? UmlText(sc.Rest()) : CleanLabel(sc.Rest());
+    note.text = CleanLabel(sc.Rest());
   } else {
     if (!sc.AtEnd()) LineError(line.number, "Unexpected text after note target");
     while (++index < lines.size() && lines[index].text != "end note") {
       if (!note.text.empty()) note.text += '\n';
-      note.text += uml ? UmlText(lines[index].text) : CleanLabel(lines[index].text);
+      note.text += CleanLabel(lines[index].text);
     }
     if (index == lines.size()) LineError(line.number, "Unclosed state note");
     note.range.end = lines[index].range.end;
@@ -245,12 +267,20 @@ void ParseState(const std::vector<SourceLine>& lines, Model& model) {
         if (!uml || word == "state") {
           node.range = line.range;
           node.shape = state.shape;
+          if (state.fill) graph.styles[node.id].fill = state.fill;
           if (!state.label.empty()) node.label = state.label;
         }
         if (!state.description.empty()) node.label += "\n" + state.description;
       }
     }
     CheckLimit(graph.nodes.size() + graph.subgraphs.size() + notes > graph.limits.max_nodes, line.range);
+  }
+  if (uml) {
+    for (auto& node : graph.nodes) {
+      const auto split = node.label.find('\n');
+      if (node.shape == NodeShape::Rounded && split != std::string::npos)
+        node.compartments = {{{node.label.substr(0, split)}}, {{node.label.substr(split + 1)}}};
+    }
   }
   std::vector<bool> occupied(graph.subgraphs.size());
   for (const auto& node : graph.nodes)

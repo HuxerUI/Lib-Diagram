@@ -189,6 +189,25 @@ void Builder::Element(DiagramElement item, HitRegion hit) {
 }
 
 void Builder::Finish() {
+  const auto& document = DocumentAccess::Get(scene.document);
+  const float center = Center(extent_).x;
+  auto caption = [&](const Caption& item, const char* id, bool above, bool bold, bool boxed) {
+    if (item.text.empty()) return;
+    auto size = Measure(item.text, bold);
+    if (boxed) {
+      size.width += 2 * em;
+      size.height += em;
+    }
+    const float y = above ? extent_.y - em - size.height / 2 : extent_.y + extent_.height + em + size.height / 2;
+    const auto bounds = Centered({center, y}, size);
+    if (boxed) RectBox(bounds, palette.group_fill, palette.group_border, .4F * em, 1.F);
+    Text(item.text, Center(bounds), palette.text, bold);
+    Element({DiagramElementKind::Note, id, item.text, bounds, item.range});
+  };
+  caption(document.title, "caption:title", true, true, false);
+  caption(document.header, "caption:header", true, false, false);
+  caption(document.legend, "caption:legend", false, false, true);
+  caption(document.footer, "caption:footer", false, false, false);
   const auto p = options.padding;
   const Point shift{p.left - extent_.x, p.top - extent_.y};
   const auto move = [shift](Rect& r) {

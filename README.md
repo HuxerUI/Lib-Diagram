@@ -178,19 +178,22 @@ theme, interaction and export APIs as Mermaid. No Java runtime, Graphviz install
 
 | Family | Supported PlantUML syntax |
 | --- | --- |
-| [Sequence](https://plantuml.com/en/sequence-diagram) | Participants, actors, aliases, forward and reverse arrows, replies, self-messages, notes, activation, numbering and grouped messages |
-| [Class](https://plantuml.com/en/class-diagram) | Classes, interfaces, enums, abstract classes, aliases, member visibility, static and abstract members, packages, notes, inheritance, realization, aggregation, composition and multiplicity |
-| [State](https://plantuml.com/en/state-diagram) | Initial and final states, transitions, aliases, descriptions, composite states, choices, forks, joins and side notes |
-| [Use case](https://plantuml.com/en/use-case-diagram) | Named actors and use cases, aliases, shorthand endpoints, system boundaries, associations, generalization, inclusion and extension |
+| [Sequence](https://plantuml.com/en/sequence-diagram) | Participants, actors, `boundary`, `control`, `collections`, `database`, aliases, `box`, arrows, `return`, notes, activation, numbering and grouped messages |
+| [Class](https://plantuml.com/en/class-diagram) | Classes, interfaces, enums, abstract classes, aliases, member visibility, static and abstract members, packages, notes, `extends`, `implements`, `hide empty members`, `hide circle`, aggregation, composition and multiplicity |
+| [State](https://plantuml.com/en/state-diagram) | Initial and final states, transitions, aliases, descriptions, history, composite states, choices, forks, joins and side notes |
+| [Use case](https://plantuml.com/en/use-case-diagram) | Named actors and use cases, aliases, shorthand endpoints, nested boundaries, side notes, associations, generalization, inclusion and extension |
 
 ```text
 @startuml
 actor Reader
-participant "Library API" as API
-Reader -> API : Find book
-activate API
-API --> Reader : Book list
-deactivate API
+box "Library services" #LightBlue
+control "Library API" as API
+database Catalog
+end box
+Reader -> API ++ : Find book
+API -> Catalog ++ : Search
+return Results
+return Book list
 @enduml
 ```
 
@@ -209,14 +212,20 @@ For example, `[*] --> Reading` starts in the Reading state. Each composite state
 and final symbols. Keep both endpoints of a transition in the same scope.
 
 Use `:Reader: --> (Find books)` for a short use case. For larger diagrams, name actors with `actor`
-and cases with `usecase`. A single level of `rectangle` or `package` groups cases within a system.
+and cases with `usecase`. Nest `rectangle` and `package` to group cases within a system.
 Use `Renew ..> Check : <<include>>` for a required step or `Reminder ..> Renew : <<extend>>`
 for an optional extension.
 
+Use `title`, `header`, `footer` and `legend` blocks for captions. Close a block with
+`end title`, `end header`, `end footer` or `endlegend`. The first three also accept inline text.
+Add a fill such as `#LightBlue` or `#dbeafe` to a declaration. State and use case links accept
+`-up->`, `-down->`, `-left->`, `-right->` and their single-letter forms as layout hints.
+The first directional link in a scope selects its ranking axis.
+
 Use one statement per line. Full-line apostrophe comments and standalone `/' ... '/` comment blocks
-are skipped. Titles and single-line `skinparam` settings generate warnings. Preprocessor commands
+are skipped. Single-line `skinparam` settings generate warnings. Preprocessor commands
 including `!include`, `!includeurl` and macros are rejected. The parser never loads files or URLs.
-PlantUML styling, sprites and standard libraries are outside the supported subset.
+Full PlantUML styling, sprites and standard libraries are outside the supported subset.
 
 ### Mermaid
 

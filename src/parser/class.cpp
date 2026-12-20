@@ -262,6 +262,7 @@ void UmlMember(Node& node, string_view member, int number) {
 void UmlClasses(const std::vector<SourceLine>& lines, Model& d) {
   auto& graph = d.graph;
   int scope = -1, current = -1;
+  bool hideEmpty = false;
   for (size_t i = 0; i < lines.size(); ++i) {
     const auto& line = lines[i];
     graph.current = line.range;
@@ -275,6 +276,11 @@ void UmlClasses(const std::vector<SourceLine>& lines, Model& d) {
       } else {
         UmlMember(node, line.text, line.number);
       }
+    } else if (line.text == "hide empty members") {
+      hideEmpty = true;
+    } else if (line.text == "hide circle") {
+      // Native class headers already omit the classifier icon.
+      continue;
     } else if (word == "package" || word == "namespace") {
       const auto name = UmlDeclaration(sc, line.number);
       if (sc.Rest() != "{" || FindSubgraph(graph, name.id) >= 0 || FindNode(graph, name.id) >= 0)
@@ -307,6 +313,14 @@ void UmlClasses(const std::vector<SourceLine>& lines, Model& d) {
         sc.i += close + 2;
         sc.SkipSpaces();
       }
+      std::vector<std::pair<string_view, bool>> parents;
+      while (FirstWord(sc.Rest()) == "extends" || FirstWord(sc.Rest()) == "implements") {
+        const bool dashed = sc.Word() == "implements";
+        do {
+          parents.emplace_back(UmlToken(sc, line.number), dashed);
+        } while (sc.Eat(","));
+      }
+      if (auto fill = UmlColor(sc, line.number)) graph.styles[node.id].fill = fill;
       if (sc.Eat("{")) {
         const auto rest = Trim(sc.Rest());
         if (rest.empty()) {
@@ -318,6 +332,20 @@ void UmlClasses(const std::vector<SourceLine>& lines, Model& d) {
         }
       } else if (!sc.AtEnd()) {
         LineError(line.number, "Unexpected class suffix");
+      }
+      for (const auto& [parent, dashed] : parents) {
+        CheckLimit(graph.edges.size() >= graph.limits.max_edges, line.range);
+        Edge edge;
+        edge.src = AddClass(d, parent, -1);
+        edge.dst = index;
+        edge.end = EdgeEnd::None;
+        edge.style = dashed ? LineStyle::Dotted : LineStyle::Solid;
+        edge.range = line.range;
+        graph.edges.push_back(edge);
+        Relation relation;
+        relation.markerSrc = Marker::Triangle;
+        relation.dashed = dashed;
+        d.relations.push_back(relation);
       }
     } else if (word == "note") {
       const auto side = sc.Word();
@@ -352,6 +380,9 @@ void UmlClasses(const std::vector<SourceLine>& lines, Model& d) {
     throw DiagramDiagnostic{DiagramErrorCode::InvalidSyntax, DiagramDiagnosticSeverity::Error,
                             current >= 0 ? graph.nodes[current].range : graph.subgraphs[scope].range,
                             "Unclosed class or package"};
+  if (hideEmpty)
+    for (auto& node : graph.nodes)
+      std::erase_if(node.compartments, [](const auto& part) { return part.empty(); });
 }
 
 }  // namespace

@@ -34,9 +34,18 @@ void Builder::DrawSequence(const Sequence& s) {
   std::vector<float> x(count), gap(count);
   for (std::size_t i = 0; i < count; ++i) {
     auto size = Measure(s.participantLabels[i], true);
-    heads[i] = {std::max(size.width + 2 * em, 5 * em), size.height + em * (s.participantIsActor[i] ? 3.4F : 1.4F)};
-    if (i > 0) gap[i] = (heads[i - 1].width + heads[i].width) / 2 + options.node_spacing;
+    heads[i] = {std::max(size.width + 2 * em, 5 * em),
+                size.height + em * (s.roles[i] == Lifeline::Participant ? 1.4F : 3.4F)};
   }
+
+  for (const auto& group : s.boxes) {
+    const float title = Measure(group.label, true).width + em;
+    auto& first = heads[group.first];
+    first.width = std::max(first.width, title);
+  }
+  for (std::size_t i = 1; i < count; ++i)
+    gap[i] = (heads[i - 1].width + heads[i].width) / 2 +
+             (s.boxes.empty() ? options.node_spacing : std::max(options.node_spacing, em * 1.5F));
 
   // Reserve horizontal space before positioning lifelines, including self messages
   // and notes which can extend into the next participant's lane.
@@ -119,6 +128,19 @@ void Builder::DrawSequence(const Sequence& s) {
     y += std::max(em * .85F, options.edge_spacing * .5F);
   }
   const float bottom = y + em;
+  float headerTop = 0;
+  for (const auto& head : heads) headerTop = std::min(headerTop, -head.height);
+  for (const auto& group : s.boxes) {
+    const auto last = group.last - 1;
+    const float x0 = x[group.first] - heads[group.first].width / 2 - em * .55F;
+    const float x1 = x[last] + heads[last].width / 2 + em * .55F;
+    const float y0 = headerTop - Measure(group.label, true).height - em * 1.5F;
+    const Rect bounds{x0, y0, x1 - x0, bottom - y0 + em * .5F};
+    const auto fill = group.color ? MixColor(palette.node_fill, *group.color, .32F) : palette.group_fill;
+    RectBox(bounds, fill, palette.group_border, em * .5F, 1.F);
+    Text(group.label, {(x0 + x1) / 2, (headerTop + y0) / 2}, palette.text, true);
+    Element({DiagramElementKind::Group, "box:" + std::to_string(group.first), group.label, bounds, group.range});
+  }
   std::vector<Rect> captions;
   for (const auto& row : rows) {
     if (!row.label.empty()) captions.push_back(Pad(row.bounds, em * .15F));
@@ -163,13 +185,40 @@ void Builder::DrawSequence(const Sequence& s) {
     visibleSpans(x[i], 1.F, 0.F, bottom, [&](float start, float end) {
       PathLine({{x[i], start}, {x[i], end}}, palette.group_border, 1.3F, true);
     });
-    if (s.participantIsActor[i]) {
-      DrawActor({x[i], head.y + em * .5F});
+    const auto fill = s.colors[i].value_or(palette.node_fill);
+    const auto role = s.roles[i];
+    if (role != Lifeline::Participant) {
+      const auto ink = palette.node_border;
+      const float cx = x[i], cy = head.y + 1.45F * em;
+      const auto rect = Centered({cx, cy}, Size{2.F * em, 2.F * em});
+      if (role == Lifeline::Actor) {
+        DrawActor({cx, head.y + em * .5F});
+      } else if (role == Lifeline::Database) {
+        auto lid = Ellipse({rect.x, rect.y, rect.width, .6F * em});
+        auto base = Ellipse({rect.x, rect.y + 1.4F * em, rect.width, .6F * em});
+        base.resize(33);
+        base.insert(base.end(), lid.begin() + 32, lid.end());
+        PathLine(std::move(base), ink, 1.5F, false, fill);
+        PathLine(std::move(lid), ink, 1.5F, false, fill);
+      } else if (role == Lifeline::Collections) {
+        RectBox({rect.x + .25F * em, rect.y, rect.width, rect.height * .85F}, fill, ink, .1F * em);
+        RectBox({rect.x - .25F * em, rect.y + .35F * em, rect.width, rect.height * .85F}, fill, ink, .1F * em);
+      } else {
+        PathLine(Ellipse(rect), ink, 1.5F, false, fill);
+        if (role == Lifeline::Boundary) {
+          const float bar = cx - em * 1.65F;
+          PathLine({{bar, cy - em}, {bar, cy + em}}, ink);
+          PathLine({{bar, cy}, {rect.x, cy}}, ink);
+        } else {
+          PathLine({{cx + em * .45F, rect.y - em * .35F}, {cx, rect.y},
+                    {cx + em * .45F, rect.y + em * .35F}}, ink);
+        }
+      }
       Text(s.participantLabels[i], {x[i], -Measure(s.participantLabels[i], true).height / 2 - em * .25F},
            palette.text, true);
     } else {
-      RectBox(head, palette.node_fill, palette.node_border, .55F * em);
-      Text(s.participantLabels[i], Center(head), palette.text, true);
+      RectBox(head, fill, palette.node_border, .55F * em);
+      Text(s.participantLabels[i], Center(head), s.colors[i] ? LabelInk(fill) : palette.text, true);
     }
     Element({DiagramElementKind::Participant, s.participantIds[i], s.participantLabels[i], head, s.ranges[i]});
   }

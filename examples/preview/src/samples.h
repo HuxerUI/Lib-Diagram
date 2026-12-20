@@ -190,15 +190,16 @@ struct PlantSample {
 inline constexpr std::array kPlantSamples = {
     PlantSample{1, R"(@startuml
 actor Reader
-participant "Library" as API
-participant "Catalog" as DB
+box "Library services" #LightBlue
+control "Library" as API
+database "Catalog" as DB
+end box
 
 Reader -> API : Find book
 activate API
 API -> DB : Search by title
 activate DB
-DB --> API : Results
-deactivate DB
+return Results
 alt Matches
   API --> Reader : Book list
 else Empty
@@ -217,13 +218,15 @@ class Book {
   +borrow()
 }
 Catalog "1" o-- "*" Book : lists
-Book <|-- Ebook
+hide empty members
+class Ebook extends Book #Lavender
 Ebook : +pages : int
 @enduml)"},
     PlantSample{3, R"(@startuml
 [*] --> Review
 state decision <<choice>>
-Review --> decision : Submit
+Review : Check application
+Review -down-> decision : Submit
 decision --> Approved : Pass
 decision --> Rejected : Fail
 Approved --> [*]
@@ -240,12 +243,13 @@ rectangle "Library" {
   usecase "Return book" as Return
   usecase "Check account" as Check
 }
-Reader -- Search
+Reader -right-> Search
 Reader -- Renew
 Staff -- Lend
 Staff -- Return
 Renew ..> Check : <<include>>
 Lend ..> Check : <<include>>
+note right of Check : Valid card required
 @enduml)"},
 };
 

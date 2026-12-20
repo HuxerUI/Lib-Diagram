@@ -68,6 +68,11 @@ struct LayoutAccess {
   static const Scene& Get(const DiagramLayout& layout) { return *layout.scene_; }
 };
 
+inline Color LabelInk(Color fill) {
+  const float brightness = fill.red * .299F + fill.green * .587F + fill.blue * .114F;
+  return brightness > .53F ? Color::Rgb(22, 30, 44) : Color::Rgb(255, 255, 255);
+}
+
 inline Color MixColor(Color a, Color b, float t) {
   return {a.red + (b.red - a.red) * t, a.green + (b.green - a.green) * t,
           a.blue + (b.blue - a.blue) * t, a.alpha + (b.alpha - a.alpha) * t};

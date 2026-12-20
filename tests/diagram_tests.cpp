@@ -188,6 +188,36 @@ void PlantError(std::string_view source, DiagramErrorCode code = DiagramErrorCod
         "Unexpected PlantUML diagnostic for " + std::string(source));
 }
 
+void PlantSyntax() {
+  auto seq = Render("@startuml\nheader Library\ntitle Search\nbox Services #LightBlue\nboundary UI\n"
+                    "control API\ncollections Cache\ndatabase DB #ffeecc\nend box\nUI -> API ++ : find\n"
+                    "API -> DB ++ : read\nreturn books\nreturn list\nlegend\nInternal\nendlegend\nfooter v1\n@enduml");
+  Check(Find(seq, "caption:header").bounds.y < Find(seq, "caption:title").bounds.y &&
+            Find(seq, "caption:footer").bounds.y > Find(seq, "caption:legend").bounds.y, "Caption order");
+  Check(Find(seq, "box:0").bounds.Contains(Middle(Find(seq, "API").bounds)), "Participant box");
+  const auto& rows = huxerui::diagram::detail::DocumentAccess::Get(seq.Document()).sequence.rows;
+  Check(rows.size() == 4 && rows[2].dst == 1 && rows[3].dst == 0 && rows[3].src == 1, "Nested return");
+  auto classes = Render("@startuml\nhide circle\nhide empty members\nclass A extends B implements X, Y #Pink\n"
+                        "interface X\ninterface Y\n@enduml");
+  const auto& model = huxerui::diagram::detail::DocumentAccess::Get(classes.Document());
+  Check(model.relations.size() == 3 && model.relations[2].dashed && model.graph.nodes[0].compartments.size() == 1,
+        "Inline inheritance and hidden empty compartments");
+  auto states = Render("@startuml\nstate A <<start>>\nstate B #LightBlue\nB : Ready\nstate H <<history*>>\n"
+                       "state Z <<end>>\nA -right-> B\nB -> H\nH -> Z\n@enduml");
+  Check(Find(states, "A").bounds.x < Find(states, "B").bounds.x && Find(states, "H").label == "H*",
+        "State direction and history");
+  auto cases = Render("@startuml\npackage A {\nrectangle B {\nusecase X #SkyBlue\nusecase Y\nX -l-> Y\n}\n}\n"
+                      "note left of Y\nOnly once\nend note\n@enduml");
+  Check(Find(cases, "X").bounds.x > Find(cases, "Y").bounds.x && cases.ToSvg().find("Only once") != std::string::npos,
+        "Nested use cases and notes");
+  PlantError("participant A\nreturn unexpected");
+  PlantError("box Test\nparticipant X");
+  PlantError("title\nMissing end\nclass A");
+  PlantError("class A #UnknownColor");
+  PlantError("class A implements X, Y", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
+  PlantError("usecase A\nnote left of A : note", DiagramErrorCode::LimitExceeded, {.max_nodes = 1});
+}
+
 void PlantSequences() {
   const auto demo = Render(preview::kPlantSamples[0].source);
   Check(demo.Document().Language() == DiagramLanguage::PlantUml && demo.Document().Type() == DiagramType::Sequence,
@@ -504,7 +534,8 @@ Mark .> Open : <<extend>>
   PlantError(":A: ..> (Read) : <<include>>");
   PlantError("usecase Missing\nMissing -->");
   PlantError("rectangle App {\nusecase X");
-  PlantError("rectangle A {\nrectangle B {\nusecase X\n}\n}");
+  PlantError("rectangle A {\nrectangle B {\nusecase X\n}\n}", DiagramErrorCode::LimitExceeded,
+             {.max_nesting = 1});
   PlantError("usecase A\nA --> B", DiagramErrorCode::LimitExceeded, {.max_nodes = 1});
   PlantError(":User: --> (A)\n:User: --> (B)", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
 }
@@ -1319,6 +1350,7 @@ int main() {
   run("Languages", Languages);
   run("Flowcharts", Flowcharts);
   run("Sequences", Sequences);
+  run("PlantUML syntax", PlantSyntax);
   run("PlantUML sequences", PlantSequences);
   run("Classes", Classes);
   run("PlantUML classes", PlantClasses);

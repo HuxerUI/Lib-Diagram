@@ -21,7 +21,7 @@ int AddParticipant(Sequence& seq, string_view id, string_view label = {}, bool a
   for (size_t i = 0; i < seq.participantIds.size(); ++i)
     if (seq.participantIds[i] == id) {
       if (!label.empty()) seq.participantLabels[i] = CleanLabel(label);
-      seq.participantIsActor[i] = seq.participantIsActor[i] || actor;
+      if (actor) seq.roles[i] = Lifeline::Actor;
       return (int)i;
     }
   if (id.empty())
@@ -31,7 +31,8 @@ int AddParticipant(Sequence& seq, string_view id, string_view label = {}, bool a
   seq.ranges.push_back(seq.current);
   seq.participantIds.emplace_back(id);
   seq.participantLabels.push_back(CleanLabel(label.empty() ? id : label));
-  seq.participantIsActor.push_back(actor);
+  seq.roles.push_back(actor ? Lifeline::Actor : Lifeline::Participant);
+  seq.colors.emplace_back();
   return (int)seq.participantIds.size() - 1;
 }
 
@@ -82,6 +83,14 @@ struct SequenceParser {
   std::vector<std::pair<int, int>> openFrames;      // index in seq.frames, line of the opening
   std::map<int, std::vector<int>> openActivations;  // participant -> indices in seq.activations
   int nextNumber = 0, numberStep = 1;               // autonumber (0: off)
+
+  void Number(SequenceRow& row, int line) {
+    if (nextNumber <= 0) return;
+    if (numberStep > (std::numeric_limits<int>::max)() - nextNumber)
+      LineError(line, "Message number overflow");
+    row.number = nextNumber;
+    nextNumber += numberStep;
+  }
 
   void Activate(int participant, int row) {
     SequenceActivation a;
@@ -166,14 +175,7 @@ bool ScanMessage(const SourceLine& line, SequenceParser& parser, bool uml, std::
     std::swap(row.arrowStart, row.arrowEnd);
   }
   row.text = uml ? UmlText(sc.Rest()) : CleanLabel(sc.Rest());
-  if (parser.nextNumber > 0) {
-    row.number = parser.nextNumber;
-    if (parser.numberStep > (std::numeric_limits<int>::max)() - parser.nextNumber) {
-      *error = "Message number overflow";
-      return false;
-    }
-    parser.nextNumber += parser.numberStep;
-  }
+  parser.Number(row, line.number);
   int index = (int)seq.rows.size();
   row.range = seq.current;
   seq.rows.push_back(row);
@@ -192,6 +194,7 @@ void ParseSequence(const std::vector<SourceLine>& lines, Model& d) {
   SequenceParser parser{seq, {}, {}};
   const auto limit = d.graph.limits.max_edges;
   const bool uml = d.language == DiagramLanguage::PlantUml;
+  bool inBox = false;
   for (size_t i = 0; i < lines.size(); ++i) {
     const auto& line = lines[i];
     d.graph.current = seq.current = line.range;
@@ -200,12 +203,60 @@ void ParseSequence(const std::vector<SourceLine>& lines, Model& d) {
     string_view rest = AfterFirstWord(line.text);
     if (!uml && (word == "sequenceDiagram" || word == "title" || word.starts_with("title:")))
       continue;
-    if (word == "participant" || word == "actor") {
+    if (uml && word == "box") {
+      if (inBox) LineError(line.number, "Nested participant boxes are unsupported");
+      Scanner sc{rest};
+      std::string title;
+      if (!sc.AtEnd() && sc.Peek() != '#') title = UmlText(UmlToken(sc, line.number));
+      auto color = UmlColor(sc, line.number);
+      if (!sc.AtEnd()) LineError(line.number, "Unexpected participant box suffix");
+      CheckLimit(seq.boxes.size() + seq.participantIds.size() >= d.graph.limits.max_nodes, line.range);
+      seq.boxes.push_back({title, color, seq.participantIds.size(), 0, line.range});
+      inBox = true;
+      continue;
+    }
+    if (uml && line.text == "end box") {
+      if (!inBox) LineError(line.number, "Unexpected end box");
+      auto& box = seq.boxes.back();
+      box.last = seq.participantIds.size();
+      if (box.first == box.last) LineError(line.number, "Empty participant box");
+      inBox = false;
+      continue;
+    }
+    if (uml && word == "return") {
+      // The most recently opened activation owns the reply, even after a self-call.
+      int latest = -1;
+      for (const auto& [id, stack] : parser.openActivations)
+        if (!stack.empty()) latest = std::max(latest, stack.back());
+      if (latest < 0) LineError(line.number, "Return requires an active call");
+      const auto& call = seq.activations[latest];
+      if (call.startRow < 0 || seq.rows[call.startRow].isNote || seq.rows[call.startRow].dst != call.participant)
+        LineError(line.number, "Activation has no calling message");
+      SequenceRow reply;
+      reply.src = call.participant;
+      reply.dst = seq.rows[call.startRow].src;
+      reply.dashed = true;
+      reply.text = UmlText(rest);
+      reply.range = line.range;
+      parser.Number(reply, line.number);
+      parser.Deactivate(reply.src, static_cast<int>(seq.rows.size()));
+      seq.rows.push_back(std::move(reply));
+      continue;
+    }
+    if (word == "participant" || word == "actor" ||
+        (uml && (word == "database" || word == "boundary" || word == "control" || word == "collections"))) {
       if (uml) {
         Scanner sc{rest};
         const auto name = UmlDeclaration(sc, line.number);
+        const auto fill = UmlColor(sc, line.number);
         if (!sc.AtEnd()) LineError(line.number, "Unexpected participant suffix");
         const int id = AddParticipant(seq, name.id, {}, word == "actor");
+        CheckLimit(seq.participantIds.size() + seq.boxes.size() > d.graph.limits.max_nodes, line.range);
+        if (word == "database") seq.roles[id] = Lifeline::Database;
+        if (word == "boundary") seq.roles[id] = Lifeline::Boundary;
+        if (word == "control") seq.roles[id] = Lifeline::Control;
+        if (word == "collections") seq.roles[id] = Lifeline::Collections;
+        seq.colors[id] = fill;
         seq.participantLabels[id] = UmlText(name.label);
         seq.ranges[id] = line.range;
         continue;
@@ -302,6 +353,11 @@ void ParseSequence(const std::vector<SourceLine>& lines, Model& d) {
     if ((!uml && ScanNote(line.text, seq)) || ScanMessage(line, parser, uml, &error)) continue;
     LineError(line.number, error.empty() ? "cannot parse `" + std::string(line.text) + "`" : error);
   }
+  CheckLimit(seq.rows.size() > limit || seq.frames.size() > limit || seq.activations.size() > limit, seq.current);
+  if (inBox)
+    throw DiagramDiagnostic{DiagramErrorCode::InvalidSyntax, DiagramDiagnosticSeverity::Error, seq.boxes.back().range,
+                            "Unclosed participant box"};
+  CheckLimit(seq.boxes.size() + seq.participantIds.size() > d.graph.limits.max_nodes, seq.current);
   if (!parser.openFrames.empty()) {
     LineError(parser.openFrames.back().second,
               "`" + seq.frames[parser.openFrames.back().first].kind + "` without its `end`");

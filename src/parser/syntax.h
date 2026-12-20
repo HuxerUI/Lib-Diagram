@@ -70,6 +70,9 @@ struct UmlName {
 string_view UmlToken(Scanner& sc, int number);
 UmlName UmlDeclaration(Scanner& sc, int number);
 std::string UmlText(string_view value);
+std::optional<Color> UmlColor(Scanner& sc, int number);
+Direction UmlDirection(Scanner& sc, char stroke);
+void UmlNote(const std::vector<SourceLine>& lines, size_t& index, Scanner& sc, bool left, Node& target);
 
 string_view Trim(string_view text);
 string_view FirstWord(string_view line);

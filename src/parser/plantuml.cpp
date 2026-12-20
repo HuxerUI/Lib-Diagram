@@ -67,7 +67,9 @@ DiagramType Family(const std::vector<SourceLine>& lines) {
     }
     if (word == "class" || word == "interface" || word == "abstract" || word == "enum")
       return DiagramType::Class;
-    if (word == "participant" || word == "autonumber") return DiagramType::Sequence;
+    if (word == "participant" || word == "autonumber" || word == "box" || word == "boundary" ||
+        word == "control" || word == "collections") return DiagramType::Sequence;
+    if (word == "database") sequence = true;
     if (word == "usecase" || word == "rectangle" || line.text.starts_with(':') || line.text.starts_with('('))
       return DiagramType::UseCase;
     const auto statement = LinkSyntax(line.text);
@@ -138,6 +140,58 @@ std::string UmlText(string_view value) {
   return text;
 }
 
+std::optional<Color> UmlColor(Scanner& sc, int number) {
+  sc.SkipSpaces();
+  if (!sc.Eat("#")) return {};
+  const auto token = sc.Word();
+  sc.SkipSpaces();
+  std::string name(token);
+  for (char& c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  if (auto color = ParseColor("#" + name)) return color;
+  if (auto color = ParseColor(name)) return color;
+  static const std::map<string_view, string_view> names{
+      {"lightblue", "#add8e6"}, {"lightgreen", "#90ee90"}, {"lightyellow", "#ffffe0"},
+      {"lightgray", "#d3d3d3"}, {"lightgrey", "#d3d3d3"}, {"pink", "#ffc0cb"}, {"orange", "#ffa500"},
+      {"yellow", "#ffff00"}, {"cyan", "#00ffff"}, {"purple", "#800080"}, {"gray", "#808080"},
+      {"skyblue", "#87ceeb"}, {"palegreen", "#98fb98"}, {"lavender", "#e6e6fa"}, {"wheat", "#f5deb3"}};
+  const auto it = names.find(name);
+  if (it == names.end()) LineError(number, "Expected a hex or supported named color");
+  return ParseColor(it->second);
+}
+
+Direction UmlDirection(Scanner& sc, char stroke) {
+  const auto start = sc.i;
+  const auto word = sc.Word();
+  if (sc.Peek() == stroke) {
+    ++sc.i;
+    if (word == "left" || word == "l") return Direction::Left;
+    if (word == "right" || word == "r") return Direction::Right;
+    if (word == "up" || word == "u") return Direction::Up;
+    if (word == "down" || word == "d") return Direction::Down;
+  }
+  sc.i = start;
+  return Direction::Auto;
+}
+
+void UmlNote(const std::vector<SourceLine>& lines, size_t& index, Scanner& sc, bool left, Node& target) {
+  const auto& line = lines[index];
+  StateNote note{{}, left, line.range};
+  sc.SkipSpaces();
+  if (sc.Eat(":")) {
+    note.text = UmlText(sc.Rest());
+  } else {
+    if (!sc.AtEnd()) LineError(line.number, "Invalid note target");
+    while (++index < lines.size() && lines[index].text != "end note") {
+      if (!note.text.empty()) note.text += '\n';
+      note.text += UmlText(lines[index].text);
+    }
+    if (index == lines.size()) LineError(line.number, "Unclosed note");
+    note.range.end = lines[index].range.end;
+  }
+  if (note.text.empty()) LineError(line.number, "Empty note");
+  target.notes.push_back(std::move(note));
+}
+
 bool HasPlantUmlHeader(string_view source) {
   bool found = false;
   ReadLines(source, [&](const SourceLine& line) {
@@ -149,11 +203,26 @@ bool HasPlantUmlHeader(string_view source) {
 
 void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model) {
   SourceLine header{};
-  bool closed = false;
+  bool closed = false, note = false;
+  Caption* block = nullptr;
+  std::string terminator;
   ReadLines(model.source, [&](const SourceLine& line) {
     const auto word = FirstWord(line.text);
     if (closed) Reject(line, DiagramErrorCode::InvalidSyntax, "Expected a single PlantUML diagram");
-    if (word == "@startuml") {
+    if (word.starts_with('!'))
+      Reject(line, DiagramErrorCode::UnsupportedFeature, "PlantUML preprocessing is disabled");
+    if (block && !word.starts_with('@')) {
+      if (line.text == "end " + terminator || line.text == "end" + terminator) {
+        block->range.end = line.range.end;
+        block = nullptr;
+      } else {
+        if (!block->text.empty()) block->text += '\n';
+        block->text += UmlText(line.text);
+      }
+    } else if (note && !word.starts_with('@')) {
+      lines.push_back(line);
+      note = line.text != "end note";
+    } else if (word == "@startuml") {
       if (header.number || !lines.empty()) Reject(line, DiagramErrorCode::InvalidSyntax, "Unexpected @startuml");
       header = line;
     } else if (line.text == "@enduml") {
@@ -161,18 +230,30 @@ void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model) {
       closed = true;
     } else if (word.starts_with('@')) {
       Reject(line, DiagramErrorCode::UnsupportedDiagram, "Unsupported PlantUML directive");
-    } else if (word.starts_with('!')) {
-      Reject(line, DiagramErrorCode::UnsupportedFeature, "PlantUML preprocessing is disabled");
+    } else if (word == "title" || word == "header" || word == "footer" || word == "legend") {
+      auto& caption = word == "title" ? model.title : word == "header" ? model.header
+                                      : word == "footer" ? model.footer : model.legend;
+      const auto text = AfterFirstWord(line.text);
+      caption = {{}, line.range};
+      if (text.empty() || word == "legend") {
+        block = &caption;
+        terminator = word;
+      } else {
+        caption.text = UmlText(text);
+      }
     } else if (line.text == "left to right direction" || line.text == "top to bottom direction") {
       model.graph.vertical = word == "top";
-    } else if (word == "title" || (word == "skinparam" && !line.text.ends_with('{'))) {
+    } else if (word == "skinparam" && !line.text.ends_with('{')) {
       model.diagnostics.push_back({DiagramErrorCode::UnsupportedFeature, DiagramDiagnosticSeverity::Warning,
                                    line.range, "PlantUML presentation directive ignored"});
     } else {
+      note = word == "note" && line.text.find(':') == string_view::npos;
       lines.push_back(line);
     }
     return true;
   });
+  if (block) throw DiagramDiagnostic{DiagramErrorCode::InvalidSyntax, DiagramDiagnosticSeverity::Error,
+                                     block->range, "Unclosed " + terminator};
   if (header.number && !closed) Reject(header, DiagramErrorCode::InvalidSyntax, "Missing @enduml");
   if (lines.empty()) Reject(header, DiagramErrorCode::EmptyDiagram, "Empty PlantUML diagram");
   model.kind = Family(lines);

@@ -110,8 +110,10 @@ Edge UmlAssociation(Scanner& sc, int number) {
     edge.start = EdgeEnd::Open;
   if (sc.Eat(".")) {
     edge.style = LineStyle::Dotted;
+    edge.direction = UmlDirection(sc, '.');
     while (sc.Eat(".")) {}
   } else if (sc.Eat("-")) {
+    edge.direction = UmlDirection(sc, '-');
     while (sc.Eat("-")) {}
   } else {
     LineError(number, "Expected a use case relationship");
@@ -128,21 +130,22 @@ Edge UmlAssociation(Scanner& sc, int number) {
 void UmlUseCases(const std::vector<SourceLine>& lines, Graph& graph) {
   int group = -1;
   std::vector<bool> declared;
-  for (const auto& line : lines) {
+  size_t notes = 0;
+  for (size_t i = 0; i < lines.size(); ++i) {
+    const auto& line = lines[i];
     graph.current = line.range;
     const auto word = FirstWord(line.text);
     if (word == "rectangle" || word == "package") {
-      if (group >= 0) LineError(line.number, "Nested system boundaries are not supported");
       Scanner sc{AfterFirstWord(line.text)};
       const auto name = UmlDeclaration(sc, line.number);
       if (sc.Rest() != "{" || FindSubgraph(graph, name.id) >= 0 || FindNode(graph, name.id) >= 0)
         LineError(line.number, "Invalid or repeated system boundary");
-      group = AddSubgraph(graph, name.id, UmlText(name.label));
+      group = AddSubgraph(graph, name.id, UmlText(name.label), group);
       continue;
     }
     if (line.text == "}") {
       if (group < 0) LineError(line.number, "Unexpected end of system boundary");
-      group = -1;
+      group = graph.subgraphs[group].parent;
       continue;
     }
 
@@ -167,12 +170,24 @@ void UmlUseCases(const std::vector<SourceLine>& lines, Graph& graph) {
       if (declaration) declared[index] = true;
       return index;
     };
+    if (word == "note") {
+      Scanner sc{AfterFirstWord(line.text)};
+      const auto side = sc.Word();
+      sc.SkipSpaces();
+      if ((side != "left" && side != "right") || sc.Word() != "of")
+        LineError(line.number, "Expected note left or right of an actor or use case");
+      const int target = resolve(ReadEndpoint(sc, line.number), false);
+      UmlNote(lines, i, sc, side == "left", graph.nodes[target]);
+      CheckLimit(graph.nodes.size() + graph.subgraphs.size() + ++notes > graph.limits.max_nodes, line.range);
+      continue;
+    }
     const bool keyword = word == "actor" || word == "usecase";
     const auto kind = word == "actor" ? NodeShape::Actor
                       : word == "usecase" ? NodeShape::UseCase
                                           : NodeShape::Plain;
     Scanner sc{keyword ? AfterFirstWord(line.text) : line.text};
     const auto first = ReadEndpoint(sc, line.number, kind);
+    if (auto fill = UmlColor(sc, line.number)) graph.styles[std::string(first.name.id)].fill = fill;
     if (sc.AtEnd()) {
       if (first.shape == NodeShape::Plain) LineError(line.number, "Expected an actor or use case");
       resolve(first, true);
@@ -196,6 +211,7 @@ void UmlUseCases(const std::vector<SourceLine>& lines, Graph& graph) {
   if (group >= 0)
     throw DiagramDiagnostic{DiagramErrorCode::InvalidSyntax, DiagramDiagnosticSeverity::Error,
                             graph.subgraphs[group].range, "Unclosed system boundary"};
+  CheckLimit(graph.nodes.size() + graph.subgraphs.size() + notes > graph.limits.max_nodes, graph.current);
   for (auto& node : graph.nodes)
     if (node.shape == NodeShape::Rect) node.shape = NodeShape::UseCase;
   for (const auto& edge : graph.edges) {

@@ -74,6 +74,8 @@ struct Node {
   std::optional<RequirementFields> requirement{};
 };
 
+enum class Direction { Auto, Up, Down, Left, Right };
+
 struct Edge {
   int src = 0, dst = 0;
   std::string label;
@@ -81,6 +83,7 @@ struct Edge {
   LineStyle style = LineStyle::Solid;
   int srcBox = -1, dstBox = -1;
   DiagramSourceRange range;
+  Direction direction = Direction::Auto;
 };
 
 struct Subgraph {
@@ -148,11 +151,22 @@ struct SequenceActivation {
   int startRow = -1, endRow = -1;
 };
 
+enum class Lifeline { Participant, Actor, Database, Boundary, Control, Collections };
+
+struct ParticipantBox {
+  std::string label;
+  std::optional<Color> color;
+  std::size_t first, last;
+  DiagramSourceRange range;
+};
+
 struct Sequence {
   std::size_t maxParticipants = 0;
   std::vector<std::string> participantIds, participantLabels;
   std::vector<DiagramSourceRange> ranges;
-  std::vector<bool> participantIsActor;
+  std::vector<Lifeline> roles;
+  std::vector<std::optional<Color>> colors;
+  std::vector<ParticipantBox> boxes;
   std::vector<SequenceRow> rows;
   std::vector<SequenceFrame> frames;
   std::vector<FrameEvent> events;
@@ -199,6 +213,11 @@ struct Schedule {
   std::vector<ScheduledTask> tasks;
 };
 
+struct Caption {
+  std::string text;
+  DiagramSourceRange range;
+};
+
 struct Model {
   std::string source;
   DiagramLanguage language = DiagramLanguage::Auto;
@@ -208,6 +227,7 @@ struct Model {
   Sequence sequence;
   Architecture architecture;
   Schedule schedule;
+  Caption title, header, footer, legend;
   std::vector<DiagramDiagnostic> diagnostics;
 
   bool Empty() const noexcept {

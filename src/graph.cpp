@@ -155,6 +155,8 @@ private:
   // Put implementation and verification elements beyond their requirements. Only the
   // ranking direction changes. Restore the original endpoint order before drawing.
   bool ReverseForRanking(const Edge& edge) const {
+    if (edge.direction != Direction::Auto)
+      return edge.direction == Direction::Left || edge.direction == Direction::Up;
     return edge.srcBox < 0 && edge.dstBox < 0 && g.nodes[edge.src].shape == NodeShape::RequirementElement &&
            g.nodes[edge.dst].shape == NodeShape::Requirement;
   }
@@ -163,8 +165,17 @@ private:
     dagre::Input input;
     const auto* box = group < 0 ? nullptr : &g.subgraphs[group];
     const bool local = box && box->hasDirection;
-    const bool vertical = Vertical(g, group);
-    const bool reverse = local ? box->reversed : g.reversed;
+    bool vertical = Vertical(g, group);
+    bool reverse = local ? box->reversed : g.reversed;
+    // A ranker has one axis per scope. Use its first explicit orientation as a hint.
+    for (const auto& edge : g.edges) {
+      if (edge.direction == Direction::Auto) continue;
+      const int a = Branch(End(edge, true), group), z = Branch(End(edge, false), group);
+      if (a < 0 || z < 0 || a == z) continue;
+      vertical = edge.direction == Direction::Down || edge.direction == Direction::Up;
+      reverse = false;
+      break;
+    }
     using Dir = dagre::RankDir;
     input.options.rankdir = vertical ? (reverse ? Dir::BT : Dir::TB) : (reverse ? Dir::RL : Dir::LR);
     input.options.nodesep = b.options.node_spacing;
@@ -355,12 +366,13 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
     return;
   }
   auto style = graph.Style(node.id);
+  if (model.language == DiagramLanguage::PlantUml && style.fill) style.text = LabelInk(*style.fill);
   if (model.kind == DiagramType::Swimlane) {
     const auto accent = b.LaneColor(node.subgraph);
     if (!style.stroke) style.stroke = accent;
     if (!style.fill) style.fill = MixColor(b.palette.node_fill, accent, .08F);
   }
-  if (model.kind == DiagramType::UseCase && node.shape != NodeShape::Actor) {
+  if (model.kind == DiagramType::UseCase && node.shape == NodeShape::UseCase) {
     const auto id = static_cast<int>(&node - graph.nodes.data());
     size_t color = 3;
     for (const auto& edge : graph.edges) {
@@ -372,7 +384,7 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
       }
     }
     style.stroke = b.SeriesColor(color);
-    style.fill = MixColor(b.palette.node_fill, *style.stroke, .1F);
+    if (!style.fill) style.fill = MixColor(b.palette.node_fill, *style.stroke, .1F);
   }
   if (node.shape == NodeShape::Actor) {
     b.DrawActor({Center(r).x, r.y + b.em * .5F});
