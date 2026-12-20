@@ -74,7 +74,7 @@ enum class DiagramLayoutMode {
   Classic,
   /// Prefer horizontal and vertical segments, falling back to the original path when blocked.
   Orthogonal,
-  /// Fit the diagram's native layout to its content independently of view size and zoom.
+  /// Fit Gantt charts, sequence diagrams and mind maps to their content, independent of view size and zoom.
   Adaptive
 };
 
@@ -82,7 +82,7 @@ enum class DiagramLayoutMode {
 enum class DiagramAppearance {
   /// Use the original node and edge colors.
   Classic,
-  /// Emphasize node roles, return edges and compartment headers.
+  /// Emphasize roles such as branch roots, interaction frames, task states and compartment headers.
   Layered
 };
 

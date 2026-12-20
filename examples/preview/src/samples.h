@@ -96,17 +96,17 @@ inline constexpr std::array<std::string_view, 11> kSamples = {
     R"(mindmap
   root(Library)
     readers(Readers)
-      Find books
       Renew loan
     staff(Librarians)
       Issue book
       Return book
     books(Collection)
-      Add books
       Stock check
     alerts(Alerts)
       Due dates
-      Reservations)",
+      Reserved books ready for collection
+      Overdue loans
+      Loan receipts)",
     R"(architecture
   group lib(cloud)[Library]
   service web(internet)[Readers]
@@ -303,6 +303,7 @@ left side
 ***_ Journals
 ** Digital
 ***_ Audiobooks
+***_ Online journals and research archives
 @endmindmap)"},
     PlantSample{11, R"(@startuml
 start

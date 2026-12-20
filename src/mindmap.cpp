@@ -1,16 +1,75 @@
 #include "scene.h"
 
+#include <stdexcept>
+
 namespace huxerui::diagram::detail {
 namespace {
 
 struct TopicBox {
   std::vector<int> children;
   Rect bounds;
-  float height = 0;
+  float height = 0, width = 0;
   int side = 0;
   Color color;
-  bool plain = false;
+  bool plain = false, primary = false;
+  std::string wrapped;
 };
+
+// Use the platform's paragraph breaks, keeping the original text on the selectable topic.
+std::string WrapTopic(Builder& b, const std::string& text, const Font& font, float width) {
+  std::string result;
+  try {
+    const AttributedText source(text);
+    const TextLayoutOptions options{.shaping = {.locale = b.scene.locale}};
+    const auto layout = b.measurer.CreateTextLayout(source, {.font = font}, width, options);
+    for (const auto& line : layout.Lines()) {
+      if (line.range.start) result += '\n';
+      result += source.TextInRange(line.range);
+    }
+  } catch (const std::logic_error&) {
+    // A run-only measurer cannot supply safe breaks for unspaced text.
+    return {};
+  }
+  return result;
+}
+
+struct BranchSizes {
+  std::array<float, 2> heights{}, widths{};
+
+  int Add(const TopicBox& box, float gap) {
+    const int side = box.side ? box.side : heights[0] <= heights[1] ? -1 : 1;
+    const int index = side > 0 ? 1 : 0;
+    heights[index] += box.height + gap;
+    widths[index] = std::max(widths[index], box.width);
+    return side;
+  }
+
+  auto Score() const {
+    return std::pair{std::abs(heights[0] - heights[1]), widths[0] + widths[1]};
+  }
+};
+
+// Try the tallest free branches first, then restore declaration order for painting and colors.
+std::array<float, 2> SplitBranches(std::vector<TopicBox>& boxes, float gap, bool adaptive) {
+  const auto& roots = boxes.front().children;
+  BranchSizes original, balanced;
+  std::vector<int> unassigned, sides;
+  for (const int id : roots) {
+    const auto& box = boxes[id];
+    sides.push_back(original.Add(box, gap));
+    if (box.side) balanced.Add(box, gap);
+    else unassigned.push_back(id);
+  }
+  if (adaptive && !unassigned.empty()) {
+    std::stable_sort(unassigned.begin(), unassigned.end(), [&](int a, int b) {
+      return boxes[a].height > boxes[b].height;
+    });
+    for (const int id : unassigned) boxes[id].side = balanced.Add(boxes[id], gap);
+    if (balanced.Score() < original.Score()) return balanced.heights;
+  }
+  for (size_t i = 0; i < roots.size(); ++i) boxes[roots[i]].side = sides[i];
+  return original.heights;
+}
 
 // Sample the same connector for painting, export and pointer hit testing.
 std::vector<Point> BranchCurve(Point a, Point b) {
@@ -27,6 +86,8 @@ std::vector<Point> BranchCurve(Point a, Point b) {
 }  // namespace
 
 void Builder::DrawMindMap(const Graph& graph) {
+  const bool adaptive = options.layout_mode == DiagramLayoutMode::Adaptive;
+  const bool layered = options.appearance == DiagramAppearance::Layered;
   const float gap = std::max(options.node_spacing, em * .75F);
   const float stride = std::max(options.rank_spacing, em * 1.8F);
   std::vector<TopicBox> boxes(graph.nodes.size());
@@ -43,23 +104,30 @@ void Builder::DrawMindMap(const Graph& graph) {
     auto& box = boxes[i - 1];
     box.plain = i > 1 && node.shape == NodeShape::Plain && box.children.empty();
     auto size = Measure(node.label, !box.plain);
+    const float width = em * (box.plain ? 12.F : 14.F);
+    if (adaptive && size.width > width) {
+      box.wrapped = WrapTopic(*this, node.label, FontFor(!box.plain, false), width);
+      if (!box.wrapped.empty()) size = Measure(box.wrapped, !box.plain);
+    }
     size.width += box.plain ? em * 1.55F : em * 2.2F;
     size.height += box.plain ? em * .35F : em * 1.35F;
     if (node.shape == NodeShape::Circle)
       size.height = size.width = std::hypot(size.width, size.height);
     box.bounds = Centered({}, size);
     float height = -gap;
-    for (const int child : box.children) height += boxes[child].height + gap;
+    box.width = size.width;
+    for (const int child : box.children) {
+      height += boxes[child].height + gap;
+      box.width = std::max(box.width, size.width + stride + boxes[child].width);
+    }
     box.height = std::max(size.height, height);
   }
 
-  std::array<float, 2> totals{};
+  const auto totals = SplitBranches(boxes, gap, adaptive);
   size_t next = 0;
   for (const int id : boxes.front().children) {
-    if (!boxes[id].side) boxes[id].side = totals[0] <= totals[1] ? -1 : 1;
-    const int side = boxes[id].side > 0 ? 1 : 0;
+    boxes[id].primary = true;
     boxes[id].color = SeriesColor(next++);
-    totals[side] += boxes[id].height + gap;
   }
   for (const auto& parent : boxes) {
     if (parent.children.empty()) continue;
@@ -78,31 +146,44 @@ void Builder::DrawMindMap(const Graph& graph) {
       const float side = static_cast<float>(child.side);
       Point from{center.x + side * parent.bounds.width / 2, center.y};
       Point to{from.x + side * stride, y + child.height / 2};
+      if (adaptive && parent.children.size() > 1) {
+        const float r = parent.bounds.height / 2;
+        const float dy = std::clamp((to.y - center.y) * .18F, -.42F * r, .42F * r);
+        from.y += dy;
+        if (graph.nodes[&parent - boxes.data()].shape == NodeShape::Circle)
+          from.x = center.x + side * std::sqrt(r * r - dy * dy);
+      }
       child.bounds.x = side > 0 ? to.x : to.x - child.bounds.width;
       child.bounds.y = to.y - child.bounds.height / 2;
       y += child.height + gap;
 
       auto path = BranchCurve(from, to);
-      PathLine(path, child.color, parent.side ? 1.7F : 3.F);
+      const auto color = layered && parent.side ? MixColor(child.color, palette.node_fill, .24F) : child.color;
+      const float width = adaptive ? options.edge_width * (parent.side ? 1.F : 1.85F) : parent.side ? 1.7F : 3.F;
+      PathLine(path, color, width);
       if (child.plain) PathLine(Ellipse(Centered(to, {em * .33F, em * .33F})), child.color, 1.F, false, child.color);
-      const auto hit = Pad(Bounds(path), 5);
+      const float radius = std::max(5.F, width / 2);
+      const auto hit = Pad(Bounds(path), radius);
       Element({DiagramElementKind::Edge, "edge:" + std::to_string(id - 1), {}, hit, graph.nodes[id].range},
-              {std::move(path), {}, graph.nodes[&parent - boxes.data()].id, graph.nodes[id].id});
+              {std::move(path), {}, graph.nodes[&parent - boxes.data()].id, graph.nodes[id].id, 0, {}, radius});
     }
   }
   for (size_t i = 0; i < boxes.size(); ++i) {
     const auto& box = boxes[i];
     const auto& node = graph.nodes[i];
     const auto bounds = box.bounds;
-    const auto stroke = i ? box.color : palette.text;
+    const auto stroke = i ? box.color : layered ? palette.accent : palette.text;
     const auto style = graph.Style(node.id);
-    const auto fill = style.fill.value_or(i ? MixColor(palette.node_fill, stroke, .13F) : palette.text);
-    const auto ink = style.fill && !box.plain ? LabelInk(fill) : i ? palette.text : palette.node_fill;
+    const auto tint = layered ? (box.primary ? .24F : .08F) : .13F;
+    const auto fill = style.fill.value_or(i ? MixColor(palette.node_fill, stroke, tint) : stroke);
+    const bool contrast = (style.fill && !box.plain) || (!i && layered);
+    const auto ink = contrast ? LabelInk(fill) : i ? palette.text : palette.node_fill;
     if (node.shape == NodeShape::Circle)
-      PathLine(Ellipse(bounds), stroke, 1.5F, false, fill);
+      PathLine(Ellipse(bounds), stroke, adaptive ? options.node_border_width : 1.5F, false, fill);
     else if (!box.plain)
-      RectBox(bounds, fill, stroke, node.shape == NodeShape::Rect ? 0.F : em * .8F);
-    Text(node.label, Center(bounds), ink, !box.plain);
+      RectBox(bounds, fill, stroke, node.shape == NodeShape::Rect ? 0.F : em * .8F,
+              adaptive ? options.node_border_width : 1.4F);
+    Text(box.wrapped.empty() ? node.label : box.wrapped, Center(bounds), ink, !box.plain);
     Element({DiagramElementKind::Node, node.id, node.label, bounds, node.range});
   }
 }

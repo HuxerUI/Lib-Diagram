@@ -92,16 +92,15 @@ void GraphCapabilities() {
   auto check = [](std::string_view source) {
     const auto doc = ParseDiagram(source);
     const auto type = doc.Type();
-    const bool adaptive = type == DiagramType::Gantt || type == DiagramType::Sequence;
-    const bool graph = !adaptive && type != DiagramType::MindMap;
+    const bool adaptive = type == DiagramType::Gantt || type == DiagramType::Sequence || type == DiagramType::MindMap;
     Check(SupportsLayoutMode(type, DiagramLayoutMode::Classic) &&
               SupportsAppearance(doc, DiagramAppearance::Classic), "Classic diagram capabilities");
-    Check(SupportsLayoutMode(doc, DiagramLayoutMode::Orthogonal) == graph &&
-              SupportsLayoutMode(type, DiagramLayoutMode::Orthogonal) == graph &&
+    Check(SupportsLayoutMode(doc, DiagramLayoutMode::Orthogonal) == !adaptive &&
+              SupportsLayoutMode(type, DiagramLayoutMode::Orthogonal) == !adaptive &&
               SupportsLayoutMode(doc, DiagramLayoutMode::Adaptive) == adaptive &&
               SupportsLayoutMode(type, DiagramLayoutMode::Adaptive) == adaptive &&
-              SupportsAppearance(doc, DiagramAppearance::Layered) == (adaptive || graph) &&
-              SupportsAppearance(type, DiagramAppearance::Layered) == (adaptive || graph), "Layout capabilities");
+              SupportsAppearance(doc, DiagramAppearance::Layered) &&
+              SupportsAppearance(type, DiagramAppearance::Layered), "Layout capabilities");
   };
   for (const auto source : preview::kSamples) check(source);
   for (const auto& sample : preview::kPlantSamples) check(sample.source);
@@ -1120,6 +1119,41 @@ void PlantMindMaps() {
   PlantError("@startmindmap\n* R\n** A\n** B\n@endmindmap", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
 }
 
+void AdaptiveMindMap() {
+  const auto source = preview::kSamples[6];
+  const auto chart = CheckAdaptivePresets(source);
+  const auto root = Find(chart, "root").bounds;
+  const auto alerts = Find(chart, "alerts").bounds;
+  Check(alerts.x < root.x && Find(chart, "readers").bounds.x > root.x &&
+            Find(chart, "staff").bounds.y < Find(chart, "books").bounds.y, "Balance the last large branch");
+  const auto classic = Render(source);
+  const auto longTopic = Find(chart, "topic:10");
+  Check(longTopic.label == "Reserved books ready for collection" &&
+            longTopic.bounds.height > Find(classic, longTopic.id).bounds.height &&
+            longTopic.source_range == Find(classic, longTopic.id).source_range,
+        "Wrap long topic text without changing its label or byte range");
+  const auto hit = chart.HitTest(Middle(longTopic.bounds));
+  Check(hit && hit->id == longTopic.id, "Wrapped topic hit");
+  const auto& curve = EdgeHit(chart, 9).line;
+  const auto branch = chart.HitTest(curve[curve.size() / 2]);
+  Check(branch && branch->id == "edge:9", "Adaptive branch hit");
+  const auto fixed = CheckAdaptivePresets(preview::kPlantSamples[5].source);
+  const auto center = Middle(Find(fixed, "topic:0").bounds);
+  Check(Find(fixed, "topic:1").bounds.x > center.x && Find(fixed, "topic:6").bounds.x < center.x &&
+            fixed.ToSvg().find("rgb(209,250,229)") != std::string::npos, "Honor explicit sides and colors");
+  const DiagramLayoutOptions options{.layout_mode = DiagramLayoutMode::Adaptive};
+  const auto circle = Render("mindmap\nroot((图书馆))\n  A\n  B\n  C\n  D", options);
+  const auto disk = Find(circle, "root").bounds;
+  for (size_t i = 0; i < 4; ++i) {
+    const auto d = EdgeHit(circle, i).line.front() - Middle(disk);
+    Check(std::abs(std::hypot(d.x, d.y) - disk.width / 2) < .01F, "Branch starts on the root circle");
+  }
+  const auto text = Render("@startmindmap\n* R\n**:预约图书可领取通知和借阅到期自动提醒\nSecond line;\n@endmindmap",
+                           options);
+  Check(Find(text, "topic:1").label.ends_with("\nSecond line") &&
+            text.ToSvg().find("Second line") != std::string::npos, "Keep explicit topic breaks");
+}
+
 void MindMaps() {
   const std::string source = "mindmap\r\n  root((图书馆))\r\n    a[读者]\r\n      借书\r\n    b(馆员)\r\n      借书";
   const auto layout = Render(source);
@@ -1966,6 +2000,43 @@ void GraphAppearance() {
   });
 }
 
+void AdaptiveOptions() {
+  WithMeasurer([](TextMeasurer* measurer) {
+    DiagramCache cache(4);
+    for (auto i : {1, 6, 8}) {
+      const auto doc = cache.Parse(preview::kSamples[i]);
+      const auto base = cache.Layout(doc, {}, measurer).Value();
+      DiagramLayoutOptions options{.layout_mode = DiagramLayoutMode::Adaptive};
+      const auto adaptive = cache.Layout(doc, options, measurer).Value();
+      Check(base != adaptive && base.ToSvg() != adaptive.ToSvg(), "Adaptive layout cache key");
+      options.appearance = DiagramAppearance::Layered;
+      const auto styled = cache.Layout(doc, options, measurer).Value();
+      Check(adaptive != styled && styled == cache.Layout(doc, options, measurer).Value(),
+            "Reuse matching adaptive appearance");
+      for (const auto& item : base.Elements()) {
+        const auto enhanced = Find(styled, item.id);
+        Check(item.kind == enhanced.kind && item.label == enhanced.label &&
+                  item.source_range == enhanced.source_range, "Stable identity across layouts");
+      }
+    }
+  });
+  const Application app([]() -> View {
+    const auto source = "gantt\nPlan :a, 2026-03-02, 1d\nBuild :after a, 3d";
+    return FlatTheme {
+      ProvideEnvironment(
+        DiagramStyle{.layout_mode = DiagramLayoutMode::Adaptive, .appearance = DiagramAppearance::Layered},
+        Column {
+          Diagram(source).Key("adaptive"),
+          Diagram(source).LayoutMode(DiagramLayoutMode::Classic).Key("classic"),
+        }
+      ),
+    };
+  }, {.show_debug_overlay = false});
+  UiTest ui(app, {.viewport = {900, 700}});
+  Check(ui.Find(UiSelector::Key("adaptive")).One().size.height > ui.Find(UiSelector::Key("classic")).One().size.height,
+        "Adaptive style inheritance and view override");
+}
+
 void Themes() {
   static const auto body = []() -> View {
     return ProvideEnvironment(
@@ -2118,6 +2189,8 @@ void Preview() {
   ui.Find(UiSelector::Text("Mind map")).Tap();
   ui.Pump();
   Check(ui.Find(UiSelector::Text("mindmap")).Exists(), "Switch to mind map");
+  Check(routing.One().in_viewport && colors.One().in_viewport && ui.Find(UiSelector::Text("Adaptive")).Exists(),
+        "Compact adaptive mind map preview");
   samples.Tap();
   ui.Pump();
   ui.Find(UiSelector::Text("Flowchart")).Tap();
@@ -2365,6 +2438,7 @@ int main() {
   run("PlantUML entities", PlantEntities);
   run("PlantUML mind maps", PlantMindMaps);
   run("Mind maps", MindMaps);
+  run("Adaptive mind map", AdaptiveMindMap);
   run("Architecture", Architecture);
   run("Architecture routing", ArchitectureRouting);
   run("PlantUML Gantt", PlantGantt);
@@ -2383,6 +2457,7 @@ int main() {
   run("Selection", SelectionFixture::Test);
   run("Themes", Themes);
   run("Graph appearance", GraphAppearance);
+  run("Adaptive options", AdaptiveOptions);
   run("Preview", Preview);
 #if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
   run("Encoders", Encoders);

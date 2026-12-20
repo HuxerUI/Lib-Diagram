@@ -20,7 +20,7 @@ Select a diagram to open the full-size SVG exported by Lib-Diagram. Examples use
     </td>
     <td align="center" width="50%">
       <strong>Mind map</strong><br>
-      <a href="docs/mindmap.svg"><img src="docs/mindmap.svg" alt="Library services grouped by topic"></a>
+      <a href="docs/mindmap.svg"><img src="docs/mindmap.svg" alt="Library alerts balanced against three service branches"></a>
     </td>
   </tr>
   <tr valign="top">
@@ -455,6 +455,12 @@ A [mind map](https://mermaid.js.org/syntax/mindmap.html) has one root. Indent ch
 parent. One tab advances to the next four-column stop. Plain labels may repeat. Explicit topic IDs must be
 unique. The renderer balances branch heights on the two sides of the root.
 
+**Adaptive** measures wrapped topics before comparing the source-order placement with one that
+assigns taller branches first. Explicit PlantUML sides stay fixed. Siblings retain their order on
+each side, and a moved branch keeps its original color. A wrapped topic keeps its full label and
+source range for selection. **Layered** emphasizes the root and main branches, respects explicit
+topic fills and keeps plain leaves unboxed.
+
 ```text
 mindmap
   root((Library))
@@ -624,10 +630,24 @@ and architecture diagrams support orthogonal routing.
   connects ports at their final positions and places captions beside clear segments where possible.
   Short vertical class chains with comparable widths align their boxes. When no clear route is found,
   the affected edge retains its original path.
-- `DiagramLayoutMode::Adaptive` fits Gantt and sequence diagrams to their content. Zooming or resizing the view
-  keeps the measured scene intact.
-- `DiagramAppearance::Layered` distinguishes terminals, decisions, ports, return edges, headings and traceability roles.
+- `DiagramLayoutMode::Adaptive` fits Gantt charts, sequence diagrams and mind maps to their content.
+  Zooming or resizing the view keeps the measured scene intact.
+- `DiagramAppearance::Layered` is available on all 13 diagram types. It distinguishes roles such as
+  terminals, decisions, main branches, participants and task states.
   Switching the preset alone keeps the same node positions and hit regions.
+
+Use the same mode for the native view and exports. For example, choose the enhanced layout for a
+parsed document and pass it to `LayoutDiagram` or to a view using `.LayoutMode(mode)`.
+
+```cpp
+auto mode = SupportsLayoutMode(document, DiagramLayoutMode::Adaptive)
+              ? DiagramLayoutMode::Adaptive
+              : DiagramLayoutMode::Orthogonal;
+auto layout = LayoutDiagram(document, {
+    .layout_mode = mode,
+    .appearance = DiagramAppearance::Layered,
+});
+```
 
 Share a `DiagramStyle` across a subtree with `ProvideEnvironment`. For an application-wide default,
 provide it around the root content. A view's `.Style(...)` replaces the inherited style. Individual

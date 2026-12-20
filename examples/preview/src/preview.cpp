@@ -562,6 +562,7 @@ DiagramLayoutMode EnhancedMode(const DiagramDocument& document) {
                         family == DiagramType::Architecture;
     const bool adaptive = mode == DiagramLayoutMode::Adaptive;
     const auto hint = family == DiagramType::Gantt ? "Show task dependencies and fit date labels"
+                      : family == DiagramType::MindMap ? "Balance branches and wrap long topics"
                       : family == DiagramType::Sequence ? "Fit message groups and separate activations"
                       : family == DiagramType::Architecture ? "Separate shared ports and avoid service labels"
                       : tracks ? "Separate branches, handoffs and returns"
