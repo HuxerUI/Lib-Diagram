@@ -36,7 +36,7 @@ Select a diagram to open the full-size SVG exported by Lib-Diagram. Examples use
   <tr valign="top">
     <td align="center">
       <strong>Architecture</strong><br>
-      <a href="docs/architecture.svg"><img src="docs/architecture.svg" alt="Library services and data stores"></a>
+      <a href="docs/architecture.svg"><img src="docs/architecture.svg" alt="Search and loan services sharing the catalog database"></a>
     </td>
     <td align="center">
       <strong>Requirements</strong><br>
@@ -464,6 +464,12 @@ An [architecture diagram](https://mermaid.js.org/syntax/architecture.html) assig
 to optional groups. Use `L`, `R`, `T` and `B` for the left, right, top and bottom ports of each endpoint.
 Edges accept `--`, `-->`, `<--` or `<-->`. Built-in shapes cover `cloud`, `database`, `disk`, `internet` and `server`.
 
+With **Optimize routes** (`DiagramLayoutMode::Orthogonal`), connections sharing a service port
+spread along its declared side. Clear connections stay straight where possible. Other paths try
+nearby rows and columns to avoid icons, service names and group headings, with a per-link fallback
+to the classic port route. Junctions retain a single connection point on each side. Layered styling
+distinguishes group headings from services and emphasizes the built-in icon colors.
+
 ```text
 architecture
   group lib(cloud)[Library]
@@ -594,8 +600,8 @@ const bool canRoute = SupportsLayoutMode(document, DiagramLayoutMode::Orthogonal
 const bool canStyle = SupportsAppearance(document, DiagramAppearance::Layered);
 ```
 
-Flowcharts and diagrams of components, classes, states, entities, requirements, use cases, swimlanes
-and activities support two independent options. Both default to `Classic`. Other diagram types keep their
+Flowcharts, component, class, state, ER, requirement, use case, swimlane, activity and architecture
+diagrams support two independent options. Both default to `Classic`. Other diagram types keep their
 existing layout and drawing rules.
 
 - `DiagramLayoutMode::Orthogonal` prefers horizontal and vertical segments. It separates return paths,

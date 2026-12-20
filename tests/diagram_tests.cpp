@@ -95,7 +95,7 @@ void GraphCapabilities() {
     const bool supported = type == DiagramType::Flowchart || type == DiagramType::Class ||
                            type == DiagramType::State || type == DiagramType::EntityRelationship ||
                            type == DiagramType::Requirement || type == DiagramType::UseCase ||
-                           type == DiagramType::Swimlane;
+                           type == DiagramType::Swimlane || type == DiagramType::Architecture;
     Check(SupportsLayoutMode(type, DiagramLayoutMode::Classic) &&
               SupportsAppearance(doc, DiagramAppearance::Classic), "Classic diagram capabilities");
     Check(SupportsLayoutMode(doc, DiagramLayoutMode::Orthogonal) == supported &&
@@ -479,8 +479,8 @@ note right of Page : Printed
   PlantError("package A {\npackage B {\nclass X\n}\n}", DiagramErrorCode::LimitExceeded, {.max_nesting = 1});
 }
 
-DiagramLayout CheckGraphPresets(std::string_view source) {
-  DiagramLayoutOptions options{.layout_mode = DiagramLayoutMode::Orthogonal};
+DiagramLayout CheckAppearance(std::string_view source, DiagramLayoutMode mode) {
+  DiagramLayoutOptions options{.layout_mode = mode};
   const auto routed = Render(source, options);
   options.appearance = DiagramAppearance::Layered;
   const auto layered = Render(source, options);
@@ -499,6 +499,11 @@ DiagramLayout CheckGraphPresets(std::string_view source) {
     ++i;
   }
   return layered;
+}
+
+DiagramLayout CheckGraphPresets(std::string_view source) {
+  CheckAppearance(source, DiagramLayoutMode::Classic);
+  return CheckAppearance(source, DiagramLayoutMode::Orthogonal);
 }
 
 void StateRouting() {
@@ -1071,6 +1076,52 @@ void MindMaps() {
   Render("mindmap\nOnly one");
 }
 
+void ArchitectureRouting() {
+  const auto source = preview::kSamples[7];
+  const auto graph = CheckGraphPresets(source);
+  for (int i = 0; i < 5; ++i) Check(EdgeHit(graph, i).line.size() == 2, "Keep clear architecture links straight");
+  const auto& link = EdgeHit(graph, 5).line;
+  Check(link.size() > 4 && link.front() != EdgeHit(graph, 3).line.front() &&
+            link.back() != EdgeHit(graph, 2).line.back(), "Separate both shared service ports");
+  Check(link[1].x > link.front().x && link[link.size() - 2].x < link.back().x,
+        "Respect the declared exit and entry sides");
+  const auto selected = graph.HitTest(link[3]);
+  Check(selected && selected->id == "edge:5", "Rounded architecture bend hit");
+  const auto sharp = Render(source, {.layout_mode = DiagramLayoutMode::Orthogonal,
+                                    .edge_corner_radius = 0, .edge_width = 3, .node_border_width = 2});
+  Check(EdgeHit(sharp, 5).line.size() == 4, "Sharp architecture route");
+  const auto busy = CheckGraphPresets(R"(architecture
+    service a(internet)[Requests]
+    service b(database)[Open reservations]
+    service c(server)[Long running job processor]
+    a:R --> L:b
+    a:R --> L:c
+    c:T --> B:a
+    b:R --> R:b)");
+  const auto& back = EdgeHit(busy, 2).line;
+  Check(back[1].y < back.front().y && back.back().y > Find(busy, "a").bounds.y + Find(busy, "a").bounds.height,
+        "Bottom port below the caption");
+  const auto& loop = EdgeHit(busy, 3).line;
+  Check(loop.front() != loop.back() && loop[1].x > loop.front().x && loop[loop.size() - 2].x > loop.back().x,
+        "Two distinct stubs on a service self link");
+  const auto bypass = CheckGraphPresets(R"(architecture
+    service middle(server)[Long service name]
+    service a(internet)[App]
+    service b(database)[Books]
+    middle:L <-- R:a
+    middle:R --> L:b
+    a:R --> L:b)");
+  const auto obstacle = Find(bypass, "middle").bounds;
+  const auto& line = EdgeHit(bypass, 2).line;
+  Check(line.size() > 4, "Route the bypass around the intervening service");
+  for (std::size_t i = 1; i < line.size(); ++i) {
+    const auto a = line[i - 1], b = line[i];
+    const Rect stroke{std::min(a.x, b.x) - .8F, std::min(a.y, b.y) - .8F,
+                      std::abs(a.x - b.x) + 1.6F, std::abs(a.y - b.y) + 1.6F};
+    Check(!stroke.Intersects(obstacle), "Bypass clears the service and its caption");
+  }
+}
+
 void Architecture() {
   const auto graph = Render(preview::kSamples[7]);
   Check(graph.Document().Type() == DiagramType::Architecture, "Architecture type");
@@ -1100,6 +1151,10 @@ void Architecture() {
             hit->source_range.begin == text.find("junction"), "Junction source");
   Check(Find(junction, "outer").bounds.Contains(Middle(Find(junction, "inner").bounds)), "Nested group");
   Check(junction.ToSvg() == Render(text).ToSvg(), "Stable architecture routing");
+  const auto routed = CheckGraphPresets(text);
+  const auto point = routed.HitTest(Middle(Find(routed, "hub").bounds));
+  Check(point && point->id == "hub" && Find(routed, "outer").bounds.Contains(Middle(Find(routed, "inner").bounds)),
+        "Routed junction in nested groups");
   Render("architecture\nservice a\nservice b\nservice c\na:R --> L:b\na:R --> L:c\nc:T --> B:a");
 }
 
@@ -1313,8 +1368,10 @@ void Swimlanes() {
   const auto a = Find(layout, "A"), d = Find(layout, "D"), h = Find(layout, "H");
   Check(reader.kind == DiagramElementKind::Group && reader.bounds.x < loan.bounds.x &&
             loan.bounds.x < catalog.bounds.x, "Declared lane order");
-  Check(Middle(a.bounds).x == Middle(h.bounds).x && Middle(d.bounds).x == Middle(loan.bounds).x,
-        "Tasks stay in their lane");
+  const auto centerError = std::max({std::abs(Middle(a.bounds).x - Middle(reader.bounds).x),
+                                     std::abs(Middle(h.bounds).x - Middle(reader.bounds).x),
+                                     std::abs(Middle(d.bounds).x - Middle(loan.bounds).x)});
+  Check(centerError < .001F, "Tasks stay centered in their lane");
   Check(a.bounds.y < d.bounds.y && d.bounds.y < h.bounds.y, "Process progression");
   const auto title = layout.HitTest(Middle(reader.bounds));
   Check(title && title->id == "reader" && !layout.HitTest({Middle(reader.bounds).x, a.bounds.y - 5}),
@@ -1915,6 +1972,11 @@ void Preview() {
   Check(routing.One().enabled && colors.One().enabled, "Use case layout and appearance options");
   samples.Tap();
   ui.Pump();
+  ui.Find(UiSelector::Text("Architecture")).Tap();
+  ui.Pump();
+  Check(routing.One().in_viewport && colors.One().in_viewport, "Architecture options in compact preview");
+  samples.Tap();
+  ui.Pump();
   ui.Find(UiSelector::Text("Mind map")).Tap();
   ui.Pump();
   Check(ui.Find(UiSelector::Text("mindmap")).Exists(), "Switch to mind map");
@@ -2158,6 +2220,7 @@ int main() {
   run("PlantUML mind maps", PlantMindMaps);
   run("Mind maps", MindMaps);
   run("Architecture", Architecture);
+  run("Architecture routing", ArchitectureRouting);
   run("PlantUML Gantt", PlantGantt);
   run("Gantt", Gantt);
   run("Requirements", Requirements);

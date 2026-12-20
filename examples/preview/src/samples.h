@@ -118,7 +118,8 @@ inline constexpr std::array<std::string_view, 11> kSamples = {
   desk:R --> L:loan
   catalog:R --> L:books
   loan:R --> L:records
-  loan:T --> B:catalog)",
+  loan:T --> B:catalog
+  loan:R --> L:books)",
     R"(gantt
   title Library launch
   dateFormat YYYY-MM-DD

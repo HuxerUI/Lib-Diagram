@@ -551,7 +551,11 @@ struct SourceRow {
   const bool canStyle = SupportsAppearance(layout.Document(), DiagramAppearance::Layered);
   if (canRoute || canStyle) {
     const auto family = layout.Document().Type();
-    const bool tracks = family == DiagramType::Swimlane || family == DiagramType::Activity;
+    const bool tracks = family == DiagramType::Swimlane || family == DiagramType::Activity ||
+                        family == DiagramType::Architecture;
+    const auto hint = family == DiagramType::Architecture ? "Separate shared ports and avoid service labels"
+                      : tracks ? "Separate branches, handoffs and returns"
+                               : "Route connections horizontally and vertically";
     heading = Column {
       std::move(heading),
       Row {
@@ -560,8 +564,7 @@ struct SourceRow {
             orthogonal = enabled;
             controller.ResetView();
           })
-          .With(Enabled{canRoute}, Tooltip(tracks ? "Separate branches, handoffs and returns"
-                                                : "Route connections horizontally and vertically"))
+          .With(Enabled{canRoute}, Tooltip(hint))
           .Key("orthogonal"),
         Switch("Layered", layered)
           .OnChanged([layered](bool enabled) { layered = enabled; })
