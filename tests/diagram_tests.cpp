@@ -615,6 +615,35 @@ void PlantComponents() {
   PlantError("node A {\npackage B {\n[X]\n}\n}", DiagramErrorCode::LimitExceeded, {.max_nesting = 1});
 }
 
+void PlantActivityBlocks() {
+  const auto activity = Render(preview::kPlantSamples[6].source);
+  Check(Find(activity, "partition:0").bounds.Contains(Middle(Find(activity, "activity:2").bounds)) &&
+            activity.ToSvg().find("Card and expiry") != std::string::npos, "Activity partition and note");
+  auto flow = Render("@startuml\npartition Intake {\nstart\nrepeat\nswitch (Status)\ncase (cancel)\n:Close;\n"
+                     "break\ncase (hold)\n:Wait;\ncase (retry)\n:Retry;\nendswitch\nrepeat while (Again?)\n"
+                     "}\n:Exit;\nstop\n@enduml");
+  const auto& graph = huxerui::diagram::detail::DocumentAccess::Get(flow.Document()).graph;
+  int cases = 0, exits = 0;
+  for (const auto& edge : graph.edges) {
+    if (graph.nodes[edge.src].label == "Status" && !edge.label.empty()) ++cases;
+    if (graph.nodes[edge.src].label == "Close") {
+      Check(graph.nodes[edge.dst].subgraph == 0 && edge.dst > 7, "Break skips the loop test");
+      ++exits;
+    }
+  }
+  Check(cases == 3 && exits == 1, "All switch cases have labelled exits");
+  Render("@startuml\nstart\nwhile (More?)\nif (Done?) then\nbreak\nendif\n:Read;\nendwhile\nstop\n@enduml");
+  Render("@startuml\n|Reader|\nstart\n:Scan;\nnote left\nFirst line\nSecond line\nend note\n|Desk|\n:Save;\nstop\n@enduml");
+  PlantError("start\nbreak");
+  PlantError("start\ncase (A)");
+  PlantError("switch (A)\nendswitch");
+  PlantError("partition A {\n:Read;");
+  PlantError("start\nnote right\nmissing end");
+  PlantError("partition A {\nswitch (X)\ncase (Y)\n:Y;\nendswitch\n}", DiagramErrorCode::LimitExceeded,
+             {.max_nesting = 1});
+  PlantError("start\nnote right: Hi\nstop", DiagramErrorCode::LimitExceeded, {.max_nodes = 2});
+}
+
 void PlantActivities() {
   const auto demo = Render(preview::kPlantSamples[6].source);
   const auto action = Find(demo, "activity:1");
@@ -1546,6 +1575,7 @@ int main() {
   run("Use cases", UseCases);
   run("PlantUML use cases", PlantUseCases);
   run("PlantUML components", PlantComponents);
+  run("PlantUML activity blocks", PlantActivityBlocks);
   run("PlantUML activities", PlantActivities);
   run("PlantUML entities", PlantEntities);
   run("PlantUML mind maps", PlantMindMaps);

@@ -195,7 +195,7 @@ theme, interaction and export APIs as Mermaid. No Java runtime, Graphviz install
 | [Use case](https://plantuml.com/en/use-case-diagram) | Named actors and use cases, aliases, shorthand endpoints, nested boundaries, side notes, associations, generalization, inclusion and extension |
 | [Entity relationship](https://plantuml.com/en/ie-diagram) | Entities, aliases, typed and mandatory fields, stereotypes, separators and crow's foot relationships |
 | [Mind map](https://plantuml.com/en/mindmap-diagram) | Repeated level markers, signed branches, side switches, topic colors and multiline labels |
-| [Activity](https://plantuml.com/en/activity-diagram-beta) | Actions, decisions, loops, parallel branches and swimlanes |
+| [Activity](https://plantuml.com/en/activity-diagram-beta) | Actions, decisions, switch cases, loops, break, parallel branches, partitions, notes and swimlanes |
 | [Component](https://plantuml.com/en/component-diagram) | Components, interfaces, databases, nested groups, associations, dependencies and side notes |
 
 ```text
@@ -268,7 +268,10 @@ left side
 
 Activity diagrams use `start`, `:action;` and `stop`. Use `if` / `elseif` / `else` / `endif` for decisions,
 `while` / `endwhile` or `repeat` / `repeat while` for loops, and `fork` / `fork again` / `end fork` for
-parallel branches. A `|lane|` line switches the responsible party. The document type is `DiagramType::Activity`.
+parallel branches. Use `switch (status)`, `case (value)` and `endswitch` for multiway decisions.
+A `break` exits the innermost loop. Attach `note right: text` or a multiline `note left` block to the preceding step.
+Group steps in nested `partition "Name" {` blocks or switch responsible parties with `|lane|`.
+Use one grouping mode per diagram. The document type is `DiagramType::Activity`.
 
 ```text
 @startuml

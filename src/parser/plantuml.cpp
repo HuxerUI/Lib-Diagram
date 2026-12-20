@@ -68,6 +68,8 @@ DiagramType Family(const std::vector<SourceLine>& lines) {
     }
     const bool action = line.text.starts_with(':') &&
                         (line.text.ends_with(';') || line.text.find(':', 1) == string_view::npos);
+    if (word == "partition" || word == "switch" || line.text.starts_with("switch("))
+      return DiagramType::Activity;
     if (line.text == "start" || line.text == "fork" || word == "repeat" || word == "while" || word == "if" ||
         line.text.starts_with('|') || action || (line.text.starts_with('#') && line.text.find(':') != string_view::npos))
       return DiagramType::Activity;

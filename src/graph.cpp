@@ -9,8 +9,7 @@ namespace {
 namespace dagre = engine::dagre;
 
 bool UsesLanes(const Model& model) {
-  return model.kind == DiagramType::Swimlane ||
-         (model.kind == DiagramType::Activity && !model.graph.subgraphs.empty());
+  return model.kind == DiagramType::Swimlane || model.graph.lanes;
 }
 
 bool Vertical(const Graph& graph, int scope) {
@@ -91,10 +90,19 @@ public:
       Size s = NodeSize(b, g, g.nodes[i]);
       nodes[i] = {0, 0, s.width, s.height};
     }
-    if (UsesLanes(model))
+    if (UsesLanes(model)) {
+      // Reserve the note columns for lane placement, then restore the actual node boundaries.
+      for (std::size_t i = 0; i < g.nodes.size(); ++i) {
+        if (g.nodes[i].notes.empty()) continue;
+        const auto size = Footprint(static_cast<int>(i), false);
+        nodes[i] = {0, 0, size.width, size.height};
+      }
       b.PlaceSwimlanes(g, nodes, routes);
-    else
+      for (std::size_t i = 0; i < g.nodes.size(); ++i)
+        if (!g.nodes[i].notes.empty()) nodes[i] = Centered(Center(nodes[i]), NodeSize(b, g, g.nodes[i]));
+    } else {
       Place(-1);
+    }
   }
 
   int End(const Edge& edge, bool start) const {
@@ -539,7 +547,8 @@ void Builder::DrawGraph(const Model& model) {
             style.width.value_or(1.2F));
     const auto heading = Measure(group.title, true);
     // Component links often enter through the center of the top border.
-    const float titleX = model.kind == DiagramType::Component ? r.x + em + heading.width / 2 : Center(r).x;
+    const bool inset = model.kind == DiagramType::Component || model.kind == DiagramType::Activity;
+    const float titleX = inset ? r.x + em + heading.width / 2 : Center(r).x;
     Text(group.title, {titleX, r.y + em * 0.75F + heading.height / 2}, style.text.value_or(palette.text), true);
     Element({DiagramElementKind::Group, group.id, group.title, r, group.range});
     if (model.kind != DiagramType::State) continue;

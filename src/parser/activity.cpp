@@ -10,7 +10,7 @@ struct Exit {
   std::string label;
 };
 
-enum class Block { If, While, Repeat, Fork };
+enum class Block { If, While, Repeat, Fork, Switch, Partition };
 
 struct Frame {
   Block kind;
@@ -54,15 +54,26 @@ public:
       graph_.current = line.range;
       const int number = line.number;
       Scanner sc{line.text};
+      if (!stack_.empty() && stack_.back().kind == Block::Switch && !stack_.back().alternative &&
+          FirstWord(line.text) != "case" && !line.text.starts_with("case("))
+        LineError(number, "Expected case after switch");
+      if (line.text == "}") {
+        const int group = Top(Block::Partition, number).entry;
+        scope_ = graph_.subgraphs[group].parent;
+        stack_.pop_back();
+        continue;
+      }
       if (sc.Eat("|")) {
+        if (!graph_.lanes && !graph_.subgraphs.empty()) LineError(number, "Cannot mix partitions and lanes");
+        graph_.lanes = true;
         if (!sc.Rest().ends_with('|')) LineError(number, "Unclosed activity lane");
         const auto title = UmlText(sc.Rest().substr(0, sc.Rest().size() - 1));
         if (title.empty()) LineError(number, "Missing activity lane name");
         const bool first = graph_.subgraphs.empty();
-        lane_ = AddSubgraph(graph_, "lane:" + title, title);
+        scope_ = AddSubgraph(graph_, "lane:" + title, title);
         // A start symbol before the first lane belongs to that lane.
         if (first)
-          for (auto& node : graph_.nodes) node.subgraph = lane_;
+          for (auto& node : graph_.nodes) node.subgraph = scope_;
         continue;
       }
       const auto color = UmlColor(sc, number);
@@ -85,7 +96,24 @@ public:
       if (color) LineError(number, "Expected an activity after color");
       const auto word = sc.Word();
       sc.SkipSpaces();
-      if (word == "start") {
+      if (word == "partition") {
+        if (graph_.lanes) LineError(number, "Cannot mix partitions and lanes");
+        const auto title = UmlText(UmlToken(sc, number));
+        const auto fill = UmlColor(sc, number);
+        if (!sc.Eat("{")) LineError(number, "Expected a partition block");
+        const std::string key = "partition:" + std::to_string(graph_.subgraphs.size());
+        scope_ = AddSubgraph(graph_, key, title, scope_);
+        if (fill) graph_.styles[key].fill = fill;
+        Open(Block::Partition, scope_);
+      } else if (word == "note") {
+        const auto side = sc.Word();
+        if (graph_.nodes.empty() || (side != "left" && side != "right"))
+          LineError(number, "Expected a left or right note after an activity");
+        UmlNote(lines, i, sc, side == "left", graph_.nodes.back());
+        ++notes_;
+        CheckLimit(graph_.nodes.size() + graph_.subgraphs.size() + notes_ > graph_.limits.max_nodes, line.range);
+        continue;
+      } else if (word == "start") {
         if (!graph_.nodes.empty()) LineError(number, "Unexpected activity start");
         Append(NodeShape::Initial, "start");
       } else if (word == "end" && (sc.Eat("fork") || sc.Eat("merge"))) {
@@ -93,6 +121,26 @@ public:
       } else if (word == "stop" || word == "end") {
         Append(NodeShape::Final, std::string(word));
         pending_.clear();
+      } else if (word == "switch") {
+        Open(Block::Switch, Append(NodeShape::Diamond, Condition(sc, number)));
+        pending_.clear();
+      } else if (word == "case") {
+        auto& frame = Top(Block::Switch, number);
+        SaveExits(frame);
+        frame.alternative = true;
+        pending_ = {{frame.entry, Condition(sc, number)}};
+      } else if (word == "endswitch") {
+        auto& frame = Top(Block::Switch, number);
+        SaveExits(frame);
+        Merge(frame);
+      } else if (word == "break") {
+        auto owner = stack_.rbegin();
+        while (owner != stack_.rend() && owner->kind != Block::Repeat && owner->kind != Block::While) {
+          if (owner->kind == Block::Fork) LineError(number, "Cannot break across a fork");
+          ++owner;
+        }
+        if (owner == stack_.rend() || pending_.empty()) LineError(number, "Expected a live loop branch");
+        SaveExits(*owner);
       } else if (word == "if" || word == "while") {
         const bool branch = word == "if";
         const auto id = Append(NodeShape::Diamond, Condition(sc, number));
@@ -120,24 +168,27 @@ public:
         auto& frame = Top(Block::If, number);
         if (!frame.alternative) frame.exits.push_back({frame.entry, {}});
         SaveExits(frame);
-        pending_ = std::move(frame.exits);
-        stack_.pop_back();
-        if (pending_.size() > 1) Append(NodeShape::Choice, "merge");
+        Merge(frame);
       } else if (word == "endwhile") {
-        const int id = Top(Block::While, number).entry;
-        Connect(id);
-        stack_.pop_back();
-        pending_ = {{id, BranchLabel(sc, number)}};
+        auto& frame = Top(Block::While, number);
+        Connect(frame.entry);
+        frame.exits.push_back({frame.entry, BranchLabel(sc, number)});
+        Merge(frame);
       } else if (word == "repeat") {
         if (sc.Eat("while")) {
-          const int entry = Top(Block::Repeat, number).entry;
-          stack_.pop_back();
-          const int test = Append(NodeShape::Diamond, Condition(sc, number));
+          auto& frame = Top(Block::Repeat, number);
+          auto condition = Condition(sc, number);
           if (!sc.Eat("is")) sc.Eat("equals");
-          pending_.front().label = BranchLabel(sc, number);
-          Connect(entry);
+          auto again = BranchLabel(sc, number);
           sc.Eat("not");
-          pending_ = {{test, BranchLabel(sc, number)}};
+          auto done = BranchLabel(sc, number);
+          if (!pending_.empty()) {
+            const int test = Append(NodeShape::Diamond, std::move(condition));
+            pending_.front().label = std::move(again);
+            Connect(frame.entry);
+            frame.exits.push_back({test, std::move(done)});
+          }
+          Merge(frame);
         } else {
           Open(Block::Repeat, Append(NodeShape::Choice, "repeat"));
         }
@@ -160,6 +211,7 @@ public:
     if (!stack_.empty())
       throw DiagramDiagnostic{DiagramErrorCode::InvalidSyntax, DiagramDiagnosticSeverity::Error,
                               stack_.back().range, "Unclosed activity block"};
+    CheckLimit(graph_.nodes.size() + graph_.subgraphs.size() + notes_ > graph_.limits.max_nodes, graph_.current);
     if (graph_.nodes.empty()) LineError(lines.front().number, "Missing activities");
   }
 
@@ -177,6 +229,12 @@ private:
   void SaveExits(Frame& frame) {
     for (auto& exit : pending_) frame.exits.push_back(std::move(exit));
     pending_.clear();
+  }
+
+  void Merge(Frame& frame) {
+    pending_ = std::move(frame.exits);
+    stack_.pop_back();
+    if (pending_.size() > 1) Append(NodeShape::Choice, "merge");
   }
 
   void Join(int number) {
@@ -201,7 +259,7 @@ private:
   }
 
   int Append(NodeShape shape, std::string label) {
-    const int id = AddNode(graph_, "activity:" + std::to_string(graph_.nodes.size()), lane_);
+    const int id = AddNode(graph_, "activity:" + std::to_string(graph_.nodes.size()), scope_);
     graph_.nodes[id].shape = shape;
     graph_.nodes[id].label = std::move(label);
     Connect(id);
@@ -210,7 +268,8 @@ private:
   }
 
   Graph& graph_;
-  int lane_ = -1;
+  int scope_ = -1;
+  size_t notes_ = 0;
   std::vector<Exit> pending_;
   std::vector<Frame> stack_;
 };

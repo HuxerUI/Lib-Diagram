@@ -105,6 +105,7 @@ struct NodeStyle {
 
 struct Graph {
   bool vertical = true, reversed = false;
+  bool lanes = false;
   std::vector<Node> nodes;
   std::vector<Edge> edges;
   std::vector<Subgraph> subgraphs;
