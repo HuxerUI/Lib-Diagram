@@ -115,6 +115,18 @@ void GraphCapabilities() {
               !SupportsAppearance(doc, DiagramAppearance::Layered), "Invalid document capabilities");
 }
 
+void ConnectorGeometry() {
+  using huxerui::diagram::detail::FinishConnector;
+  const std::vector<Point> path{{0, 0}, {12, 0}, {12, 0}, {40, 0}, {40, 35}};
+  const auto sharp = FinishConnector(path, {.edge_corner_radius = 0});
+  Check(sharp == std::vector<Point>{{0, 0}, {40, 0}, {40, 35}}, "Merge straight connector segments");
+  const auto curve = FinishConnector(path, {.edge_corner_radius = 1000}, 24.F);
+  Check(curve.size() > sharp.size() && curve.front() == path.front() && curve.back() == path.back() &&
+            curve[1].x >= 24 && curve[curve.size() - 2].y <= 11, "Limit rounding near endpoint markers");
+  const std::vector<Point> turn{{10, 0}, {10, 15}, {10, 0}};
+  Check(FinishConnector(turn, {.edge_corner_radius = 0}) == turn, "Preserve a reversed segment");
+}
+
 void OrthogonalFlow() {
   DiagramLayoutOptions options{.layout_mode = DiagramLayoutMode::Orthogonal, .edge_corner_radius = 0};
   for (std::string dir : {"LR", "RL", "TB", "BT"}) {
@@ -2032,6 +2044,7 @@ int main() {
   run("Languages", Languages);
   run("Flowcharts", Flowcharts);
   run("Graph capabilities", GraphCapabilities);
+  run("Connector geometry", ConnectorGeometry);
   run("Orthogonal flow", OrthogonalFlow);
   run("Routed labels", RoutedLabels);
   run("Sequences", Sequences);

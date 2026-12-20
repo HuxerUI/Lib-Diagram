@@ -929,7 +929,10 @@ void Builder::DrawGraph(const Model& model) {
         obstacles.push_back(Pad(box, em * .35F));
       }
     }
-    RouteGraph(*this, model, layout.nodes, layout.routes, std::move(obstacles));
+    // Lane placement owns its tracks. Only the final label and corner pass is shared.
+    if (!UsesLanes(model)) RouteGraph(*this, model, layout.nodes, layout.routes, obstacles);
+    for (std::size_t i = 0; i < graph.nodes.size(); ++i) obstacles.push_back(Pad(layout.nodes[i], 2));
+    FinishGraphRoutes(*this, model, layout.routes, obstacles);
   }
   for (std::size_t i = 0; i < graph.edges.size(); ++i) DrawEdge(*this, model, layout, i);
   for (std::size_t i = 0; i < graph.nodes.size(); ++i) {

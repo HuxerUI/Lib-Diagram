@@ -238,7 +238,7 @@ void PlaceLabels(Builder& b, const Model& model, std::span<GraphRoute> routes, s
 }  // namespace
 
 void RouteGraph(Builder& builder, const Model& model, std::span<const Rect> nodes,
-                std::span<GraphRoute> routes, std::vector<Rect> obstacles) {
+                std::span<GraphRoute> routes, std::vector<Rect>& obstacles) {
   const auto& graph = model.graph;
   const auto& options = builder.options;
   const auto count = static_cast<int>(graph.nodes.size());
@@ -313,12 +313,31 @@ void RouteGraph(Builder& builder, const Model& model, std::span<const Rect> node
     route.points = std::move(search.path);
   }
   obstacles.resize(fixed);
-  for (int i = 0; i < count; ++i) obstacles.push_back(Pad(nodes[i], 2));
+}
+
+std::vector<Point> FinishConnector(std::vector<Point> points, const DiagramLayoutOptions& options, float marker) {
+  // Coalesce straight runs before rounding. Preserve any change of direction, including reversals.
+  std::size_t count = 0;
+  for (const auto p : points) {
+    if (count && points[count - 1] == p) continue;
+    if (count >= 2) {
+      const auto a = points[count - 1] - points[count - 2], b = p - points[count - 1];
+      if ((a.x == 0 && b.x == 0 && a.y * b.y > 0) || (a.y == 0 && b.y == 0 && a.x * b.x > 0)) --count;
+    }
+    points[count++] = p;
+  }
+  points.resize(count);
+  if (marker == 0) marker = std::clamp(options.font_size * .68F, 6.F, 16.F) * 1.52F;
+  return Rounded(std::move(points), options.edge_corner_radius, marker);
+}
+
+void FinishGraphRoutes(Builder& builder, const Model& model, std::span<GraphRoute> routes,
+                       std::vector<Rect>& obstacles) {
   PlaceLabels(builder, model, routes, obstacles);
+  const float marker = model.kind == DiagramType::EntityRelationship ? builder.CardinalityLength() : 0;
   for (auto& route : routes) {
     if (!route.orthogonal) continue;
-    const float clearance = entity ? marker : std::clamp(builder.em * .68F, 6.F, 16.F) * 1.52F;
-    route.points = Rounded(std::move(route.points), options.edge_corner_radius, clearance);
+    route.points = FinishConnector(std::move(route.points), builder.options, marker);
   }
 }
 

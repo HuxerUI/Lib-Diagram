@@ -43,7 +43,11 @@ struct GraphRoute {
 
 class Builder;
 void RouteGraph(Builder& builder, const Model& model, std::span<const Rect> nodes,
-                std::span<GraphRoute> routes, std::vector<Rect> obstacles);
+                std::span<GraphRoute> routes, std::vector<Rect>& obstacles);
+void FinishGraphRoutes(Builder& builder, const Model& model, std::span<GraphRoute> routes,
+                       std::vector<Rect>& obstacles);
+std::vector<Point> FinishConnector(std::vector<Point> points, const DiagramLayoutOptions& options,
+                                   float marker = 0);
 
 struct HitRegion {
   std::vector<Point> line;
