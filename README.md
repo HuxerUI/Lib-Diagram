@@ -5,7 +5,7 @@ Embed a native `Diagram` view, inspect elements by their source
 ranges, or export a complete diagram as SVG, PNG or JPEG. Parsing and automatic layout run in C++ and require
 no WebView, JavaScript diagram engine or external rendering service.
 
-[Integration](#integration) · [Quick start](#quick-start) · [Supported diagrams](#supported-diagrams) · [Native view](#native-view) · [Layout and export](#layout-and-export)
+[Integration](#integration) · [Quick start](#quick-start) · [Input languages](#input-languages) · [Supported diagrams](#supported-diagrams) · [Native view](#native-view) · [Layout and export](#layout-and-export)
 
 ## Gallery
 
@@ -163,7 +163,7 @@ auto document = ParseDiagram(source);
 auto language = document.Language();
 auto family = document.Type();
 
-auto view = Diagram(source).ParseWith({.language = DiagramLanguage::Mermaid});
+auto view = Diagram(source).ParseWith({.language = DiagramLanguage::PlantUml});
 ```
 
 The document stores the original UTF-8 text. Diagnostics and selectable elements use byte ranges
@@ -181,6 +181,7 @@ theme, interaction and export APIs as Mermaid. No Java runtime, Graphviz install
 | [Sequence](https://plantuml.com/en/sequence-diagram) | Participants, actors, aliases, forward and reverse arrows, replies, self-messages, notes, activation, numbering and grouped messages |
 | [Class](https://plantuml.com/en/class-diagram) | Classes, interfaces, enums, abstract classes, aliases, member visibility, static and abstract members, packages, notes, inheritance, realization, aggregation, composition and multiplicity |
 | [State](https://plantuml.com/en/state-diagram) | Initial and final states, transitions, aliases, descriptions, composite states, choices, forks, joins and side notes |
+| [Use case](https://plantuml.com/en/use-case-diagram) | Named actors and use cases, aliases, shorthand endpoints, system boundaries, associations, generalization, inclusion and extension |
 
 ```text
 @startuml
@@ -206,6 +207,11 @@ apply underline and italic styling.
 Declare states with `state` or use `[*]` to mark a starting or ending transition.
 For example, `[*] --> Reading` starts in the Reading state. Each composite state has its own initial
 and final symbols. Keep both endpoints of a transition in the same scope.
+
+Use `:Reader: --> (Find books)` for a short use case. For larger diagrams, name actors with `actor`
+and cases with `usecase`. A single level of `rectangle` or `package` groups cases within a system.
+Use `Renew ..> Check : <<include>>` for a required step or `Reminder ..> Renew : <<extend>>`
+for an optional extension.
 
 Use one statement per line. Full-line apostrophe comments and standalone `/' ... '/` comment blocks
 are skipped. Titles and single-line `skinparam` settings generate warnings. Preprocessor commands
@@ -560,8 +566,9 @@ Run the [interactive preview](examples/preview) from the repository root. Replac
 huxerui run windows -e preview
 ```
 
-Choose Mermaid or PlantUML, select a [sample](examples/preview/src/samples.h) and edit its source. Use **Export** to save the current
-diagram. The preview grid stays out of exported files. On Web, a separate **Save** action opens the browser
+Choose Mermaid or PlantUML, select a [sample](examples/preview/src/samples.h) and edit its source.
+Switching languages loads the corresponding example when available, or the sequence example otherwise.
+Use **Export** to save the current diagram. The preview grid stays out of exported files. On Web, a separate **Save** action opens the browser
 picker after encoding.
 
 ### Running the test suite

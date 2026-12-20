@@ -32,8 +32,28 @@ void ReadLines(string_view source, Visitor visit) {
   if (comment.number) Reject(comment, DiagramErrorCode::InvalidSyntax, "Unclosed PlantUML comment");
 }
 
+// A display name or message can itself contain a diagram marker. Only the
+// unquoted endpoints and connector distinguish an otherwise ambiguous link.
+std::string LinkSyntax(string_view text) {
+  std::string result;
+  bool quoted = false;
+  for (size_t i = 0; i < text.size(); ++i) {
+    const char ch = text[i];
+    if (quoted && ch == '\\' && i + 1 < text.size()) {
+      ++i;
+    } else if (ch == '"') {
+      quoted = !quoted;
+      result += ch;
+    } else if (!quoted) {
+      if (ch == ':') break;
+      result += ch;
+    }
+  }
+  return result;
+}
+
 DiagramType Family(const std::vector<SourceLine>& lines) {
-  bool sequence = false, relation = false;
+  bool sequence = false, relation = false, actor = false;
   bool note = false;
   for (const auto& line : lines) {
     const auto word = FirstWord(line.text);
@@ -45,23 +65,27 @@ DiagramType Family(const std::vector<SourceLine>& lines) {
       note = line.text.find(':') == string_view::npos;
       continue;
     }
-    if (word == "state" || line.text.substr(0, line.text.find(':')).find("[*]") != string_view::npos)
-      return DiagramType::State;
     if (word == "class" || word == "interface" || word == "abstract" || word == "enum")
       return DiagramType::Class;
-    const auto statement = line.text.substr(0, line.text.find(':'));
+    if (word == "participant" || word == "autonumber") return DiagramType::Sequence;
+    if (word == "usecase" || word == "rectangle" || line.text.starts_with(':') || line.text.starts_with('('))
+      return DiagramType::UseCase;
+    const auto statement = LinkSyntax(line.text);
+    if (word == "state" || statement.find("[*]") != string_view::npos) return DiagramType::State;
+    if (statement.find('(') != string_view::npos && statement.find_first_of("-.") != string_view::npos)
+      return DiagramType::UseCase;
+    if (word == "actor") actor = true;
     // Only a standalone 'o' at the connector is an aggregation marker.
     if (statement.find(" o--") != string_view::npos || statement.find("--o ") != string_view::npos ||
         (statement.find(" -- ") != string_view::npos && statement.find('<') == string_view::npos &&
          statement.find('>') == string_view::npos)) relation = true;
     for (auto token : {"<|", "|>", "*--", "--*", "..>"})
       if (statement.find(token) != string_view::npos) relation = true;
-    if (word == "participant" || word == "actor" || word == "autonumber" ||
-        line.text.find("->") != string_view::npos || line.text.find("<-") != string_view::npos)
+    if (statement.find("->") != string_view::npos || statement.find("<-") != string_view::npos)
       sequence = true;
   }
-  if (relation) return DiagramType::Class;
-  return sequence ? DiagramType::Sequence : DiagramType::Unknown;
+  if (relation) return actor ? DiagramType::UseCase : DiagramType::Class;
+  return (actor || sequence) ? DiagramType::Sequence : DiagramType::Unknown;
 }
 
 }  // namespace
@@ -158,6 +182,8 @@ void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model) {
     ParseClass(lines, model);
   else if (model.kind == DiagramType::State)
     ParseState(lines, model);
+  else if (model.kind == DiagramType::UseCase)
+    ParseUseCase(lines, model);
   else
     Reject(lines.front(), DiagramErrorCode::UnsupportedDiagram, "Unsupported PlantUML diagram");
 }

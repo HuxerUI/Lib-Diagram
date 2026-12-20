@@ -468,6 +468,47 @@ void UseCases() {
   Check(Find(plain, "edge:0").label == "manages", "Association label");
 }
 
+void PlantUseCases() {
+  const auto demo = Render(preview::kPlantSamples[3].source);
+  Check(demo.Document().Type() == DiagramType::UseCase, "PlantUML use case detection");
+  const auto staff = Find(demo, "Staff"), renew = Find(demo, "Renew");
+  Check(staff.kind == DiagramElementKind::Actor && staff.label == "Librarian", "Actor alias");
+  Check(renew.kind == DiagramElementKind::UseCase && Find(demo, "Library").bounds.Contains(Middle(renew.bounds)),
+        "Use case boundary");
+  const auto hit = demo.HitTest(Middle(renew.bounds));
+  Check(hit && hit->id == renew.id && Find(demo, "edge:4").label == "«include»", "Use case hit and inclusion");
+  const auto range = Find(demo, "edge:4").source_range;
+  Check(demo.Document().Source().substr(range.begin, range.end - range.begin) == "Renew ..> Check : <<include>>",
+        "Use case link source");
+  const auto simple = Render("@startuml\n:读者: --> (找书)\n@enduml");
+  Check(Find(simple, "读者").kind == DiagramElementKind::Actor && Find(simple, "找书").label == "找书",
+        "Implicit shorthand declarations");
+  auto graph = Render(R"(@startuml
+R --> Open
+:Reader: as R
+actor Admin
+Admin --|> R
+package "App" {
+  (Open book) as (Open)
+  usecase "Bookmark" as Mark
+}
+Mark .> Open : <<extend>>
+@enduml)");
+  Check(Find(graph, "R").kind == DiagramElementKind::Actor && Find(graph, "Open").label == "Open book" &&
+            Find(graph, "edge:2").label == "«extend»", "Forward references and extension");
+  Check(ParsePlantUml("actor A\nA -> B : ping()").Type() == DiagramType::Sequence, "Actor as participant");
+  Check(Render("@startuml\nactor \"Client (web-v2)\" as A\nA -> B : [*]\n@enduml").Document().Type() ==
+            DiagramType::Sequence, "Quoted labels cannot select a diagram family");
+  PlantError("actor A\nusecase A");
+  PlantError(":A: --|> (Read)");
+  PlantError(":A: ..> (Read) : <<include>>");
+  PlantError("usecase Missing\nMissing -->");
+  PlantError("rectangle App {\nusecase X");
+  PlantError("rectangle A {\nrectangle B {\nusecase X\n}\n}");
+  PlantError("usecase A\nA --> B", DiagramErrorCode::LimitExceeded, {.max_nodes = 1});
+  PlantError(":User: --> (A)\n:User: --> (B)", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
+}
+
 void MindMaps() {
   const std::string source = "mindmap\r\n  root((图书馆))\r\n    a[读者]\r\n      借书\r\n    b(馆员)\r\n      借书";
   const auto layout = Render(source);
@@ -817,6 +858,27 @@ void CacheAndExport() {
   Check(threw, "Invalid scale");
 }
 
+void PlantViews() {
+  const auto root = []() -> View {
+    return FlatTheme {
+      Column {
+        Diagram("@startuml\n:Reader: --> (Search)\n@enduml")
+          .ErrorMode(DiagramErrorMode::Empty)
+          .Key("auto-uml"),
+        Diagram(":Reader: --> (Search)")
+          .ParseWith({.language = DiagramLanguage::PlantUml})
+          .ErrorMode(DiagramErrorMode::Empty)
+          .Key("body-uml"),
+      }
+    };
+  };
+  const Application app(root, {.show_debug_overlay = false});
+  UiTest ui(app, {.viewport = {640, 800}});
+  const auto automatic = ui.Find(UiSelector::Key("auto-uml")).One().size;
+  const auto body = ui.Find(UiSelector::Key("body-uml")).One().size;
+  Check(automatic.width > 0 && automatic.height > 0 && automatic == body, "View input language and detection");
+}
+
 void ViewInteractions() {
   static std::string selected;
   static const auto layout = Render("flowchart LR\nA[Open] --> B[Close]");
@@ -1089,6 +1151,23 @@ void Preview() {
   ui.Find(UiSelector::Text("State")).Tap();
   ui.Pump();
   Check(ui.Find(UiSelector::Text("state decision <<choice>>")).Exists(), "PlantUML state in wide preview");
+  samples.Tap();
+  ui.Pump();
+  ui.Find(UiSelector::Text("Use case")).Tap();
+  ui.Pump();
+  Check(ui.Find(UiSelector::Text("PlantUML source")).Exists(), "PlantUML source heading");
+  ui.Find(UiSelector::Key("source-3")).Tap();
+  ui.Pump();
+  Check(ui.Find(UiSelector::Key("locate")).One().enabled, "Locate an actor from PlantUML source");
+  ui.Find(UiSelector::Key("edit")).Tap();
+  ui.Pump();
+  auto plantEditor = ui.Find(UiSelector::Key("editor"));
+  plantEditor.ReplaceText("!include sample.puml");
+  Check(ui.Find(UiSelector::Key("diagnostic")).Exists(), "Preprocessor diagnostic");
+  plantEditor.ReplaceText(":User: --> (Read)");
+  Check(ui.Find(UiSelector::Key("diagram")).Exists(), "Explicit headerless PlantUML preview");
+  ui.Find(UiSelector::Key("edit")).Tap();
+  ui.Pump();
   languages.Tap();
   ui.Pump();
   ui.Find(UiSelector::Text("Mermaid")).Tap();
@@ -1247,6 +1326,7 @@ int main() {
   run("PlantUML states", PlantStates);
   run("Entities", Entities);
   run("Use cases", UseCases);
+  run("PlantUML use cases", PlantUseCases);
   run("Mind maps", MindMaps);
   run("Architecture", Architecture);
   run("Gantt", Gantt);
@@ -1254,6 +1334,7 @@ int main() {
   run("Swimlanes", Swimlanes);
   run("Diagnostics", Diagnostics);
   run("CacheAndExport", CacheAndExport);
+  run("PlantUML views", PlantViews);
   run("ViewInteractions", ViewInteractions);
   run("Navigation", Navigation);
   run("Selection", SelectionFixture::Test);

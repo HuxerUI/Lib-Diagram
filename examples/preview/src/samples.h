@@ -229,6 +229,24 @@ decision --> Rejected : Fail
 Approved --> [*]
 Rejected --> [*]
 @enduml)"},
+    PlantSample{5, R"(@startuml
+left to right direction
+actor Reader
+actor "Librarian" as Staff
+rectangle "Library" {
+  usecase "Find books" as Search
+  usecase "Renew loan" as Renew
+  usecase "Issue book" as Lend
+  usecase "Return book" as Return
+  usecase "Check account" as Check
+}
+Reader -- Search
+Reader -- Renew
+Staff -- Lend
+Staff -- Return
+Renew ..> Check : <<include>>
+Lend ..> Check : <<include>>
+@enduml)"},
 };
 
 } // namespace preview
