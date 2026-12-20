@@ -93,7 +93,7 @@ enum class DiagramElementKind {
   Node,
   /// A graph connector, state transition or relationship.
   Edge,
-  /// A subgraph, namespace, system boundary, service group, composite state or frame.
+  /// A subgraph, namespace, composite state, system boundary, service group, schedule section or frame.
   Group,
   /// A sequence participant or actor header.
   Participant,
@@ -116,7 +116,11 @@ enum class DiagramElementKind {
   /// A service icon and its label in an architecture diagram.
   Service,
   /// A connection point shared by multiple architecture links.
-  Junction
+  Junction,
+  /// A task interval on the Gantt time axis.
+  Task,
+  /// A single event on the Gantt time axis.
+  Milestone
 };
 
 /// @brief An object in the measured scene and its location in the original source.

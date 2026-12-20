@@ -174,6 +174,24 @@ struct Architecture {
   std::vector<Connection> links;
 };
 
+struct ScheduledTask {
+  std::string id, label;
+  int section = -1;
+  int start = 0, finish = 0;
+  bool done = false, active = false, critical = false, milestone = false;
+  DiagramSourceRange range;
+};
+
+struct Schedule {
+  struct Section {
+    std::string label;
+    DiagramSourceRange range;
+  };
+  std::string title, axis = "%Y-%m-%d";
+  std::vector<Section> sections;
+  std::vector<ScheduledTask> tasks;
+};
+
 struct Model {
   std::string source;
   DiagramType kind = DiagramType::Unknown;
@@ -181,10 +199,12 @@ struct Model {
   std::vector<Relation> relations;
   Sequence sequence;
   Architecture architecture;
+  Schedule schedule;
   std::vector<DiagramDiagnostic> diagnostics;
 
   bool Empty() const noexcept {
-    return graph.nodes.empty() && sequence.participantIds.empty() && architecture.services.empty();
+    return graph.nodes.empty() && sequence.participantIds.empty() && architecture.services.empty() &&
+           schedule.tasks.empty();
   }
 };
 

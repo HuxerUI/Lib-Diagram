@@ -1129,6 +1129,9 @@ void Parse(Model& d) {
     } else if (type == "architecture" || type == "architecture-beta") {
       d.kind = DiagramType::Architecture;
       ParseArchitecture(lines, d);
+    } else if (type == "gantt") {
+      d.kind = DiagramType::Gantt;
+      ParseGantt(lines, d);
     } else
       throw DiagramDiagnostic{DiagramErrorCode::UnsupportedDiagram, DiagramDiagnosticSeverity::Error,
                               lines.front().range, "Unsupported diagram type"};

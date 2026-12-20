@@ -30,7 +30,9 @@ enum class DiagramType {
   /// A hierarchy of topics derived from relative indentation.
   MindMap,
   /// Groups, services and junctions connected through directional ports.
-  Architecture
+  Architecture,
+  /// A project schedule with task dependencies and milestones.
+  Gantt
 };
 
 /// @brief Machine-readable reason for a parser or layout diagnostic.
@@ -92,10 +94,11 @@ struct DiagramDiagnostic {
 struct DiagramParseOptions {
   /// Maximum input size in bytes before comment removal or other processing.
   std::size_t max_input_bytes = 128 * 1024;
-  /// Maximum combined count of nodes, groups and notes, or number of sequence participants.
+  /// Maximum combined count of nodes, groups and notes, number of sequence participants,
+  /// or combined count of Gantt tasks and sections.
   std::size_t max_nodes = 256;
-  /// Maximum edge count after expanding grouped links. In sequence diagrams the limit
-  /// applies independently to message and note rows, frames and activations.
+  /// Maximum edge count after expanding grouped links, or number of task dependencies.
+  /// Sequence diagrams count messages and notes, frames and activations separately.
   std::size_t max_edges = 512;
   /// Maximum depth of nested groups, sequence blocks or branches below a mind map root.
   std::size_t max_nesting = 16;

@@ -100,6 +100,7 @@ Use the constructor that matches the data your application already owns.
 | Use case | `usecase`, `usecase-beta` | Actors, elliptical and rectangular cases, system boundaries, associations, inclusion, extension and generalization |
 | Mind map | `mindmap` | Indented topics, plain labels, rectangles, rounded boxes, circles and balanced branches |
 | Architecture | `architecture`, `architecture-beta` | Nested groups, services, junctions, directional ports and arrows |
+| Gantt | `gantt` | Sections, start and end dates, day and week durations, dependencies, task states and milestones |
 
 | Sequence diagram | Class diagram |
 | --- | --- |
@@ -207,6 +208,33 @@ architecture
 
 ![Library services and data stores](docs/architecture.svg)
 
+### Gantt charts
+
+A [Gantt chart](https://mermaid.js.org/syntax/gantt.html) schedules tasks in calendar days. Give the first
+independent task an explicit start date in `YYYY-MM-DD` format. A duration alone starts at the preceding
+task's end. Use `after` with one or more task IDs to start at the latest of their end dates. Tasks stay in
+source order on the chart. End dates are exclusive.
+
+```mermaid
+gantt
+  title Library launch
+  dateFormat YYYY-MM-DD
+  axisFormat %m/%d
+  section Build
+  Loan API :active, api, 2026-03-05, 1w
+  Reader UI :active, ui, 2026-03-07, 6d
+  section Release
+  Integration :crit, qa, after api ui, 4d
+  Go live :milestone, launch, after qa, 0d
+```
+
+Use `done`, `active`, `crit` and `milestone` to mark tasks. A milestone is centered on its interval. Set its
+duration to `0d` to place it exactly at the start. Supported axis formats are `%Y-%m-%d`, `%m/%d`, `%d/%m` and
+`%m-%d`. The chart omits the current-day marker and accepts `todayMarker off`. Hours, time zones, excluded
+days and custom calendars are outside the supported grammar.
+
+![Library release schedule](docs/gantt.svg)
+
 ### Syntax boundaries
 
 Lib-Diagram implements a subset of Mermaid. Basic `style`, `classDef` and class assignments support fill,
@@ -237,7 +265,8 @@ callback. Simple states and pseudostates use `DiagramElementKind::State`, while 
 ER headers use `Entity`. Selecting an `Attribute` row returns its own source range and an ID such as
 `ORDER.customer_id`. Transitions and relationships use `Edge`. Use case diagrams report `Actor`, `UseCase` and `Group`.
 Mind map topics use `Node`, and each branch points to the source range of its child.
-Architecture diagrams report `Service`, `Junction`, `Group` and `Edge`.
+Architecture diagrams report `Service`, `Junction`, `Group` and `Edge`. Gantt sections use `Group`. Both the
+task label and the bar or diamond return the same `Task` or `Milestone` with its declaration range.
 
 The [preview](examples/preview/src/preview.cpp) uses these offsets to highlight the source line.
 

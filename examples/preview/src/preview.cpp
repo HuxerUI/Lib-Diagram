@@ -216,6 +216,7 @@ Task<std::shared_ptr<Prepared>> Prepare(DiagramLayout layout, std::size_t format
     Sample{icons::usecase, "Use case"},
     Sample{icons::mindmap, "Mind map"},
     Sample{icons::architecture, "Architecture"},
+    Sample{icons::gantt, "Gantt"},
   };
   static_assert(samples.size() == kSamples.size());
   auto picker = Select(samples, sample, [c](const Sample& item) {

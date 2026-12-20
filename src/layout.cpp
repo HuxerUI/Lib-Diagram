@@ -84,6 +84,8 @@ Result<DiagramLayout, DiagramDiagnostic> LayoutDiagram(const DiagramDocument& do
       builder.DrawMindMap(model.graph);
     else if (document.Type() == DiagramType::Architecture)
       builder.DrawArchitecture(model.architecture);
+    else if (document.Type() == DiagramType::Gantt)
+      builder.DrawGantt(model.schedule);
     else
       builder.DrawGraph(model);
     builder.Finish();

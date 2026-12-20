@@ -373,6 +373,39 @@ void Architecture() {
   Render("architecture\nservice a\nservice b\nservice c\na:R --> L:b\na:R --> L:c\nc:T --> B:a");
 }
 
+void Gantt() {
+  const auto source = preview::kSamples[8];
+  const auto chart = Render(source);
+  Check(chart.Document().Type() == DiagramType::Gantt, "Gantt type");
+  const auto api = Find(chart, "api"), ui = Find(chart, "ui"), qa = Find(chart, "qa");
+  const auto live = Find(chart, "live");
+  const auto right = [](Rect r) { return r.x + r.width; };
+  const auto close = [](float a, float b) { return std::abs(a - b) < .01F; };
+  Check(qa.kind == DiagramElementKind::Task && live.kind == DiagramElementKind::Milestone,
+        "Schedule element kinds");
+  Check(right(api.bounds) < right(ui.bounds) && close(qa.bounds.x, right(ui.bounds)),
+        "Later prerequisite sets the start");
+  Check(close(right(qa.bounds), Middle(live.bounds).x), "Milestone follows acceptance");
+  auto hit = chart.HitTest(Middle(live.bounds));
+  Check(hit && hit->id == "live" && hit->source_range.begin == source.find("Go live"), "Milestone source");
+  const auto svg = chart.ToSvg();
+  for (const auto label : {"Library launch", "03/02", "03/17", "Release", "Critical"})
+    Check(svg.find(label) != std::string::npos, label);
+  auto leap = Render("gantt\nReview :b, after a, 1d\n准备 :a, 2024-02-28, 2024-03-01\nTest :1w");
+  auto a = Find(leap, "a"), b = Find(leap, "b");
+  Check(close(a.bounds.width, 2 * b.bounds.width) && close(right(a.bounds), b.bounds.x),
+        "Leap day and forward reference");
+  Check(close(Find(leap, "task3").bounds.width, 7 * b.bounds.width), "Week and implicit predecessor");
+  auto day = Render("gantt\nCutover :milestone, 2025-01-01, 0d");
+  Check(day.ToSvg().find("2025-01-01") != std::string::npos, "Single milestone axis");
+  auto span = Render("gantt\nHistory :0001-01-01, 9999-12-31");
+  Check(span.MeasuredSize().width < 2000 && span.ToSvg().size() < 16000, "Bounded date axis");
+  auto narrow = Render("gantt\nA :2024-02-01, 1d\nB :2024-02-02, 4w");
+  const auto row = Find(narrow, "task1");
+  auto name = narrow.HitTest({DiagramLayoutOptions{}.padding.left + 10, Middle(row.bounds).y});
+  Check(name && name->id == row.id, "Task name hit");
+}
+
 void Diagnostics() {
   auto fails = [](std::string_view input, DiagramErrorCode code, DiagramParseOptions opts = {}) {
     const auto doc = ParseMermaid(input, opts);
@@ -382,6 +415,22 @@ void Diagnostics() {
     return doc.Diagnostics().back().range;
   };
   fails("", DiagramErrorCode::EmptyDiagram);
+  fails("gantt\nTask :2026-02-29, 2d", DiagramErrorCode::InvalidSyntax);
+  fails("gantt\nTask :2024-02-10, 2024-02-01", DiagramErrorCode::InvalidSyntax);
+  fails("gantt\nTask :2024-01-01, 0d", DiagramErrorCode::InvalidSyntax);
+  fails("gantt\nTask :9999-12-31, 1d", DiagramErrorCode::InvalidSyntax);
+  fails("gantt\nTask :2024-01-01, 300000000w", DiagramErrorCode::InvalidSyntax);
+  fails("gantt\nA :a, after b, 1d\nB :b, after a, 2d", DiagramErrorCode::InvalidSyntax);
+  fails("gantt\nA :a, 2025-01-01, 1d\nB :a, after a, 1d", DiagramErrorCode::InvalidSyntax);
+  fails("gantt\nexcludes weekends\nA :2025-01-01, 2d", DiagramErrorCode::InvalidSyntax);
+  fails("gantt\ndateFormat DD-MM-YYYY", DiagramErrorCode::InvalidSyntax);
+  fails("gantt\nA :2025-01-01, 2h", DiagramErrorCode::InvalidSyntax);
+  fails("gantt\nsection A\nTask :2025-01-01, 1d", DiagramErrorCode::LimitExceeded, {.max_nodes = 1});
+  fails("gantt\nA :2025-01-01, 1d\nB :1w\nC :1d", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
+  const std::string missing = "gantt\nsection 测试\n  验收 :after absent, 1d\nEnd :1d";
+  const auto dependency = fails(missing, DiagramErrorCode::InvalidSyntax);
+  Check(missing.substr(dependency.begin, dependency.end - dependency.begin) == "验收 :after absent, 1d",
+        "Unknown dependency source range");
   fails("architecture\nservice x in absent", DiagramErrorCode::InvalidSyntax);
   fails("architecture\nservice x\nx:Q --> R:x", DiagramErrorCode::InvalidSyntax);
   fails("architecture\nservice x\nx:R --> L:missing", DiagramErrorCode::InvalidSyntax);
@@ -732,6 +781,7 @@ int main() {
   run("Use cases", UseCases);
   run("Mind maps", MindMaps);
   run("Architecture", Architecture);
+  run("Gantt", Gantt);
   run("Diagnostics", Diagnostics);
   run("CacheAndExport", CacheAndExport);
   run("ViewInteractions", ViewInteractions);

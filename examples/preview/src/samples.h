@@ -5,7 +5,7 @@
 
 namespace preview {
 
-inline constexpr std::array<std::string_view, 8> kSamples = {
+inline constexpr std::array<std::string_view, 9> kSamples = {
     R"(flowchart TD
   A([New order]) --> B{In stock?}
   B -->|Yes| C[Pack items]
@@ -109,6 +109,20 @@ inline constexpr std::array<std::string_view, 8> kSamples = {
   catalog:R --> L:books
   loan:R --> L:records
   loan:T --> B:catalog)",
+    R"(gantt
+  title Library launch
+  dateFormat YYYY-MM-DD
+  axisFormat %m/%d
+  todayMarker off
+  section Design
+  Loan rules :done, rules, 2026-03-02, 3d
+  Prototype :done, ux, 2026-03-02, 5d
+  section Build
+  Loan API :active, api, after rules, 7d
+  Reader UI :active, ui, after ux, 6d
+  section Release
+  Integration :crit, qa, after api ui, 4d
+  Go live :milestone, live, after qa, 0d)",
 };
 
 } // namespace preview

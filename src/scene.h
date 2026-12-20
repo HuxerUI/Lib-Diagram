@@ -98,6 +98,7 @@ public:
   void DrawActor(Point head);
   void DrawMindMap(const Graph& graph);
   void DrawArchitecture(const Architecture& diagram);
+  void DrawGantt(const Schedule& schedule);
   void DrawSequence(const Sequence& seq);
 
   Scene& scene;
