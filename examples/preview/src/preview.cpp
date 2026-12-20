@@ -218,6 +218,7 @@ Task<std::shared_ptr<Prepared>> Prepare(DiagramLayout layout, std::size_t format
     Sample{icons::architecture, "Architecture"},
     Sample{icons::gantt, "Gantt"},
     Sample{icons::requirement, "Requirement"},
+    Sample{icons::swimlane, "Swimlane"},
   };
   static_assert(samples.size() == kSamples.size());
   auto picker = Select(samples, sample, [c](const Sample& item) {
@@ -658,12 +659,22 @@ struct SourceRow {
     }
   }
 
-  return Column {
-    Toolbar(dark, sample, load, layout),
-    Rule(c.outline),
-    Column {std::move(content).With(Grow())}
-      .With(Grow(), Padding(wide ? 22.F : 12.F), CrossAlign(CrossAxisAlignment::Stretch)),
-  }.With(Background(c.background), CrossAlign(CrossAxisAlignment::Stretch));
+  auto picker = UseEnvironment<SelectStyle>();
+  picker.background = picker.popup_background = c.surface;
+  picker.foreground = c.on_surface;
+  picker.indicator = c.on_surface_variant;
+  picker.border = Border{c.outline};
+  picker.active_item_background = picker.selected_item_background = c.primary_container;
+  picker.maximum_popup_height = 520.F;
+  return ProvideEnvironment(
+    picker,
+    Column {
+      Toolbar(dark, sample, load, layout),
+      Rule(c.outline),
+      Column {std::move(content).With(Grow())}
+        .With(Grow(), Padding(wide ? 22.F : 12.F), CrossAlign(CrossAxisAlignment::Stretch)),
+    }.With(Background(c.background), CrossAlign(CrossAxisAlignment::Stretch))
+  );
 }
 
 } // namespace

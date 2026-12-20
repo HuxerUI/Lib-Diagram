@@ -31,6 +31,11 @@ struct Label {
   TextStyle style;
 };
 
+struct GraphRoute {
+  std::vector<Point> points;
+  Point label;
+};
+
 struct HitRegion {
   std::vector<Point> line;
   Rect label;
@@ -112,7 +117,9 @@ public:
   void DrawEntity(const Node& entity, Rect bounds, const NodeStyle& style);
   void Cardinality(Point tip, Point inside, EdgeEnd end);
   void DrawGraph(const Model& model);
+  void PlaceSwimlanes(const Graph& graph, std::span<Rect> nodes, std::span<GraphRoute> routes);
   Color SeriesColor(std::size_t index) const;
+  Color LaneColor(std::size_t index) const;
   void DrawActor(Point head);
   void DrawMindMap(const Graph& graph);
   void DrawArchitecture(const Architecture& diagram);

@@ -69,23 +69,21 @@ Size NodeSize(Builder& b, const Graph& graph, const Node& n) {
   return s;
 }
 
-struct Route {
-  std::vector<Point> points;
-  Point label;
-};
-
 // Each group is solved in its own coordinates, then placed as a rectangular node
 // in the surrounding graph. An edge is routed at its nearest common scope.
 class Placement {
 public:
-  Placement(Builder& builder, const Graph& graph)
-      : b(builder), g(graph), nodes(graph.nodes.size() + graph.subgraphs.size()), routes(graph.edges.size()) {
+  Placement(Builder& builder, const Model& model)
+      : b(builder), g(model.graph), nodes(g.nodes.size() + g.subgraphs.size()), routes(g.edges.size()) {
     noteBoxes.resize(g.nodes.size());
     for (std::size_t i = 0; i < g.nodes.size(); ++i) {
       Size s = NodeSize(b, g, g.nodes[i]);
       nodes[i] = {0, 0, s.width, s.height};
     }
-    Place(-1);
+    if (model.kind == DiagramType::Swimlane)
+      b.PlaceSwimlanes(g, nodes, routes);
+    else
+      Place(-1);
   }
 
   int End(const Edge& edge, bool start) const {
@@ -96,7 +94,7 @@ public:
   Builder& b;
   const Graph& g;
   std::vector<Rect> nodes;
-  std::vector<Route> routes;
+  std::vector<GraphRoute> routes;
   std::vector<std::vector<Rect>> noteBoxes;
 
 private:
@@ -357,6 +355,11 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
     return;
   }
   auto style = graph.Style(node.id);
+  if (model.kind == DiagramType::Swimlane) {
+    const auto accent = b.LaneColor(node.subgraph);
+    if (!style.stroke) style.stroke = accent;
+    if (!style.fill) style.fill = MixColor(b.palette.node_fill, accent, .08F);
+  }
   if (model.kind == DiagramType::UseCase && node.shape != NodeShape::Actor) {
     const auto id = static_cast<int>(&node - graph.nodes.data());
     size_t color = 3;
@@ -488,10 +491,10 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
 
 void Builder::DrawGraph(const Model& model) {
   const auto& graph = model.graph;
-  Placement layout(*this, graph);
+  Placement layout(*this, model);
   for (std::size_t i = 0; i < graph.subgraphs.size(); ++i) {
     const auto& group = graph.subgraphs[i];
-    if (group.region) continue;
+    if (group.region || model.kind == DiagramType::Swimlane) continue;
     auto r = layout.nodes[graph.nodes.size() + i];
     auto style = graph.Style(group.id);
     RectBox(r, style.fill.value_or(palette.group_fill), style.stroke.value_or(palette.group_border), em * 0.6F,

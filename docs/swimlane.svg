@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="672.06891" height="387.56003" viewBox="0 0 672.06891 387.56003" stroke-linejoin="round" stroke-linecap="round">
+<rect width="100%" height="100%" fill="rgb(255,255,255)"/>
+<rect x="16.5" y="16.5" width="208.82034" height="354.56003" rx="8.8000002" fill="rgb(247,248,252)" stroke="rgb(161,178,223)" stroke-width="1"/>
+<rect x="16.5" y="16.5" width="208.82034" height="43.200001" rx="8.8000002" fill="rgb(222,228,244)" stroke="rgb(161,178,223)" stroke-width="1"/>
+<text xml:space="preserve" x="95.683609" y="44.724998" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(39,65,128)">Reader</text>
+<rect x="234.12036" y="16.5" width="214.70631" height="354.56003" rx="8.8000002" fill="rgb(250,249,253)" stroke="rgb(201,187,235)" stroke-width="1"/>
+<rect x="234.12036" y="16.5" width="214.70631" height="43.200001" rx="8.8000002" fill="rgb(236,231,248)" stroke="rgb(201,187,235)" stroke-width="1"/>
+<text xml:space="preserve" x="305.11804" y="44.724998" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(84,76,142)">Loan desk</text>
+<rect x="457.62668" y="16.5" width="197.94221" height="354.56003" rx="8.8000002" fill="rgb(246,251,250)" stroke="rgb(154,208,203)" stroke-width="1"/>
+<rect x="457.62668" y="16.5" width="197.94221" height="43.200001" rx="8.8000002" fill="rgb(220,239,237)" stroke="rgb(154,208,203)" stroke-width="1"/>
+<text xml:space="preserve" x="528.69934" y="44.724998" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(31,100,105)">Catalog</text>
+<path d="M204.42813 98.900002L285.1235 98.900002" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<path d="M285.1235 98.900002L274.2435 93.677605L274.2435 104.1224Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
+<path d="M397.82352 98.900002L489.00949 98.900002" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<path d="M489.00949 98.900002L478.12949 93.677605L478.12949 104.1224Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
+<path d="M556.59778 120.5L556.59778 148.5L341.47351 148.5L341.47351 176.5" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<path d="M341.47351 176.5L346.69592 165.62L336.2511 165.62Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
+<path d="M270.75861 215.38L187.45938 215.38" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<path d="M187.45938 215.38L198.33939 220.6024L198.33939 210.15761Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
+<rect x="214.81213" y="201.58" width="28.59375" height="27.6" rx="4" fill="rgb(255,255,255)"/>
+<text xml:space="preserve" x="217.81213" y="222.005" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Yes</text>
+<path d="M412.18842 215.38L484.73215 215.38" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<path d="M484.73215 215.38L473.85214 210.15761L473.85214 220.6024Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
+<rect x="434.78839" y="201.58" width="27.34375" height="27.6" rx="4" fill="rgb(255,255,255)"/>
+<text xml:space="preserve" x="437.78839" y="222.005" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">No</text>
+<path d="M556.59778 236.98001L556.59778 282.26001L341.47351 282.26001L341.47351 310.26001" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<path d="M341.47351 310.26001L346.69592 299.38L336.2511 299.38Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
+<path d="M264.51804 331.86002L197.93204 331.86002" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<path d="M197.93204 331.86002L208.81204 337.08243L208.81204 326.6376Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
+<rect x="37.392204" y="77.300003" width="167.03593" height="43.200001" rx="21.6" fill="rgb(223,231,249)" stroke="rgb(51,87,185)" stroke-width="1.5"/>
+<text xml:space="preserve" x="62.992203" y="105.52499" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Request renewal</text>
+<rect x="54.360954" y="193.78" width="133.09843" height="43.200001" rx="21.6" fill="rgb(223,231,249)" stroke="rgb(51,87,185)" stroke-width="1.5"/>
+<text xml:space="preserve" x="79.960953" y="222.005" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Hold notice</text>
+<rect x="43.888298" y="310.26001" width="154.04375" height="43.200001" rx="21.6" fill="rgb(223,231,249)" stroke="rgb(51,87,185)" stroke-width="1.5"/>
+<text xml:space="preserve" x="69.488297" y="338.48502" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">View new date</text>
+<rect x="285.1235" y="77.300003" width="112.7" height="43.200001" rx="0" fill="rgb(230,233,252)" stroke="rgb(138,107,212)" stroke-width="1.5"/>
+<text xml:space="preserve" x="302.72351" y="105.52499" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Check loan</text>
+<path d="M341.47351 176.5L412.18842 215.38L341.47351 254.26001L270.75861 215.38Z" fill="rgb(230,233,252)" stroke="rgb(138,107,212)" stroke-width="1.5"/>
+<text xml:space="preserve" x="309.27429" y="222.005" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">On hold?</text>
+<rect x="264.51804" y="310.26001" width="153.91093" height="43.200001" rx="0" fill="rgb(230,233,252)" stroke="rgb(138,107,212)" stroke-width="1.5"/>
+<text xml:space="preserve" x="282.11804" y="338.48502" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Update due date</text>
+<rect x="489.00949" y="77.300003" width="135.17656" height="43.200001" rx="0" fill="rgb(222,237,246)" stroke="rgb(36,154,142)" stroke-width="1.5"/>
+<text xml:space="preserve" x="506.6095" y="105.52499" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Look up holds</text>
+<rect x="484.73215" y="193.78" width="143.73125" height="43.200001" rx="0" fill="rgb(222,237,246)" stroke="rgb(36,154,142)" stroke-width="1.5"/>
+<text xml:space="preserve" x="502.33215" y="222.005" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Record renewal</text>
+</svg>

@@ -34,7 +34,9 @@ enum class DiagramType {
   /// A project schedule with task dependencies and milestones.
   Gantt,
   /// A set of requirements, external elements and traceability relationships.
-  Requirement
+  Requirement,
+  /// A process organized by responsible party in rows or columns.
+  Swimlane
 };
 
 /// @brief Machine-readable reason for a parser or layout diagnostic.

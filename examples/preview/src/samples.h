@@ -5,7 +5,7 @@
 
 namespace preview {
 
-inline constexpr std::array<std::string_view, 10> kSamples = {
+inline constexpr std::array<std::string_view, 11> kSamples = {
     R"(flowchart TD
   A([New order]) --> B{In stock?}
   B -->|Yes| C[Pack items]
@@ -158,6 +158,28 @@ inline constexpr std::array<std::string_view, 10> kSamples = {
   RenewalTests - verifies -> Holds
   RenewalTests - verifies -> DueDate
   Calendar - satisfies -> DueDate)",
+    R"(swimlane TB
+  subgraph reader [Reader]
+    A([Request renewal])
+    E([Hold notice])
+    H([View new date])
+  end
+  subgraph loan [Loan desk]
+    B[Check loan]
+    D{On hold?}
+    G[Update due date]
+  end
+  subgraph catalog [Catalog]
+    C[Look up holds]
+    F[Record renewal]
+  end
+  A --> B
+  B --> C
+  C --> D
+  D -->|Yes| E
+  D -->|No| F
+  F --> G
+  G --> H)",
 };
 
 } // namespace preview

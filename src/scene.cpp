@@ -253,11 +253,13 @@ void Scene::Paint(PaintContext& paint, Point origin, std::optional<Color> backdr
   if (auto c = backdrop ? backdrop : background) paint.DrawRect({0, 0, size.width, size.height}, *c);
   std::size_t owner = 0;
   bool outlined = false;
+  float radius = 3.F;
   for (std::size_t i = 0; i < commands.size(); ++i) {
     const auto& command = commands[i];
     while (owner < highlight.elements.size() && hits[owner].command_end <= i) {
       ++owner;
       outlined = false;
+      radius = 3.F;
     }
     const auto state = owner < highlight.elements.size() ? highlight.elements[owner] : Emphasis::Normal;
     const bool selected = state == Emphasis::Selected;
@@ -267,12 +269,10 @@ void Scene::Paint(PaintContext& paint, Point origin, std::optional<Color> backdr
       return c;
     };
     if (const auto* box = std::get_if<Box>(&command)) {
-      const bool border = selected && box->bounds == elements[owner].bounds;
+      if (selected && box->bounds == elements[owner].bounds) radius = box->radius;
       paint.DrawRect(box->bounds, tint(box->fill), CornerRadii{box->radius});
-      if (box->width > 0 || border)
-        paint.DrawBorder(box->bounds, border ? highlight.accent : tint(box->stroke),
-                         StrokeStyle{.width = box->width + (border ? 2.5F : 0.F)}, CornerRadii{box->radius});
-      outlined |= border;
+      if (box->width > 0)
+        paint.DrawBorder(box->bounds, tint(box->stroke), StrokeStyle{.width = box->width}, CornerRadii{box->radius});
     } else if (const auto* label = std::get_if<Label>(&command)) {
       auto style = label->style;
       style.foreground = link ? highlight.accent : tint(style.foreground);
@@ -288,15 +288,21 @@ void Scene::Paint(PaintContext& paint, Point origin, std::optional<Color> backdr
       }
       StrokeStyle stroke{.width = line.width, .cap = StrokeCap::Round, .join = StrokeJoin::Round};
       if (line.dashed) stroke.dash_pattern = {5, 5};
-      // Preserve the original contour of diamonds, ellipses and other filled node shapes.
-      const bool border = selected && line.fill && Bounds(line.points) == elements[owner].bounds;
-      outlined |= border;
+      bool border = false;
+      if (selected && !link && line.fill) {
+        // Translating the vertices and recomputing the extent can round differently
+        // from translating the original box. Compare in subpixel units.
+        const Rect r = Bounds(line.points), target = elements[owner].bounds;
+        border = std::abs(r.x - target.x) < .25F && std::abs(r.y - target.y) < .25F &&
+                 std::abs(r.width - target.width) < .25F && std::abs(r.height - target.height) < .25F;
+        outlined |= border;
+      }
       if (link || border) stroke.width += selected ? 2.5F : 1.F;
       if (stroke.width > 0)
         paint.StrokePath(std::move(path), link || border ? highlight.accent : tint(line.stroke), stroke);
     }
     if (selected && !link && !outlined && i + 1 == hits[owner].command_end)
-      paint.DrawBorder(elements[owner].bounds, highlight.accent, StrokeStyle{.width = 2.5F}, CornerRadii{3.F});
+      paint.DrawBorder(elements[owner].bounds, highlight.accent, StrokeStyle{.width = 3.F}, CornerRadii{radius});
   }
   paint.PopTransform();
 }

@@ -2,6 +2,7 @@
 #include <huxerui/huxerui.h>
 #include <huxerui/testing/ui_test.h>
 
+#include "../src/scene.h"
 #include "preview.h"
 #include "samples.h"
 
@@ -455,6 +456,70 @@ void Requirements() {
   }
 }
 
+void Swimlanes() {
+  const auto source = preview::kSamples[10];
+  const auto layout = Render(source);
+  Check(layout.Document().Type() == DiagramType::Swimlane && layout.Elements().size() == 18, "Lane elements");
+  const auto reader = Find(layout, "reader"), loan = Find(layout, "loan"), catalog = Find(layout, "catalog");
+  const auto a = Find(layout, "A"), d = Find(layout, "D"), h = Find(layout, "H");
+  Check(reader.kind == DiagramElementKind::Group && reader.bounds.x < loan.bounds.x &&
+            loan.bounds.x < catalog.bounds.x, "Declared lane order");
+  Check(Middle(a.bounds).x == Middle(h.bounds).x && Middle(d.bounds).x == Middle(loan.bounds).x,
+        "Tasks stay in their lane");
+  Check(a.bounds.y < d.bounds.y && d.bounds.y < h.bounds.y, "Process progression");
+  const auto title = layout.HitTest(Middle(reader.bounds));
+  Check(title && title->id == "reader" && !layout.HitTest({Middle(reader.bounds).x, a.bounds.y - 5}),
+        "Lane header and blank area");
+  const auto yes = Find(layout, "edge:3"), no = Find(layout, "edge:4");
+  const auto left = layout.HitTest(Middle(yes.bounds)), right = layout.HitTest(Middle(no.bounds));
+  Check(left && right && left->label == "Yes" && right->label == "No", "Cross-lane decisions");
+  Check(source.substr(left->source_range.begin, left->source_range.end - left->source_range.begin) == "D -->|Yes| E",
+        "Branch source");
+  Check(layout.ToSvg() == Render(source).ToSvg(), "Stable lane geometry");
+
+  // Fractional coordinates exercise the difference between a translated path and its measured bounds.
+  auto fractional = Render(source, {.font_size = 15.3F, .node_spacing = 71.8F});
+  const auto& scene = huxerui::diagram::detail::LayoutAccess::Get(fractional);
+  const auto accent = Color::Rgb(243, 14, 111);
+  const auto style = scene.Highlight(DiagramElementKey{DiagramElementKind::Node, "D"}, false, accent);
+  Drawing drawing;
+  PaintContext paint(drawing, {0, 0, scene.size.width, scene.size.height});
+  scene.Paint(paint, {}, {}, style);
+  paint.Finish();
+  bool contour = false;
+  for (const auto& command : drawing.Commands()) {
+    if (const auto* border = std::get_if<DrawBorderCommand>(&command))
+      Check(border->color != accent, "Unexpected rectangular decision highlight");
+    if (const auto* path = std::get_if<StrokePathCommand>(&command)) contour |= path->brush == Brush(accent);
+  }
+  Check(contour, "Selected decision follows the diamond contour");
+  for (const std::string dir : {"TB", "TD", "BT", "LR", "RL"}) {
+    const auto graph = Render("swimlane-beta " + dir + R"(
+    subgraph one [读者]
+      A([Start]) --> B(Check)
+    end
+    subgraph two [借阅]
+      C{Ready?} --> D((End))
+    end
+    B -->|Handoff| C
+    C -->|Retry| A
+    B --> B)");
+    const auto x = Middle(Find(graph, "A").bounds), y = Middle(Find(graph, "B").bounds);
+    const auto z = Middle(Find(graph, "C").bounds);
+    Check(dir == "LR" ? x.x < y.x : dir == "RL" ? x.x > y.x : dir == "BT" ? x.y > y.y : x.y < y.y,
+          "Lane direction");
+    Check(dir == "LR" || dir == "RL" ? z.y > y.y : z.x > y.x, "Perpendicular grouping");
+    Check(graph.ToSvg().find("Retry") != std::string::npos, "Return track label");
+  }
+  const std::string early = "swimlane\nA --> B\nsubgraph L\nA\nB\nend";
+  const auto declared = Render(early);
+  Check(Find(declared, "B").source_range.begin == early.rfind('B'), "Forward reference uses lane declaration");
+  const auto shared = Render("swimlane\nsubgraph First\nA[Original]\nend\nsubgraph Second\nA[Duplicate]\nB\nend");
+  Check(Find(shared, "A").label == "Original" && !shared.Document().Diagnostics().empty() &&
+            !shared.Document().HasErrors(), "First lane retains shared node");
+  Render("swimlane\nsubgraph Lane\nA --> B --> C --> A\nA --> C\nA -->|Other| B\nend");
+}
+
 void Diagnostics() {
   auto fails = [](std::string_view input, DiagramErrorCode code, DiagramParseOptions opts = {}) {
     const auto doc = ParseMermaid(input, opts);
@@ -464,6 +529,13 @@ void Diagnostics() {
     return doc.Diagnostics().back().range;
   };
   fails("", DiagramErrorCode::EmptyDiagram);
+  fails("swimlane XY\nsubgraph L\nA\nend", DiagramErrorCode::InvalidSyntax);
+  fails("swimlane\nsubgraph A\nsubgraph B\nX\nend\nend", DiagramErrorCode::InvalidSyntax);
+  fails("swimlane\nsubgraph A\nX\nend\nX --> Y", DiagramErrorCode::InvalidSyntax);
+  fails("swimlane\nsubgraph A\nX", DiagramErrorCode::InvalidSyntax);
+  fails("swimlane\nsubgraph A\nX\nend\nsubgraph A\nY\nend", DiagramErrorCode::InvalidSyntax);
+  fails(preview::kSamples[10], DiagramErrorCode::LimitExceeded, {.max_nodes = 3});
+  fails(preview::kSamples[10], DiagramErrorCode::LimitExceeded, {.max_edges = 1});
   fails("requirementDiagram\nrequirement A {\nrisk: urgent\n}", DiagramErrorCode::InvalidSyntax);
   fails("requirementDiagram\nrequirement A {\nverifymethod: none\n}", DiagramErrorCode::InvalidSyntax);
   fails("requirementDiagram\nrequirement A {\nid: 2\nid: 3\n}", DiagramErrorCode::InvalidSyntax);
@@ -815,6 +887,20 @@ void Preview() {
   const auto samples = ui.Find(UiSelector::Key("samples"));
   samples.Tap();
   ui.Pump();
+  ui.Find(UiSelector::Text("Swimlane")).Tap();
+  ui.Pump();
+  Check(ui.Find(UiSelector::Text("swimlane TB")).Exists(), "Switch to swimlane");
+  ui.Find(UiSelector::Key("source-3")).Tap();
+  ui.Pump();
+  Check(ui.Find(UiSelector::Key("locate")).One().enabled, "Swimlane source selection");
+  samples.Tap();
+  ui.Pump();
+  ui.Find(UiSelector::Text("Requirement")).Tap();
+  ui.Pump();
+  Check(ui.Find(UiSelector::Text("requirementDiagram")).Exists() &&
+            !ui.Find(UiSelector::Key("locate")).One().enabled, "Changing samples clears selection");
+  samples.Tap();
+  ui.Pump();
   ui.Find(UiSelector::Text("Use case")).Tap();
   ui.Pump();
   Check(ui.Find(UiSelector::Text("usecase")).Exists(), "Switch to use case");
@@ -980,6 +1066,7 @@ int main() {
   run("Architecture", Architecture);
   run("Gantt", Gantt);
   run("Requirements", Requirements);
+  run("Swimlanes", Swimlanes);
   run("Diagnostics", Diagnostics);
   run("CacheAndExport", CacheAndExport);
   run("ViewInteractions", ViewInteractions);

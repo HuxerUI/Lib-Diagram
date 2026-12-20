@@ -20,17 +20,15 @@ struct DiagramConfig {
   std::optional<DiagramOverflow> overflow{};
   HorizontalAlignment align = HorizontalAlignment::Center;
   bool zoomable = false;
-  std::shared_ptr<DiagramBinding> controller;
+  std::shared_ptr<DiagramBinding> controller{};
   std::optional<DiagramErrorMode> error_mode{};
   DiagramParseOptions parse{};
   std::optional<std::shared_ptr<DiagramCache>> cache{};
   std::function<void(const DiagramElement&)> click{};
-  std::optional<DiagramElementKey> selected;
+  std::optional<DiagramElementKey> selected{};
   bool related = false;
-  SelectionRequest request;
+  SelectionRequest request{};
 };
-
-namespace {
 
 struct Presentation {
   Size intrinsic;
@@ -38,6 +36,33 @@ struct Presentation {
   HorizontalAlignment align;
   bool operator==(const Presentation&) const = default;
 };
+
+struct Navigation {
+  float zoom = 1;
+  Point pan{};
+  bool operator==(const Navigation&) const = default;
+};
+
+struct Input {
+  class Extension;
+  DiagramLayout layout;
+  Presentation presentation;
+  Navigation navigation;
+  std::shared_ptr<Size> viewport;
+  std::function<void(const DiagramElement&)> click;
+  std::shared_ptr<DiagramBinding> controller;
+  ScrollController scroll;
+  SelectionRequest request;
+};
+
+// The mounted extension owns its input. Keeping only a weak reference lets handles
+// outlive the view without retaining callbacks, layouts or app resources.
+struct DiagramBinding {
+  State<Navigation> navigation{Navigation{}};
+  std::weak_ptr<Input> mounted;
+};
+
+namespace {
 
 struct PresentationKey {
   using Value = Presentation;
@@ -74,12 +99,6 @@ public:
   }
 };
 
-struct Navigation {
-  float zoom = 1;
-  Point pan{};
-  bool operator==(const Navigation&) const = default;
-};
-
 struct Transform {
   float scale;
   Point offset;
@@ -94,36 +113,14 @@ Transform Viewport(const Presentation& p, Size size, Navigation nav) {
            std::clamp(nav.pan.y - size.height * (nav.zoom - 1) / 2, -dy, 0.F)}};
 }
 
-// The mounted extension owns its input. Keeping only a weak reference lets handles
-// outlive the view without retaining callbacks, layouts or app resources.
-struct Input;
-}  // namespace
-
-struct DiagramBinding {
-  State<Navigation> navigation{Navigation{}};
-  std::weak_ptr<Input> mounted;
-};
-
-namespace {
-
-struct Input {
-  class Extension;
-  DiagramLayout layout;
-  Presentation presentation;
-  Navigation navigation;
-  std::shared_ptr<Size> viewport;
-  std::function<void(const DiagramElement&)> click;
-  std::shared_ptr<DiagramBinding> controller;
-  ScrollController scroll;
-  SelectionRequest request;
-};
-
 std::shared_ptr<Input> Mounted(const std::shared_ptr<DiagramBinding>& binding) {
   auto input = binding ? binding->mounted.lock() : nullptr;
   if (!input || input->controller != binding || input->viewport->width <= 0 || input->viewport->height <= 0)
     return {};
   return input;
 }
+
+}  // namespace
 
 class Input::Extension final : public NodeExtension {
 public:
@@ -185,6 +182,8 @@ private:
   std::optional<Point> down_;
   std::int64_t pointer_ = 0;
 };
+
+namespace {
 
 Point VisibleCenter(const Presentation& p, Size size, const ScrollController& scroll) {
   Point center{size.width / 2, size.height / 2};

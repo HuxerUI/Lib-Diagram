@@ -269,11 +269,21 @@ std::string CleanLabel(string_view text) {
 
 // A node reference: an id, optionally its shape and label (A[label], A(label), A{label}, ...; a label may be
 // quoted), and a :::class suffix
-bool ScanNodeRef(Scanner& sc, Graph& graph, int subgraph, int* nodeIndex) {
+bool ScanNodeRef(Scanner& sc, Model& model, int subgraph, int* nodeIndex) {
+  auto& graph = model.graph;
   sc.SkipSpaces();
   string_view id = sc.Word();
   if (id.empty()) return false;
+  const bool in_lane = model.kind == DiagramType::Swimlane && subgraph >= 0;
+  const int previous = in_lane ? FindNode(graph, id) : -1;
+  const bool first_lane = previous >= 0 && graph.nodes[previous].subgraph < 0;
   *nodeIndex = AddNode(graph, id, subgraph);
+  auto& owner = graph.nodes[*nodeIndex];
+  if (first_lane) owner.range = graph.current;
+  const bool shared = in_lane && owner.subgraph != subgraph;
+  if (shared)
+    model.diagnostics.push_back({DiagramErrorCode::UnsupportedFeature, DiagramDiagnosticSeverity::Warning,
+                                 graph.current, "Node already belongs to another lane: " + owner.id});
   const size_t afterId = sc.i;
   sc.SkipSpaces();
   const size_t opener = sc.i;
@@ -318,10 +328,11 @@ bool ScanNodeRef(Scanner& sc, Graph& graph, int subgraph, int* nodeIndex) {
       labelEnd = sc.s.find(b.close, labelStart);
       if (labelEnd == string_view::npos) continue;
     }
-    Node& node = graph.nodes[*nodeIndex];
-    node.range = graph.current;
-    node.label = CleanLabel(sc.s.substr(labelStart, labelEnd - labelStart));
-    node.shape = b.shape;
+    if (!shared) {
+      owner.range = graph.current;
+      owner.label = CleanLabel(sc.s.substr(labelStart, labelEnd - labelStart));
+      owner.shape = b.shape;
+    }
     sc.i = labelEnd + b.close.size();
     matched = true;
     break;
@@ -332,10 +343,10 @@ bool ScanNodeRef(Scanner& sc, Graph& graph, int subgraph, int* nodeIndex) {
 }
 
 // A group of nodes: A, or A & B & C
-bool ScanGroup(Scanner& sc, Graph& graph, int subgraph, std::vector<int>* nodes) {
+bool ScanGroup(Scanner& sc, Model& model, int subgraph, std::vector<int>* nodes) {
   do {
     int node;
-    if (!ScanNodeRef(sc, graph, subgraph, &node)) return false;
+    if (!ScanNodeRef(sc, model, subgraph, &node)) return false;
     nodes->push_back(node);
     sc.SkipSpaces();
   } while (sc.Eat("&"));
@@ -437,12 +448,17 @@ void SetDirection(Graph& graph, int group, const SourceLine& line) {
 
 void ParseFlowchart(const std::vector<SourceLine>& lines, Model& d) {
   Graph& graph = d.graph;
+  const bool lanes = d.kind == DiagramType::Swimlane;
   std::vector<int> open;  // the open subgraphs, the innermost last
   for (const SourceLine& line : lines) {
     d.graph.current = line.range;
     const int subgraph = open.empty() ? -1 : open.back();
     string_view word = FirstWord(line.text);
-    if (word == "graph" || word == "flowchart" || word == "flowchart-elk") {
+    if (lanes && &line == &lines.front()) {
+      if (!AfterFirstWord(line.text).empty()) SetDirection(graph, -1, line);
+      continue;
+    }
+    if (!lanes && (word == "graph" || word == "flowchart" || word == "flowchart-elk")) {
       string_view direction = AfterFirstWord(line.text);
       if (direction.empty() || direction == "TD" || direction == "TB" || direction == "BT")
         graph.vertical = true, graph.reversed = direction == "BT";
@@ -454,6 +470,7 @@ void ParseFlowchart(const std::vector<SourceLine>& lines, Model& d) {
       continue;
     }
     if (word == "subgraph") {
+      if (lanes && subgraph >= 0) LineError(line.number, "Nested swimlanes are unsupported");
       // subgraph id, subgraph id[title], or subgraph some title
       string_view rest = AfterFirstWord(line.text);
       Scanner sc{rest};
@@ -476,6 +493,7 @@ void ParseFlowchart(const std::vector<SourceLine>& lines, Model& d) {
       continue;
     }
     if (word == "direction" && subgraph >= 0) {
+      if (lanes) LineError(line.number, "Set the direction on the swimlane header");
       SetDirection(graph, subgraph, line);
       continue;
     }
@@ -486,11 +504,11 @@ void ParseFlowchart(const std::vector<SourceLine>& lines, Model& d) {
     // Nodes, and links between them: A --> B & C --> D (every node of a group to every node of the next)
     Scanner sc{line.text};
     std::vector<int> left;
-    bool ok = ScanGroup(sc, graph, subgraph, &left);
+    bool ok = ScanGroup(sc, d, subgraph, &left);
     while (ok && !sc.AtEnd()) {
       Edge link;
       std::vector<int> right;
-      ok = ScanLink(sc, &link) && ScanGroup(sc, graph, subgraph, &right);
+      ok = ScanLink(sc, &link) && ScanGroup(sc, d, subgraph, &right);
       if (!ok) break;
       CheckLimit(!left.empty() && right.size() > (graph.limits.max_edges - graph.edges.size()) / left.size(),
                  line.range);
@@ -508,6 +526,14 @@ void ParseFlowchart(const std::vector<SourceLine>& lines, Model& d) {
     }
   }
   if (!open.empty()) LineError(lines.back().number, "Unclosed subgraph");
+  if (lanes) {
+    for (const auto& node : graph.nodes) {
+      if (node.subgraph < 0)
+        throw DiagramDiagnostic{DiagramErrorCode::InvalidSyntax, DiagramDiagnosticSeverity::Error, node.range,
+                                "Declare node " + node.id + " in a lane"};
+    }
+    return;
+  }
   // A link to (or from) the id of a subgraph that has nodes ends on its box: the node the id made goes away
   for (size_t b = 0; b < graph.subgraphs.size(); ++b) {
     int phantom = FindNode(graph, graph.subgraphs[b].id);
@@ -1135,6 +1161,9 @@ void Parse(Model& d) {
     } else if (type == "requirementDiagram") {
       d.kind = DiagramType::Requirement;
       ParseRequirement(lines, d);
+    } else if (type == "swimlane" || type == "swimlane-beta") {
+      d.kind = DiagramType::Swimlane;
+      ParseFlowchart(lines, d);
     } else
       throw DiagramDiagnostic{DiagramErrorCode::UnsupportedDiagram, DiagramDiagnosticSeverity::Error,
                               lines.front().range, "Unsupported diagram type"};

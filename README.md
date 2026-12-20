@@ -100,6 +100,7 @@ Use the constructor that matches the data your application already owns.
 | Use case | `usecase`, `usecase-beta` | Actors, elliptical and rectangular cases, system boundaries, associations, inclusion, extension and generalization |
 | Mind map | `mindmap` | Indented topics, plain labels, rectangles, rounded boxes, circles and balanced branches |
 | Architecture | `architecture`, `architecture-beta` | Nested groups, services, junctions, directional ports and arrows |
+| Swimlane | `swimlane`, `swimlane-beta` | Ordered lanes, flowchart nodes, decisions, handoffs and return paths |
 | Requirement | `requirementDiagram` | Six requirement categories, external elements and seven traceability relationships |
 | Gantt | `gantt` | Sections, start and end dates, day and week durations, dependencies, task states and milestones |
 
@@ -263,6 +264,31 @@ Relationships accept `contains`, `copies`, `derives`, `satisfies`, `verifies`, `
 including reverse notation such as `Holds <- verifies - RenewalTests`. Set `direction` to `TB`, `BT`, `LR` or `RL`.
 
 ![Renewal rules, implementation and shared tests](docs/requirement.svg)
+
+### Swimlane diagrams
+
+A [swimlane diagram](https://mermaid.js.org/syntax/swimlanes.html) shows how a process moves between
+people or systems. Declare each activity in a top-level `subgraph`. Cross-lane arrows can follow the
+declarations. The header accepts `TB` (default), `TD`, `BT`, `LR` and `RL`.
+
+```mermaid
+swimlane TB
+  subgraph reader [Reader]
+    A([Request renewal])
+    B([Read decision])
+  end
+  subgraph desk [Loan desk]
+    C[Check loan]
+  end
+  A --> C
+  C -->|Result| B
+```
+
+Lanes retain their declaration order. A repeated activity belongs to its first lane and produces a warning.
+Nested lanes, per-lane directions and activities outside all lanes are unsupported. Lane headings report
+`Group` hits. Activities and connectors use `Node` and `Edge`. Empty lane space clears the selection.
+
+![Renewal handoffs between the reader, loan desk and catalog](docs/swimlane.svg)
 
 ### Syntax boundaries
 
