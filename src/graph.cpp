@@ -99,7 +99,10 @@ public:
       // Reserve the note columns for lane placement, then restore the actual node boundaries.
       for (std::size_t i = 0; i < g.nodes.size(); ++i) {
         if (g.nodes[i].notes.empty()) continue;
-        const auto size = Footprint(static_cast<int>(i), false);
+        const auto id = static_cast<int>(i);
+        const bool beside = g.vertical && b.options.layout_mode == DiagramLayoutMode::Orthogonal &&
+                            CanPlaceBeside(id);
+        const auto size = Footprint(id, beside);
         nodes[i] = {0, 0, size.width, size.height};
       }
       b.PlaceSwimlanes(g, nodes, routes);
@@ -129,6 +132,19 @@ public:
   std::vector<std::vector<Rect>> noteBoxes;
 
 private:
+  // Center notes beside an action only when its incoming and outgoing handoffs leave that side clear.
+  bool CanPlaceBeside(int id) const {
+    const auto& node = g.nodes[id];
+    for (const auto& edge : g.edges) {
+      const int other = edge.src == id ? edge.dst : edge.dst == id ? edge.src : -1;
+      if (other < 0 || node.subgraph == g.nodes[other].subgraph) continue;
+      const bool left = g.nodes[other].subgraph < node.subgraph;
+      for (const auto& note : node.notes)
+        if (note.left == left) return false;
+    }
+    return true;
+  }
+
   bool ClearsPeers(int id, Rect area) const {
     for (int i = 0; i < static_cast<int>(nodes.size()); ++i) {
       if (i == id || Parent(i) != Parent(id)) continue;
@@ -719,7 +735,11 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
   if (model.language == DiagramLanguage::PlantUml && style.fill) style.text = LabelInk(*style.fill);
   const bool layered = b.graph_style && b.options.appearance == DiagramAppearance::Layered;
   const bool decision = node.shape == NodeShape::Diamond || node.shape == NodeShape::Choice;
-  if (UsesLanes(model) && !(decision && (layered || (b.graph_style && b.palette.decision_fill)))) {
+  const bool control = node.shape == NodeShape::Initial || node.shape == NodeShape::Final ||
+                       node.shape == NodeShape::Bar;
+  const bool roleFill = (decision && (layered || (b.graph_style && b.palette.decision_fill))) ||
+                        (layered && (node.shape == NodeShape::Note || control));
+  if (UsesLanes(model) && !roleFill) {
     const auto accent = b.LaneColor(node.subgraph);
     if (!style.stroke) style.stroke = accent;
     if (!style.fill) style.fill = MixColor(layered ? LabelInk(b.palette.text) : b.palette.node_fill, accent, .08F);
@@ -787,8 +807,8 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
   const Point c = Center(r);
   const float l = r.x, t = r.y, right = l + r.width, bottom = t + r.height, e = b.em * 0.8F;
   auto poly = [&](std::vector<Point> points) { b.PathLine(std::move(points), stroke, width, false, fill); };
-  const auto symbol = UsesLanes(model) ? b.LaneColor(node.subgraph)
-                                       : style.fill.value_or(layered ? palette.accent : palette.edge);
+  const auto symbol = UsesLanes(model) && !layered ? b.LaneColor(node.subgraph) :
+                                                    style.fill.value_or(layered ? palette.accent : palette.edge);
   bool showLabel = true;
   switch (node.shape) {
     case NodeShape::Initial:

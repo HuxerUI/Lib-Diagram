@@ -345,6 +345,23 @@ Project starts 2026-03-02
 [Verify search] as [Test] starts at [Import]'s end and lasts 3 days
 [Go live] happens at [Test]'s end
 @endgantt)"},
+    PlantSample{10, R"(@startuml
+|Reader|
+start
+:Request loan;
+|Loan desk|
+:Scan card;
+note right: Member ID
+if (Valid?) then (Yes)
+  |Catalog|
+  #d1fae5:Record loan;
+else (No)
+  |Reader|
+  :Update card;
+  |Loan desk|
+endif
+stop
+@enduml)"},
 };
 
 } // namespace preview

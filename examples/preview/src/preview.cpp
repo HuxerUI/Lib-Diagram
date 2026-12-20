@@ -550,17 +550,18 @@ struct SourceRow {
   const bool canRoute = SupportsLayoutMode(layout.Document(), DiagramLayoutMode::Orthogonal);
   const bool canStyle = SupportsAppearance(layout.Document(), DiagramAppearance::Layered);
   if (canRoute || canStyle) {
-    const bool lanes = layout.Document().Type() == DiagramType::Swimlane;
+    const auto family = layout.Document().Type();
+    const bool tracks = family == DiagramType::Swimlane || family == DiagramType::Activity;
     heading = Column {
       std::move(heading),
       Row {
-        Switch(lanes ? "Optimize routes" : "Orthogonal", orthogonal)
+        Switch(tracks ? "Optimize routes" : "Orthogonal", orthogonal)
           .OnChanged([orthogonal, controller](bool enabled) {
             orthogonal = enabled;
             controller.ResetView();
           })
-          .With(Enabled{canRoute}, Tooltip(lanes ? "Separate handoffs and reuse return tracks"
-                                               : "Route connections horizontally and vertically"))
+          .With(Enabled{canRoute}, Tooltip(tracks ? "Separate branches, handoffs and returns"
+                                                : "Route connections horizontally and vertically"))
           .Key("orthogonal"),
         Switch("Layered", layered)
           .OnChanged([layered](bool enabled) { layered = enabled; })

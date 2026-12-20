@@ -42,7 +42,7 @@ std::vector<int> Ranks(const Graph& graph) {
   return ranks;
 }
 
-enum class Run { Across, Forward, Handoff, Outside };
+enum class Run { Across, Forward, Handoff, Merge, Outside };
 
 struct Track {
   Run run = Run::Forward;
@@ -132,6 +132,9 @@ void Builder::PlaceSwimlanes(const Graph& graph, std::span<Rect> nodes, std::spa
   std::vector<Track> tracks(graph.edges.size());
   std::vector<ReturnSpan> returns;
   std::set<std::pair<int, int>> direct;
+  std::set<std::pair<int, int>> occupied;
+  if (optimize && graph.lanes)
+    for (std::size_t i = 0; i < ranks.size(); ++i) occupied.emplace(graph.nodes[i].subgraph, ranks[i]);
   float outside = 0;
   for (std::size_t i = 0; i < graph.edges.size(); ++i) {
     const auto& edge = graph.edges[i];
@@ -154,6 +157,11 @@ void Builder::PlaceSwimlanes(const Graph& graph, std::span<Rect> nodes, std::spa
       track.run = Run::Forward;
       track.exit = reserve(finish, label.y + 6);
       span[u] = std::max(span[u], label.x + 2 * pad);
+    } else if (optimize && graph.lanes && first && finish == start + 1 && std::abs(u - v) == 1 &&
+               (graph.nodes[b].shape == NodeShape::Choice || graph.nodes[b].shape == NodeShape::Bar) &&
+               !occupied.contains({u, finish}) && edge.label.empty()) {
+      // Enter a merge from the branch's own side when the adjacent lane slot is free.
+      track.run = Run::Merge;
     } else if (first && finish == start + 1 && u != v) {
       track.run = Run::Handoff;
       track.exit = reserve(finish, label.y + 6);
@@ -235,6 +243,9 @@ void Builder::PlaceSwimlanes(const Graph& graph, std::span<Rect> nodes, std::spa
     if (track.run == Run::Forward) {
       route.points = {start, finish};
       route.label = position(u.x, exit);
+    } else if (track.run == Run::Merge) {
+      const float side = v.x + (u.x < v.x ? -1.F : 1.F) * extent[b].x / 2;
+      route.points = {start, position(u.x, v.y), position(side, v.y)};
     } else if (track.run == Run::Handoff) {
       route.points = {start, position(u.x, exit), position(v.x, exit), finish};
       route.label = position((u.x + v.x) / 2, exit);

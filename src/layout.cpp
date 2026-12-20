@@ -12,9 +12,8 @@ bool SupportsGraphOptions(DiagramType type) {
          type == DiagramType::Requirement || type == DiagramType::UseCase || type == DiagramType::Swimlane;
 }
 
-bool CanDisplay(const DiagramDocument& document, bool classic) {
-  if (document.Empty() || document.HasErrors()) return false;
-  return classic || !detail::DocumentAccess::Get(document).graph.lanes;
+bool CanDisplay(const DiagramDocument& document) {
+  return !document.Empty() && !document.HasErrors();
 }
 
 }  // namespace
@@ -25,7 +24,7 @@ bool SupportsLayoutMode(DiagramType type, DiagramLayoutMode mode) noexcept {
 }
 
 bool SupportsLayoutMode(const DiagramDocument& document, DiagramLayoutMode mode) noexcept {
-  return CanDisplay(document, mode == DiagramLayoutMode::Classic) && SupportsLayoutMode(document.Type(), mode);
+  return CanDisplay(document) && SupportsLayoutMode(document.Type(), mode);
 }
 
 bool SupportsAppearance(DiagramType type, DiagramAppearance appearance) noexcept {
@@ -34,8 +33,7 @@ bool SupportsAppearance(DiagramType type, DiagramAppearance appearance) noexcept
 }
 
 bool SupportsAppearance(const DiagramDocument& document, DiagramAppearance appearance) noexcept {
-  return CanDisplay(document, appearance == DiagramAppearance::Classic) &&
-         SupportsAppearance(document.Type(), appearance);
+  return CanDisplay(document) && SupportsAppearance(document.Type(), appearance);
 }
 
 DiagramPalette DiagramPalette::Light() {

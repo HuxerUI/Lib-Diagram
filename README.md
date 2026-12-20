@@ -279,8 +279,10 @@ Use one grouping mode per diagram. The document type is `DiagramType::Activity`.
 
 For activities without lanes, orthogonal routing extends fork and join bars across parallel actions
 where space permits. Layered styling highlights decisions, synchronization bars and partition titles.
-Activities with `|lane|` use their lane positions and colors. Query the parsed document to distinguish
-these cases when exposing controls.
+Activities with `|lane|` keep actions in their assigned lanes. Branches can enter a merge from
+opposite sides when the adjacent slots are free. Synchronization bars stay in their own lanes,
+and side notes reserve space before the connectors are attached. Choose **Swimlane** in the
+PlantUML preview to try it. **Activity** still opens the partitioned example.
 
 ```text
 @startuml
@@ -592,8 +594,8 @@ const bool canRoute = SupportsLayoutMode(document, DiagramLayoutMode::Orthogonal
 const bool canStyle = SupportsAppearance(document, DiagramAppearance::Layered);
 ```
 
-Flowcharts and diagrams of components, classes, states, entities, requirements, use cases, swimlanes and activities without
-lanes support two independent options. Both default to `Classic`. Other diagram types keep their
+Flowcharts and diagrams of components, classes, states, entities, requirements, use cases, swimlanes
+and activities support two independent options. Both default to `Classic`. Other diagram types keep their
 existing layout and drawing rules.
 
 - `DiagramLayoutMode::Orthogonal` prefers horizontal and vertical segments. It separates return paths,

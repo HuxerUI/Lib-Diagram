@@ -936,15 +936,34 @@ void ActivityRouting() {
   }
   Check(branches == 4, "Fork and join both align with actions");
   CheckGraphPresets("@startuml\nstart\nwhile (More?) is (yes)\n:Read;\nendwhile (no)\nstop\n@enduml");
-  const auto lanes = "@startuml\n|Reader|\nstart\n:Scan;\n|Desk|\n:Save;\nstop\n@enduml";
-  const auto original = Render(lanes);
-  const auto& doc = original.Document();
+}
+
+void ActivityLaneRouting() {
+  const auto lanes = CheckGraphPresets(preview::kPlantSamples[9].source);
+  const auto& doc = lanes.Document();
   Check(SupportsLayoutMode(doc, DiagramLayoutMode::Classic) && SupportsAppearance(doc, DiagramAppearance::Classic) &&
-            !SupportsLayoutMode(doc, DiagramLayoutMode::Orthogonal) &&
-            !SupportsAppearance(doc, DiagramAppearance::Layered), "Lane-specific activity capabilities");
-  Check(original.ToSvg() == Render(lanes, {.layout_mode = DiagramLayoutMode::Orthogonal,
-                                          .appearance = DiagramAppearance::Layered}).ToSvg(),
-        "Preserve activity lane routing and colors");
+            SupportsLayoutMode(doc, DiagramLayoutMode::Orthogonal) &&
+            SupportsAppearance(doc, DiagramAppearance::Layered), "Activity lane capabilities");
+  const auto scan = Find(lanes, "activity:2").bounds;
+  const auto heading = Find(lanes, "lane:Loan desk").bounds;
+  Check(std::abs(Middle(scan).x - Middle(heading).x) < .01F &&
+            std::abs(EdgeHit(lanes, 1).line.back().x - scan.x) < .01F,
+        "Attach at the actual action, excluding note space");
+  Check(lanes.ToSvg().find("Member ID") != std::string::npos &&
+            lanes.ToSvg().find("rgb(209,250,229)") != std::string::npos, "Preserve side note and action color");
+  Check(lanes.ToSvg().find("rgb(51,87,185)") != std::string::npos, "Visible activity terminals");
+  for (const auto& item : lanes.Elements())
+    if (item.kind == DiagramElementKind::Note)
+      Check(std::abs(Middle(scan).y - Middle(item.bounds).y) < .01F, "Center the unobstructed note");
+  const auto merge = Find(lanes, "activity:6").bounds;
+  Check(EdgeHit(lanes, 5).line.back() != EdgeHit(lanes, 6).line.back() &&
+            std::abs(EdgeHit(lanes, 5).line.back().y - Middle(merge).y) < .01F, "Opposing merge entries");
+  const auto fork = CheckGraphPresets("@startuml\n|A|\nstart\nfork\n:Scan;\nfork again\n|B|\n:Log;\n"
+                                      "|A|\nend fork\nstop\n@enduml");
+  const auto bar = Find(fork, "activity:1").bounds;
+  Check(bar.width < Find(fork, "lane:A").bounds.width, "A synchronization bar stays in its lane");
+  CheckGraphPresets("@startuml\n|Reader|\nstart\nwhile (More?) is (Yes)\n|Desk|\n:Read;\n"
+                    "|Reader|\nendwhile (No)\nstop\n@enduml");
 }
 
 void PlantActivities() {
@@ -1871,6 +1890,17 @@ void Preview() {
   ui.Find(UiSelector::Key("source-3")).Tap();
   ui.Pump();
   Check(ui.Find(UiSelector::Key("locate")).One().enabled, "Swimlane source selection");
+  languages.Tap();
+  ui.Pump();
+  ui.Find(UiSelector::Text("PlantUML")).Tap();
+  ui.Pump();
+  Check(ui.Find(UiSelector::Text("|Loan desk|")).Exists() && routing.One().enabled && colors.One().enabled,
+        "PlantUML activity with swimlanes");
+  languages.Tap();
+  ui.Pump();
+  ui.Find(UiSelector::Text("Mermaid")).Tap();
+  ui.Pump();
+  Check(ui.Find(UiSelector::Text("swimlane TB")).Exists(), "Return to the Mermaid swimlane sample");
   samples.Tap();
   ui.Pump();
   ui.Find(UiSelector::Text("Requirement")).Tap();
@@ -2122,6 +2152,7 @@ int main() {
   run("PlantUML components", PlantComponents);
   run("PlantUML activity blocks", PlantActivityBlocks);
   run("Activity routing", ActivityRouting);
+  run("Activity lane routing", ActivityLaneRouting);
   run("PlantUML activities", PlantActivities);
   run("PlantUML entities", PlantEntities);
   run("PlantUML mind maps", PlantMindMaps);
