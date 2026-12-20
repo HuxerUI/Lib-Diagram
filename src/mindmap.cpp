@@ -30,7 +30,11 @@ void Builder::DrawMindMap(const Graph& graph) {
   const float gap = std::max(options.node_spacing, em * .75F);
   const float stride = std::max(options.rank_spacing, em * 1.8F);
   std::vector<TopicBox> boxes(graph.nodes.size());
-  for (const auto& edge : graph.edges) boxes[edge.src].children.push_back(edge.dst);
+  for (const auto& edge : graph.edges) {
+    boxes[edge.src].children.push_back(edge.dst);
+    if (edge.direction == Direction::Left) boxes[edge.dst].side = -1;
+    if (edge.direction == Direction::Right) boxes[edge.dst].side = 1;
+  }
 
   // Parents precede children in the source, so reversing that order measures
   // every subtree before its parent without recursive layout calls.
@@ -52,8 +56,8 @@ void Builder::DrawMindMap(const Graph& graph) {
   std::array<float, 2> totals{};
   size_t next = 0;
   for (const int id : boxes.front().children) {
-    const int side = totals[0] <= totals[1] ? 0 : 1;
-    boxes[id].side = side ? 1 : -1;
+    if (!boxes[id].side) boxes[id].side = totals[0] <= totals[1] ? -1 : 1;
+    const int side = boxes[id].side > 0 ? 1 : 0;
     boxes[id].color = SeriesColor(next++);
     totals[side] += boxes[id].height + gap;
   }
@@ -91,12 +95,14 @@ void Builder::DrawMindMap(const Graph& graph) {
     const auto& node = graph.nodes[i];
     const auto bounds = box.bounds;
     const auto stroke = i ? box.color : palette.text;
-    const auto fill = i ? MixColor(palette.node_fill, stroke, .13F) : palette.text;
+    const auto style = graph.Style(node.id);
+    const auto fill = style.fill.value_or(i ? MixColor(palette.node_fill, stroke, .13F) : palette.text);
+    const auto ink = style.fill && !box.plain ? LabelInk(fill) : i ? palette.text : palette.node_fill;
     if (node.shape == NodeShape::Circle)
       PathLine(Ellipse(bounds), stroke, 1.5F, false, fill);
     else if (!box.plain)
       RectBox(bounds, fill, stroke, node.shape == NodeShape::Rect ? 0.F : em * .8F);
-    Text(node.label, Center(bounds), i ? palette.text : palette.node_fill, !box.plain);
+    Text(node.label, Center(bounds), ink, !box.plain);
     Element({DiagramElementKind::Node, node.id, node.label, bounds, node.range});
   }
 }

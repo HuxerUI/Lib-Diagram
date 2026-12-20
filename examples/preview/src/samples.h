@@ -266,6 +266,20 @@ entity Loan {
 }
 Card ||--o{ Loan : records
 @enduml)"},
+    PlantSample{6, R"(@startmindmap
+* Library
+**[#dbeafe] Services
+***_ Borrow
+***_ Renew
+** Events
+***_ Book club
+left side
+**[#d1fae5] Catalog
+***_ Books
+***_ Journals
+** Digital
+***_ Audiobooks
+@endmindmap)"},
 };
 
 } // namespace preview

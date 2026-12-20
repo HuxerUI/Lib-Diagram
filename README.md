@@ -183,6 +183,7 @@ theme, interaction and export APIs as Mermaid. No Java runtime, Graphviz install
 | [State](https://plantuml.com/en/state-diagram) | Initial and final states, transitions, aliases, descriptions, history, composite states, choices, forks, joins and side notes |
 | [Use case](https://plantuml.com/en/use-case-diagram) | Named actors and use cases, aliases, shorthand endpoints, nested boundaries, side notes, associations, generalization, inclusion and extension |
 | [Entity relationship](https://plantuml.com/en/ie-diagram) | Entities, aliases, typed and mandatory fields, stereotypes, separators and crow's foot relationships |
+| [Mind map](https://plantuml.com/en/mindmap-diagram) | Repeated level markers, signed branches, side switches, topic colors and multiline labels |
 
 ```text
 @startuml
@@ -230,6 +231,20 @@ entity Reader {
 }
 Reader ||--o{ Loan : borrows
 @enduml
+```
+
+Wrap a single mind map in `@startmindmap` and `@endmindmap`. Repeat `*` or `#` for each level.
+The default side is right. Use `left side` and `right side`, or use `++` and `--` to place branches
+on opposite sides. Children stay with their parent. Use `**:text;` for a multiline topic.
+
+```text
+@startmindmap
+* Library
+**[#dbeafe] Services
+*** Borrow
+left side
+** Catalog
+@endmindmap
 ```
 
 Use `title`, `header`, `footer` and `legend` blocks for captions. Close a block with

@@ -207,7 +207,7 @@ bool HasPlantUmlHeader(string_view source) {
 
 void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model) {
   SourceLine header{};
-  bool closed = false, note = false;
+  bool closed = false, note = false, mindmap = false;
   Caption* block = nullptr;
   std::string terminator;
   ReadLines(model.source, [&](const SourceLine& line) {
@@ -226,11 +226,13 @@ void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model) {
     } else if (note && !word.starts_with('@')) {
       lines.push_back(line);
       note = line.text != "end note";
-    } else if (word == "@startuml") {
-      if (header.number || !lines.empty()) Reject(line, DiagramErrorCode::InvalidSyntax, "Unexpected @startuml");
+    } else if (word == "@startuml" || word == "@startmindmap") {
+      if (header.number || !lines.empty()) Reject(line, DiagramErrorCode::InvalidSyntax, "Unexpected diagram start");
+      mindmap = word == "@startmindmap";
       header = line;
-    } else if (line.text == "@enduml") {
-      if (!header.number) Reject(line, DiagramErrorCode::InvalidSyntax, "Unexpected @enduml");
+    } else if (line.text == "@enduml" || line.text == "@endmindmap") {
+      if (!header.number || mindmap != (line.text == "@endmindmap"))
+        Reject(line, DiagramErrorCode::InvalidSyntax, "Mismatched PlantUML terminator");
       closed = true;
     } else if (word.starts_with('@')) {
       Reject(line, DiagramErrorCode::UnsupportedDiagram, "Unsupported PlantUML directive");
@@ -258,10 +260,13 @@ void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model) {
   });
   if (block) throw DiagramDiagnostic{DiagramErrorCode::InvalidSyntax, DiagramDiagnosticSeverity::Error,
                                      block->range, "Unclosed " + terminator};
-  if (header.number && !closed) Reject(header, DiagramErrorCode::InvalidSyntax, "Missing @enduml");
+  if (header.number && !closed)
+    Reject(header, DiagramErrorCode::InvalidSyntax, mindmap ? "Missing @endmindmap" : "Missing @enduml");
   if (lines.empty()) Reject(header, DiagramErrorCode::EmptyDiagram, "Empty PlantUML diagram");
-  model.kind = Family(lines);
-  if (model.kind == DiagramType::Sequence)
+  model.kind = mindmap ? DiagramType::MindMap : Family(lines);
+  if (model.kind == DiagramType::MindMap)
+    ParseMindMap(lines, model);
+  else if (model.kind == DiagramType::Sequence)
     ParseSequence(lines, model);
   else if (model.kind == DiagramType::Class)
     ParseClass(lines, model);

@@ -564,6 +564,28 @@ void PlantEntities() {
   PlantError("A ||--o{ B\nA ||--o{ C", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
 }
 
+void PlantMindMaps() {
+  auto demo = Render(preview::kPlantSamples[5].source);
+  const auto root = Find(demo, "topic:0");
+  Check(demo.Document().Type() == DiagramType::MindMap && Find(demo, "topic:1").bounds.x > root.bounds.x &&
+            Find(demo, "topic:6").bounds.x < root.bounds.x, "Explicit mind map sides");
+  const std::string source = "@startmindmap\r\n+ Root\r\n++ Topic\r\n-- Topic\r\n---:Part A\r\nPart B;\r\n@endmindmap";
+  const auto layout = Render(source);
+  const auto leaf = Find(layout, "topic:3");
+  Check(leaf.bounds.x < Find(layout, "topic:2").bounds.x && leaf.label == "Part A\nPart B", "Signed branch depth");
+  Check(source.substr(leaf.source_range.begin, leaf.source_range.end - leaf.source_range.begin) ==
+            "---:Part A\r\nPart B;", "Multiline topic source");
+  const auto hit = layout.HitTest(Middle(leaf.bounds));
+  Check(hit && hit->id == leaf.id, "Mind map topic hit");
+  Render("@startmindmap\n# Root\n## A\nleft side\n## B\nright side\n## C\n@endmindmap");
+  PlantError("@startmindmap\n* R\n@enduml");
+  PlantError("@startmindmap\n* R\n* Other\n@endmindmap");
+  PlantError("@startmindmap\n* R\n*** Gap\n@endmindmap");
+  PlantError("@startmindmap\n* R\n**:Missing end\n@endmindmap");
+  PlantError("@startmindmap\n* R\n** A\n*** B\n@endmindmap", DiagramErrorCode::LimitExceeded, {.max_nesting = 1});
+  PlantError("@startmindmap\n* R\n** A\n** B\n@endmindmap", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
+}
+
 void MindMaps() {
   const std::string source = "mindmap\r\n  root((图书馆))\r\n    a[读者]\r\n      借书\r\n    b(馆员)\r\n      借书";
   const auto layout = Render(source);
@@ -1384,6 +1406,7 @@ int main() {
   run("Use cases", UseCases);
   run("PlantUML use cases", PlantUseCases);
   run("PlantUML entities", PlantEntities);
+  run("PlantUML mind maps", PlantMindMaps);
   run("Mind maps", MindMaps);
   run("Architecture", Architecture);
   run("Gantt", Gantt);

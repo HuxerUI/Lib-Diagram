@@ -37,7 +37,7 @@ enum class DiagramType {
   EntityRelationship,
   /// A UML use case diagram with actors and optional system boundaries.
   UseCase,
-  /// A hierarchy of topics derived from relative indentation.
+  /// A hierarchy of topics derived from indentation or explicit level markers.
   MindMap,
   /// Groups, services and junctions connected through directional ports.
   Architecture,
