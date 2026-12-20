@@ -74,6 +74,8 @@ struct Scene {
   std::vector<std::variant<Box, Line, Label>> commands;
   std::vector<DiagramElement> elements;
   std::vector<HitRegion> hits;
+  // Commands before this offset belong to the chart background, outside selectable elements.
+  std::size_t first_element_command = 0;
   HighlightStyle Highlight(const std::optional<DiagramElementKey>& key, bool related, Color accent) const;
   void Paint(PaintContext& paint, Point origin, std::optional<Color> backdrop,
              const HighlightStyle& highlight = {}) const;

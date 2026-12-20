@@ -295,7 +295,8 @@ void Scene::Paint(PaintContext& paint, Point origin, std::optional<Color> backdr
       outlined = false;
       radius = 3.F;
     }
-    const auto state = owner < highlight.elements.size() ? highlight.elements[owner] : Emphasis::Normal;
+    const auto state = i >= first_element_command && owner < highlight.elements.size()
+                         ? highlight.elements[owner] : Emphasis::Normal;
     const bool selected = state == Emphasis::Selected;
     const bool link = (selected || state == Emphasis::Related) && !hits[owner].line.empty();
     const auto tint = [&](Color c) {

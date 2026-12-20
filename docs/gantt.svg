@@ -1,54 +1,63 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="693.15625" height="418.80002" viewBox="0 0 693.15625 418.80002" stroke-linejoin="round" stroke-linecap="round">
-<rect width="100%" height="100%" fill="rgb(255,255,255)"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="696.78906" height="505.20004" viewBox="0 0 696.78906 505.20004" stroke-linejoin="round" stroke-linecap="round">
 <text xml:space="preserve" x="16" y="33.424999" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Library launch</text>
-<text xml:space="preserve" x="220.42188" y="71.024994" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">03/02</text>
-<path d="M240.78906 91.199997L240.78906 364.79999" fill="none" stroke="rgb(197,207,223)" stroke-width="1"/>
-<text xml:space="preserve" x="303.62189" y="71.024994" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">03/05</text>
-<path d="M323.98907 91.199997L323.98907 364.79999" fill="none" stroke="rgb(197,207,223)" stroke-width="1"/>
-<text xml:space="preserve" x="386.8219" y="71.024994" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">03/08</text>
-<path d="M407.18909 91.199997L407.18909 364.79999" fill="none" stroke="rgb(197,207,223)" stroke-width="1"/>
-<text xml:space="preserve" x="470.02188" y="71.024994" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">03/11</text>
-<path d="M490.38907 91.199997L490.38907 364.79999" fill="none" stroke="rgb(197,207,223)" stroke-width="1"/>
-<text xml:space="preserve" x="553.22192" y="71.024994" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">03/14</text>
-<path d="M573.58911 91.199997L573.58911 364.79999" fill="none" stroke="rgb(197,207,223)" stroke-width="1"/>
-<text xml:space="preserve" x="636.42188" y="71.024994" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">03/17</text>
-<path d="M656.78906 91.199997L656.78906 364.79999" fill="none" stroke="rgb(197,207,223)" stroke-width="1"/>
-<path d="M102.46875 91.199997L656.78906 91.199997" fill="none" stroke="rgb(197,207,223)" stroke-width="1"/>
-<path d="M102.46875 136.79999L656.78906 136.79999" fill="none" stroke="rgb(197,207,223)" stroke-width="1"/>
-<path d="M102.46875 182.39999L656.78906 182.39999" fill="none" stroke="rgb(197,207,223)" stroke-width="1"/>
-<path d="M102.46875 227.99998L656.78906 227.99998" fill="none" stroke="rgb(197,207,223)" stroke-width="1"/>
-<path d="M102.46875 273.59998L656.78906 273.59998" fill="none" stroke="rgb(197,207,223)" stroke-width="1"/>
-<path d="M102.46875 319.20001L656.78906 319.20001" fill="none" stroke="rgb(197,207,223)" stroke-width="1"/>
-<path d="M102.46875 364.79999L656.78906 364.79999" fill="none" stroke="rgb(197,207,223)" stroke-width="1"/>
-<rect x="16" y="93.199997" width="78.46875" height="87.199997" rx="6.4000001" fill="rgb(219,228,248)"/>
-<text xml:space="preserve" x="30.21875" y="143.42499" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Design</text>
-<text xml:space="preserve" x="112.06875" y="120.625" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Loan rules</text>
-<rect x="240.78906" y="100" width="83.200012" height="28" rx="5.1199999" fill="rgb(167,212,215)"/>
-<text xml:space="preserve" x="273.12735" y="120.625" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">3d</text>
-<text xml:space="preserve" x="112.06875" y="166.22499" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Prototype</text>
-<rect x="240.78906" y="145.59999" width="138.66669" height="28" rx="5.1199999" fill="rgb(167,212,215)"/>
-<text xml:space="preserve" x="300.86069" y="166.22499" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">5d</text>
-<rect x="16" y="184.39999" width="78.46875" height="87.199997" rx="6.4000001" fill="rgb(235,232,235)"/>
-<text xml:space="preserve" x="36.734375" y="234.625" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Build</text>
-<text xml:space="preserve" x="112.06875" y="211.82498" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Loan API</text>
-<rect x="323.98907" y="191.19998" width="194.13333" height="28" rx="5.1199999" fill="rgb(173,189,231)"/>
-<text xml:space="preserve" x="411.94635" y="211.82498" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">7d</text>
-<text xml:space="preserve" x="112.06875" y="257.42499" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Reader UI</text>
-<rect x="379.45575" y="236.79999" width="166.39996" height="28" rx="5.1199999" fill="rgb(173,189,231)"/>
-<text xml:space="preserve" x="453.37057" y="257.42499" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">6d</text>
-<rect x="16" y="275.59998" width="78.46875" height="87.200012" rx="6.4000001" fill="rgb(218,235,244)"/>
-<text xml:space="preserve" x="28" y="325.82498" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Release</text>
-<text xml:space="preserve" x="112.06875" y="303.02499" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Integration</text>
-<rect x="545.85571" y="282.39999" width="110.93335" height="28" rx="5.1199999" fill="rgb(228,201,186)"/>
-<text xml:space="preserve" x="591.8927" y="303.02499" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">4d</text>
-<text xml:space="preserve" x="112.06875" y="348.625" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Go live</text>
-<path d="M656.78906 332L666.78906 342L656.78906 352L646.78906 342Z" fill="rgb(138,107,212)"/>
-<rect x="16" y="386.23999" width="11.52" height="11.52" rx="2.8800001" fill="rgb(36,154,142)"/>
-<text xml:space="preserve" x="33.599998" y="398.625" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Done</text>
-<rect x="95.615623" y="386.23999" width="11.52" height="11.52" rx="2.8800001" fill="rgb(51,87,185)"/>
-<text xml:space="preserve" x="113.21562" y="398.625" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Active</text>
-<rect x="180.25468" y="386.23999" width="11.52" height="11.52" rx="2.8800001" fill="rgb(209,122,57)"/>
-<text xml:space="preserve" x="197.85469" y="398.625" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Critical</text>
-<path d="M275.66156 386.23999L281.42157 392L275.66156 397.75998L269.90155 392Z" fill="rgb(138,107,212)"/>
-<text xml:space="preserve" x="287.50156" y="398.625" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Milestone</text>
+<text xml:space="preserve" x="224.05469" y="71.024994" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">03/02</text>
+<path d="M244.42188 91.199997L244.42188 451.20001" fill="none" stroke="rgb(215,223,237)" stroke-width="1" stroke-dasharray="5 5"/>
+<text xml:space="preserve" x="307.2547" y="71.024994" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">03/05</text>
+<path d="M327.62189 91.199997L327.62189 451.20001" fill="none" stroke="rgb(215,223,237)" stroke-width="1" stroke-dasharray="5 5"/>
+<text xml:space="preserve" x="390.45471" y="71.024994" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">03/08</text>
+<path d="M410.8219 91.199997L410.8219 451.20001" fill="none" stroke="rgb(215,223,237)" stroke-width="1" stroke-dasharray="5 5"/>
+<text xml:space="preserve" x="473.65469" y="71.024994" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">03/11</text>
+<path d="M494.02188 91.199997L494.02188 451.20001" fill="none" stroke="rgb(215,223,237)" stroke-width="1" stroke-dasharray="5 5"/>
+<text xml:space="preserve" x="556.85474" y="71.024994" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">03/14</text>
+<path d="M577.22192 91.199997L577.22192 451.20001" fill="none" stroke="rgb(215,223,237)" stroke-width="1" stroke-dasharray="5 5"/>
+<text xml:space="preserve" x="640.05469" y="71.024994" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">03/17</text>
+<path d="M660.42188 91.199997L660.42188 451.20001" fill="none" stroke="rgb(215,223,237)" stroke-width="1" stroke-dasharray="5 5"/>
+<path d="M102.46875 91.199997L660.42188 91.199997" fill="none" stroke="rgb(215,223,237)" stroke-width="1"/>
+<path d="M102.46875 151.2L660.42188 151.2" fill="none" stroke="rgb(215,223,237)" stroke-width="1"/>
+<path d="M102.46875 211.2L660.42188 211.2" fill="none" stroke="rgb(215,223,237)" stroke-width="1"/>
+<path d="M102.46875 271.20001L660.42188 271.20001" fill="none" stroke="rgb(215,223,237)" stroke-width="1"/>
+<path d="M102.46875 331.20001L660.42188 331.20001" fill="none" stroke="rgb(215,223,237)" stroke-width="1"/>
+<path d="M102.46875 391.20001L660.42188 391.20001" fill="none" stroke="rgb(215,223,237)" stroke-width="1"/>
+<path d="M102.46875 451.20001L660.42188 451.20001" fill="none" stroke="rgb(215,223,237)" stroke-width="1"/>
+<path d="M327.62189 121.2L338.50189 121.2L340.06635 121.34222L341.34634 121.76888L342.34189 122.48L343.05301 123.47556L343.47968 124.75555L343.62189 126.32L343.62189 140L343.84412 142.44444L344.51077 144.44444L345.62189 146L347.17743 147.11111L349.17743 147.77777L351.62189 148L407.08856 148L409.53302 148.22223L411.53302 148.88889L413.08856 150L414.19968 151.55556L414.86633 153.55556L415.08856 156L415.08856 206.39999L414.86633 208.84444L414.19968 210.84444L413.08856 212.39999L411.53302 213.51111L409.53302 214.17776L407.08856 214.39999L345.5419 214.39999L344.95523 214.45332L344.47522 214.61333L344.1019 214.87999L343.83524 215.25333L343.67523 215.73332L343.62189 216.31999L343.62189 227.2" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<path d="M343.62189 227.2L348.8443 216.31999L338.39948 216.31999Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
+<path d="M383.08856 181.2L393.96857 181.2L395.53302 181.34222L396.81302 181.76889L397.80856 182.48L398.51968 183.47556L398.94635 184.75555L399.08856 186.31999L399.08856 200L398.86633 202.44444L398.19968 204.44444L397.08856 206L395.53302 207.11111L393.53302 207.77777L391.08856 208L303.62189 208L301.17743 208.22223L299.17743 208.88889L297.62189 210L296.51077 211.55556L295.84412 213.55556L295.62189 216L295.62189 266.39999L295.84412 268.84442L296.51077 270.84442L297.62189 272.39999L299.17743 273.51111L301.17743 274.17776L303.62189 274.39999L397.16855 274.39999L397.75522 274.45334L398.23523 274.61334L398.60855 274.88L398.87521 275.25333L399.03522 275.73334L399.08856 276.32001L399.08856 287.20001" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<path d="M399.08856 287.20001L404.31097 276.32001L393.86615 276.32001Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
+<path d="M521.75525 241.2L532.63519 241.2L534.19965 241.34222L535.47968 241.76889L536.47522 242.48001L537.18634 243.47557L537.61304 244.75557L537.75525 246.32002L537.75525 260L537.97748 262.44446L538.64417 264.44446L539.75525 266L541.31079 267.11111L543.31079 267.77777L545.75525 268L573.48853 268L575.93298 268.22223L577.93298 268.88889L579.48853 270L580.59961 271.55554L581.2663 273.55554L581.48853 276L581.48853 347.20001" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<path d="M581.48853 347.20001L586.71094 336.32001L576.26611 336.32001Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
+<path d="M549.48853 301.20001L560.36853 301.20001L561.93298 301.34222L563.21295 301.76889L564.2085 302.48001L564.91962 303.47556L565.34631 304.75555L565.48853 306.32001L565.48853 347.20001" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<path d="M565.48853 347.20001L570.71094 336.32001L560.26611 336.32001Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
+<path d="M660.42188 361.20001L671.30188 361.20001L672.86633 361.34222L674.1463 361.76889L675.14185 362.48001L675.85297 363.47556L676.27966 364.75555L676.42188 366.32001L676.42188 383.20001L676.19965 385.64447L675.53296 387.64447L674.42188 389.20001L672.86633 390.31113L670.86633 390.97778L668.42188 391.20001L668.42188 391.20001L665.97742 391.42224L663.97742 392.0889L662.42188 393.20001L661.31079 394.75555L660.6441 396.75555L660.42188 399.20001L660.42188 411.20001" fill="none" stroke="rgb(75,94,128)" stroke-width="1.6"/>
+<path d="M660.42188 411.20001L665.64429 400.32001L655.19946 400.32001Z" fill="rgb(75,94,128)" stroke="rgb(75,94,128)" stroke-width="1.4"/>
+<rect x="16" y="93.199997" width="78.46875" height="116" rx="6.4000001" fill="rgb(201,213,241)"/>
+<text xml:space="preserve" x="30.21875" y="157.825" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Design</text>
+<text xml:space="preserve" x="112.06875" y="127.825" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Loan rules</text>
+<rect x="244.42188" y="107.2" width="83.200012" height="28" rx="5.1199999" fill="rgb(133,197,196)"/>
+<text xml:space="preserve" x="276.76016" y="127.825" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(22,30,44)">3d</text>
+<text xml:space="preserve" x="112.06875" y="187.825" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Prototype</text>
+<rect x="244.42188" y="167.2" width="138.66669" height="28" rx="5.1199999" fill="rgb(133,197,196)"/>
+<text xml:space="preserve" x="304.4935" y="187.825" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(22,30,44)">5d</text>
+<rect x="16" y="213.2" width="78.46875" height="116" rx="6.4000001" fill="rgb(232,220,215)"/>
+<text xml:space="preserve" x="36.734375" y="277.82498" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Build</text>
+<text xml:space="preserve" x="112.06875" y="247.825" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Loan API</text>
+<rect x="327.62189" y="227.2" width="194.13333" height="28" rx="5.1199999" fill="rgb(141,162,219)"/>
+<text xml:space="preserve" x="415.57916" y="247.825" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(22,30,44)">7d</text>
+<text xml:space="preserve" x="112.06875" y="307.82501" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Reader UI</text>
+<rect x="383.08856" y="287.20001" width="166.39996" height="28" rx="5.1199999" fill="rgb(141,162,219)"/>
+<text xml:space="preserve" x="457.00339" y="307.82501" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(22,30,44)">6d</text>
+<rect x="16" y="333.20001" width="78.46875" height="116" rx="6.4000001" fill="rgb(198,226,232)"/>
+<text xml:space="preserve" x="28" y="397.82501" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(26,42,66)">Release</text>
+<text xml:space="preserve" x="112.06875" y="367.82501" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Integration</text>
+<rect x="549.48853" y="347.20001" width="110.93335" height="28" rx="5.1199999" fill="rgb(223,181,152)"/>
+<text xml:space="preserve" x="595.52551" y="367.82501" font-size="16" font-weight="600" font-family="sans-serif" fill="rgb(22,30,44)">4d</text>
+<text xml:space="preserve" x="112.06875" y="427.82501" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(26,42,66)">Go live</text>
+<path d="M660.42188 411.20001L670.42188 421.20001L660.42188 431.20001L650.42188 421.20001Z" fill="rgb(138,107,212)"/>
+<rect x="16" y="472.64001" width="11.52" height="11.52" rx="2.8800001" fill="rgb(36,154,142)"/>
+<text xml:space="preserve" x="33.599998" y="485.02502" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Done</text>
+<rect x="95.615623" y="472.64001" width="11.52" height="11.52" rx="2.8800001" fill="rgb(51,87,185)"/>
+<text xml:space="preserve" x="113.21562" y="485.02502" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Active</text>
+<rect x="180.25468" y="472.64001" width="11.52" height="11.52" rx="2.8800001" fill="rgb(209,122,57)"/>
+<text xml:space="preserve" x="197.85469" y="485.02502" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Critical</text>
+<path d="M275.66156 472.64001L281.42157 478.40002L275.66156 484.16L269.90155 478.40002Z" fill="rgb(138,107,212)"/>
+<text xml:space="preserve" x="287.50156" y="485.02502" font-size="16" font-weight="400" font-family="sans-serif" fill="rgb(42,60,92)">Milestone</text>
 </svg>

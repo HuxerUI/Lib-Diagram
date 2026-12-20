@@ -157,7 +157,7 @@ struct DiagramSvgOptions {
 enum class DiagramElementKind {
   /// A flowchart node, activity step or mind map topic.
   Node,
-  /// A graph connector, state transition or relationship.
+  /// A graph connector, state transition, relationship or explicit Gantt dependency.
   Edge,
   /// A subgraph, namespace, composite state, system boundary, service group, schedule section or frame.
   Group,

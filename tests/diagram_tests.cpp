@@ -89,26 +89,22 @@ const huxerui::diagram::detail::HitRegion& EdgeHit(const DiagramLayout& layout, 
 }
 
 void GraphCapabilities() {
-  for (const auto source : preview::kSamples) {
+  auto check = [](std::string_view source) {
     const auto doc = ParseDiagram(source);
     const auto type = doc.Type();
-    const bool supported = type == DiagramType::Flowchart || type == DiagramType::Class ||
-                           type == DiagramType::State || type == DiagramType::EntityRelationship ||
-                           type == DiagramType::Requirement || type == DiagramType::UseCase ||
-                           type == DiagramType::Swimlane || type == DiagramType::Architecture;
+    const bool adaptive = type == DiagramType::Gantt;
+    const bool graph = !adaptive && type != DiagramType::Sequence && type != DiagramType::MindMap;
     Check(SupportsLayoutMode(type, DiagramLayoutMode::Classic) &&
               SupportsAppearance(doc, DiagramAppearance::Classic), "Classic diagram capabilities");
-    Check(SupportsLayoutMode(doc, DiagramLayoutMode::Orthogonal) == supported &&
-              SupportsAppearance(type, DiagramAppearance::Layered) == supported, "Mermaid capabilities");
-  }
-  for (const auto& sample : preview::kPlantSamples) {
-    const auto doc = ParseDiagram(sample.source);
-    const bool supported = doc.Type() == DiagramType::Component || doc.Type() == DiagramType::Class ||
-                           doc.Type() == DiagramType::State || doc.Type() == DiagramType::Activity ||
-                           doc.Type() == DiagramType::EntityRelationship || doc.Type() == DiagramType::UseCase;
-    Check(SupportsLayoutMode(doc.Type(), DiagramLayoutMode::Orthogonal) == supported &&
-              SupportsAppearance(doc, DiagramAppearance::Layered) == supported, "PlantUML capabilities");
-  }
+    Check(SupportsLayoutMode(doc, DiagramLayoutMode::Orthogonal) == graph &&
+              SupportsLayoutMode(type, DiagramLayoutMode::Orthogonal) == graph &&
+              SupportsLayoutMode(doc, DiagramLayoutMode::Adaptive) == adaptive &&
+              SupportsLayoutMode(type, DiagramLayoutMode::Adaptive) == adaptive &&
+              SupportsAppearance(doc, DiagramAppearance::Layered) == (adaptive || graph) &&
+              SupportsAppearance(type, DiagramAppearance::Layered) == (adaptive || graph), "Layout capabilities");
+  };
+  for (const auto source : preview::kSamples) check(source);
+  for (const auto& sample : preview::kPlantSamples) check(sample.source);
   Check(!SupportsAppearance(DiagramType::Unknown, DiagramAppearance::Classic) &&
             !SupportsLayoutMode(DiagramType::Unknown, DiagramLayoutMode::Classic), "Unknown diagram type");
   for (const auto& doc : {DiagramDocument{}, ParseDiagram("flowchart LR\nA -->")})
@@ -509,6 +505,11 @@ DiagramLayout CheckAppearance(std::string_view source, DiagramLayoutMode mode) {
 DiagramLayout CheckGraphPresets(std::string_view source) {
   CheckAppearance(source, DiagramLayoutMode::Classic);
   return CheckAppearance(source, DiagramLayoutMode::Orthogonal);
+}
+
+DiagramLayout CheckAdaptivePresets(std::string_view source) {
+  CheckAppearance(source, DiagramLayoutMode::Classic);
+  return CheckAppearance(source, DiagramLayoutMode::Adaptive);
 }
 
 void StateRouting() {
@@ -1235,6 +1236,50 @@ void GanttDependencies() {
   };
   Check(reference(0) == "[Check]" && reference(1) == "[A]'s start" && reference(2) == "[Check]'s end",
         "Locate the reference on the constraint line");
+}
+
+void AdaptiveGantt() {
+  using namespace huxerui::diagram::detail;
+  const auto source = preview::kSamples[8];
+  const auto chart = CheckAdaptivePresets(source);
+  const auto& scene = LayoutAccess::Get(chart);
+  Check(chart.Elements().size() == Render(source).Elements().size() + 5, "Only explicit dependencies add edges");
+  for (int i = 0; i < 5; ++i) {
+    const auto& hit = EdgeHit(chart, i);
+    const auto range = Find(chart, "edge:" + std::to_string(i)).source_range;
+    Check(source.substr(range.begin, range.end - range.begin) == hit.from, "Dependency source token");
+    for (const auto point : hit.line)
+      Check(point.y >= hit.line.front().y - .01F && point.y <= hit.line.back().y + .01F,
+            "Dependency stays between its task rows");
+    const auto p = (hit.line[0] + hit.line[1]) / 2;
+    const auto item = chart.HitTest(p);
+    Check(item && item->id == "edge:" + std::to_string(i), "Select a dependency by its path");
+    for (const auto& task : chart.Elements()) {
+      if (task.kind != DiagramElementKind::Task || task.id == hit.from || task.id == hit.to) continue;
+      for (size_t j = 1; j < hit.line.size(); ++j)
+        Check(!task.bounds.Contains((hit.line[j - 1] + hit.line[j]) / 2), "Dependency bypasses task bars");
+    }
+  }
+  const auto& first = EdgeHit(chart, 2);
+  const auto& second = EdgeHit(chart, 3);
+  Check(first.to == "qa" && second.to == "qa" && first.line.back() != second.line.back(), "Separate join ports");
+  const auto effect = scene.Highlight(DiagramElementKey{DiagramElementKind::Task, "qa"}, true, {});
+  Check(std::count(effect.elements.begin(), effect.elements.end(), Emphasis::Related) == 6,
+        "Direct Gantt prerequisites and successors");
+  const auto plant = CheckAdaptivePresets(preview::kPlantSamples[8].source);
+  Check(EdgeHit(plant, 0).from == "Audit" && plant.ToSvg().find("60%") != std::string::npos, "Progress and aliases");
+  const DiagramLayoutOptions opts{.layout_mode = DiagramLayoutMode::Adaptive};
+  const auto relative = Render("@startgantt\n[A] lasts 1 day then [B] lasts 1000 days\n"
+                               "[C] starts at [A]'s start\n@endgantt", opts);
+  Check(std::abs(EdgeHit(relative, 1).line.front().x - Find(relative, "A").bounds.x) < .01F &&
+            relative.ToSvg().find("D+1001") != std::string::npos &&
+            relative.ToSvg().find(">1d<") != std::string::npos, "Start anchor, relative axis and short task label");
+  const auto implicit = Render("gantt\nA :2024-02-28, 2d\nB :1d", opts);
+  Check(implicit.Elements().size() == 2, "Implicit scheduling adds no links");
+  const auto day = Render("gantt\nShip :milestone, 2024-02-29, 0d", opts).ToSvg();
+  Check(day.find("2024-02-29") != day.npos && day.find("2024-02-29") == day.rfind("2024-02-29"),
+        "Single milestone tick");
+  Check(Render("gantt\nHistory :0001-01-01, 9999-12-31", opts).ToSvg().size() < 16000, "Bounded adaptive axis");
 }
 
 void Gantt() {
@@ -2059,6 +2104,10 @@ void Preview() {
   ui.Find(UiSelector::Text("PlantUML")).Tap();
   ui.Pump();
   Check(ui.Find(UiSelector::Text("@startgantt")).Exists(), "Keep Gantt when switching to PlantUML");
+  Check(ui.Find(UiSelector::Text("Adaptive")).Exists() && colors.One().enabled, "Adaptive Gantt preview");
+  routing.Tap();
+  ui.Pump();
+  Check(ui.Find(UiSelector::Key("diagram")).Exists(), "Gantt dependency preview");
   samples.Tap();
   ui.Pump();
   ui.Find(UiSelector::Text("Use case")).Tap();
@@ -2157,7 +2206,9 @@ struct EncodingTest {
         std::vector<std::string_view> inputs(preview::kSamples.begin(), preview::kSamples.end());
         for (const auto& sample : preview::kPlantSamples) inputs.push_back(sample.source);
         for (auto source : inputs) {
-          auto bitmap = Render(source, {.layout_mode = DiagramLayoutMode::Orthogonal,
+          const bool adaptive = SupportsLayoutMode(ParseDiagram(source), DiagramLayoutMode::Adaptive);
+          auto bitmap = Render(source, {.layout_mode = adaptive ? DiagramLayoutMode::Adaptive
+                                                                : DiagramLayoutMode::Orthogonal,
                                         .appearance = DiagramAppearance::Layered}).RenderBitmap();
           Check(bitmap.Succeeded(), "Preview bitmap");
           png = co_await bitmap->EncodeAsync({.format = ImageFormat::Png});
@@ -2259,6 +2310,7 @@ int main() {
   run("Architecture routing", ArchitectureRouting);
   run("PlantUML Gantt", PlantGantt);
   run("Gantt dependencies", GanttDependencies);
+  run("Adaptive Gantt", AdaptiveGantt);
   run("Gantt", Gantt);
   run("Requirements", Requirements);
   run("Requirement routing", RequirementRouting);

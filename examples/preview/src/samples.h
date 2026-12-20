@@ -340,7 +340,8 @@ title Digital library launch
 Project starts 2026-03-02
 -- Prepare --
 [Catalog audit] as [Audit] lasts 4 days and is 100% completed
-[Import titles] as [Import] starts at [Audit]'s end and requires 1 week
+  [Import titles] as [Import] requires 1 week
+  [Import] starts at [Audit]'s end
 [Import] is 60% completed
 -- Launch --
 [Verify search] as [Test] starts at [Import]'s end and lasts 3 days

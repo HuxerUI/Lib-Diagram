@@ -10,7 +10,7 @@ no WebView, JavaScript diagram engine or external rendering service.
 ## Gallery
 
 Select a diagram to open the full-size SVG exported by Lib-Diagram. Examples use
-[orthogonal routing and layered colors](#routing-and-graph-styles) where supported.
+[enhanced layouts and layered colors](#routing-and-graph-styles) where supported.
 
 <table>
   <tr valign="top">
@@ -487,6 +487,13 @@ independent task an explicit start date in `YYYY-MM-DD` format. A duration alone
 task's end. Use `after` with one or more task IDs to start at the latest of their end dates. Tasks stay in
 source order on the chart. End dates are exclusive.
 
+**Adaptive** measures date labels, keeps both ends of the time axis visible and moves durations or
+completion percentages outside short bars. It draws explicit dependencies from Mermaid `after` and
+PlantUML `then` or task references. A start reference leaves the start of the preceding bar. A finish
+reference leaves its end. Implicit scheduling after the previous task produces no arrow. **Layered**
+softens the grid and emphasizes sections, task states and milestones. Critical tasks use the source's
+`crit` flag.
+
 ```text
 gantt
   title Library launch
@@ -597,17 +604,20 @@ invalid documents return false for both queries.
 ```cpp
 const auto document = ParseDiagram(source);
 const bool canRoute = SupportsLayoutMode(document, DiagramLayoutMode::Orthogonal);
+const bool canAdapt = SupportsLayoutMode(document, DiagramLayoutMode::Adaptive);
 const bool canStyle = SupportsAppearance(document, DiagramAppearance::Layered);
 ```
 
-Flowcharts, component, class, state, ER, requirement, use case, swimlane, activity and architecture
-diagrams support two independent options. Both default to `Classic`. Other diagram types keep their
-existing layout and drawing rules.
+Layout and appearance are independent. Both default to `Classic`. Unsupported layout modes keep
+classic geometry. Flowcharts, component, class, state, ER, requirement, use case, swimlane, activity
+and architecture diagrams support orthogonal routing.
 
 - `DiagramLayoutMode::Orthogonal` prefers horizontal and vertical segments. It separates return paths,
   connects ports at their final positions and places captions beside clear segments where possible.
   Short vertical class chains with comparable widths align their boxes. When no clear route is found,
   the affected edge retains its original path.
+- `DiagramLayoutMode::Adaptive` fits Gantt charts to their content. Zooming or resizing the view
+  keeps the measured scene intact.
 - `DiagramAppearance::Layered` distinguishes terminals, decisions, ports, return edges, headings and traceability roles.
   Switching the preset alone keeps the same node positions and hit regions.
 
@@ -680,6 +690,8 @@ Component diagrams report `Component` for components and data stores, `Interface
 `Port` for boundary connection points.
 Architecture diagrams report `Service`, `Junction`, `Group` and `Edge`. Gantt sections use `Group`. Both the
 task label and the bar or diamond return the same `Task` or `Milestone` with its declaration range.
+Adaptive Gantt dependencies use `Edge` with the reference's source range. Clear a selected dependency
+when returning to classic layout.
 
 For a controlled selection, keep the element key in application state. A tap on empty canvas requests
 `std::nullopt`. Returning a key through `Selection()` updates the view without firing a click or another
@@ -696,8 +708,9 @@ return Diagram(layout)
 ```
 
 `HighlightRelated()` emphasizes directly connected nodes and links, or the endpoints of the selected link.
-Sequence messages connect their sender and receiver. Groups, notes and elements without recorded connections
-(including Gantt tasks) retain their selection outline. Highlighting is off by default and never affects exports.
+Sequence messages connect their sender and receiver. Adaptive Gantt tasks highlight their direct
+prerequisites and successors. Groups, notes and elements without recorded connections retain their
+selection outline. Highlighting is off by default and never affects exports.
 Requirement blocks report `Requirement` or `RequirementElement` with the entire declaration range.
 The [preview](examples/preview/src/preview.cpp) links source ranges and diagram elements in both directions.
 Use the element picker to focus a target, or choose a candidate when a statement describes several elements.
@@ -805,7 +818,7 @@ huxerui run windows -e preview
 
 Choose Mermaid or PlantUML, select a [sample](examples/preview/src/samples.h) and edit its source.
 Switching languages loads the corresponding example when available, or the sequence example otherwise.
-For supported diagrams, toggle **Orthogonal** (or **Optimize routes**) and **Layered** independently. The preview
+Toggle **Orthogonal**, **Optimize routes** or **Adaptive** independently of **Layered**. The preview
 starts with both enabled. Turn both off to compare the classic rendering.
 Use **Export** to save the current diagram with those settings. The preview grid stays out of exported files.
 On Web, a separate **Save** action opens the browser

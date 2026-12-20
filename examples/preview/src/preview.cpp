@@ -561,7 +561,8 @@ DiagramLayoutMode EnhancedMode(const DiagramDocument& document) {
     const bool tracks = family == DiagramType::Swimlane || family == DiagramType::Activity ||
                         family == DiagramType::Architecture;
     const bool adaptive = mode == DiagramLayoutMode::Adaptive;
-    const auto hint = adaptive ? "Fit the layout to the diagram content"
+    const auto hint = family == DiagramType::Gantt ? "Show task dependencies and fit date labels"
+                      : adaptive ? "Fit the layout to the diagram content"
                       : family == DiagramType::Architecture ? "Separate shared ports and avoid service labels"
                       : tracks ? "Separate branches, handoffs and returns"
                                : "Route connections horizontally and vertically";
@@ -569,7 +570,10 @@ DiagramLayoutMode EnhancedMode(const DiagramDocument& document) {
       std::move(heading),
       Row {
         Switch(adaptive ? "Adaptive" : tracks ? "Optimize routes" : "Orthogonal", enhanced)
-          .OnChanged([enhanced, controller](bool enabled) {
+          .OnChanged([enhanced, controller, family, selected](bool enabled) {
+            if (!enabled && family == DiagramType::Gantt && selected->has_value() &&
+                selected->value().kind == DiagramElementKind::Edge)
+              selected = std::nullopt;
             enhanced = enabled;
             controller.ResetView();
           })
