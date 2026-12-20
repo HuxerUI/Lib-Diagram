@@ -49,6 +49,10 @@ struct DiagramPalette {
   std::optional<Color> return_edge{};
   /// Optional fill for entity names above their attribute rows.
   std::optional<Color> entity_header_fill{};
+  /// Optional fill for requirement names and identifiers.
+  std::optional<Color> requirement_header_fill{};
+  /// Optional fill for external element names in requirement diagrams.
+  std::optional<Color> element_header_fill{};
 
   /// @return The default palette for layout on a light surface.
   static DiagramPalette Light();

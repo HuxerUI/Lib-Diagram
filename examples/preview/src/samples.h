@@ -137,7 +137,7 @@ inline constexpr std::array<std::string_view, 11> kSamples = {
   direction TB
   requirement Renewal {
     id: "R-01"
-    text: "Readers can renew online"
+    text: "Readers can renew loans online"
     risk: medium
     verifymethod: demonstration
   }
@@ -155,12 +155,15 @@ inline constexpr std::array<std::string_view, 11> kSamples = {
   }
   element HoldAPI {
     type: API
+    docref: "GET /holds"
   }
   element RenewalTests {
-    type: TestCase
+    type: Test suite
+    docref: "TS-07"
   }
   element Calendar {
     type: Service
+    docref: "Due date rules"
   }
   Renewal - contains -> Holds
   Renewal - contains -> DueDate

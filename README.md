@@ -40,7 +40,7 @@ Select a diagram to open the full-size SVG exported by Lib-Diagram. Examples use
     </td>
     <td align="center">
       <strong>Requirements</strong><br>
-      <a href="docs/requirement.svg"><img src="docs/requirement.svg" alt="Renewal rules, implementations and shared tests"></a>
+      <a href="docs/requirement.svg"><img src="docs/requirement.svg" alt="Renewal rules with two services and a shared verification suite"></a>
     </td>
   </tr>
   <tr valign="top">
@@ -519,6 +519,12 @@ Use one field per line. External elements accept `type` and `docref`. References
 Relationships accept `contains`, `copies`, `derives`, `satisfies`, `verifies`, `refines` and `traces`,
 including reverse notation such as `Holds <- verifies - RenewalTests`. Set `direction` to `TB`, `BT`, `LR` or `RL`.
 
+Orthogonal routing aligns cards of similar depth in a rank and uses separate attachment points for
+shared verification links where space permits. The arrows still follow the source relationship.
+Layered styling pairs verification links with their test elements in violet and implementation links
+with their elements in teal. Risk labels retain their text alongside colored indicators.
+Override the two heading fills with `requirement_header_fill` and `element_header_fill` on `DiagramPalette`.
+
 ### Swimlane diagrams
 
 A [swimlane diagram](https://mermaid.js.org/syntax/swimlanes.html) shows how a process moves between
@@ -577,14 +583,15 @@ const bool canRoute = SupportsLayoutMode(document, DiagramLayoutMode::Orthogonal
 const bool canStyle = SupportsAppearance(document, DiagramAppearance::Layered);
 ```
 
-Flowcharts, component, class, state, ER and lane-free activity diagrams support two independent options.
-Both default to `Classic`. Other diagram types keep their existing layout and drawing rules.
+Flowcharts and diagrams of components, classes, states, entities, requirements and activities without
+lanes support two independent options. Both default to `Classic`. Other diagram types keep their
+existing layout and drawing rules.
 
 - `DiagramLayoutMode::Orthogonal` prefers horizontal and vertical segments. It separates return paths,
   connects ports at their final positions and places captions beside clear segments where possible.
   Short vertical class chains with comparable widths align their boxes. When no clear route is found,
   the affected edge retains its original path.
-- `DiagramAppearance::Layered` distinguishes terminals, decisions, ports, return edges and class headers.
+- `DiagramAppearance::Layered` distinguishes terminals, decisions, ports, return edges, headings and traceability roles.
   Switching the preset alone keeps the same node positions and hit regions.
 
 Share a `DiagramStyle` across a subtree with `ProvideEnvironment`. For an application-wide default,
@@ -614,8 +621,8 @@ View ReviewDiagrams(std::string_view workflow, std::string_view classes) {
 All sizes are in DIPs. A zero corner radius keeps sharp bends. Larger radii are limited by the space
 available near arrows and adjacent bends. Stroke widths must be finite and positive. Thick connections
 use twice the base edge width. To customize role colors, set `decision_fill`, `port_fill`,
-`class_header_fill`, `entity_header_fill` or `return_edge` on a `DiagramPalette` created with `Light()`, `Dark()`
-or `FromTheme(theme)`.
+`class_header_fill`, `entity_header_fill`, `requirement_header_fill`, `element_header_fill` or `return_edge`
+on a `DiagramPalette` created with `Light()`, `Dark()` or `FromTheme(theme)`.
 
 ### Viewport commands
 

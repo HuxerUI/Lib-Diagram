@@ -99,7 +99,7 @@ struct Search {
       return;
     }
     const float penalty = returning ? 12 * gap : 0;
-    // Facing tables can share a straight track even when neither center projects onto the other table.
+    // Facing boxes can share a straight track even when their center axes miss each other.
     if (flatStart && flatEnd) {
       const float x = std::max(from.x, to.x), y = std::max(from.y, to.y);
       const float w = std::min(from.x + from.width, to.x + to.width) - x;
@@ -244,6 +244,7 @@ void RouteGraph(Builder& builder, const Model& model, std::span<const Rect> node
   const auto count = static_cast<int>(graph.nodes.size());
   const float gap = std::max(options.font_size, options.edge_spacing);
   const bool entity = model.kind == DiagramType::EntityRelationship;
+  const bool flat = entity || model.kind == DiagramType::Requirement;
   const float marker = entity ? builder.CardinalityLength() : 0;
   const auto fixed = obstacles.size();
   auto portSide = [&](int id, int other) -> Point {
@@ -296,8 +297,8 @@ void RouteGraph(Builder& builder, const Model& model, std::span<const Rect> node
       acrossFirst = vertical ? shape == NodeShape::Choice :
                               z < count && graph.nodes[z].shape == NodeShape::Final;
     }
-    search.Connect(route.returning, a == z, offset, entity || shape == NodeShape::Component || shape == NodeShape::Bar,
-                   entity || target == NodeShape::Bar, acrossFirst);
+    search.Connect(route.returning, a == z, offset, flat || shape == NodeShape::Component || shape == NodeShape::Bar,
+                   flat || target == NodeShape::Bar, acrossFirst);
     if (search.path.empty()) continue;
     route.orthogonal = true;
     float longest = 0;

@@ -93,7 +93,8 @@ void GraphCapabilities() {
     const auto doc = ParseDiagram(source);
     const auto type = doc.Type();
     const bool supported = type == DiagramType::Flowchart || type == DiagramType::Class ||
-                           type == DiagramType::State || type == DiagramType::EntityRelationship;
+                           type == DiagramType::State || type == DiagramType::EntityRelationship ||
+                           type == DiagramType::Requirement;
     Check(SupportsLayoutMode(type, DiagramLayoutMode::Classic) &&
               SupportsAppearance(doc, DiagramAppearance::Classic), "Classic diagram capabilities");
     Check(SupportsLayoutMode(doc, DiagramLayoutMode::Orthogonal) == supported &&
@@ -1124,6 +1125,51 @@ void Gantt() {
   Check(name && name->id == row.id, "Task name hit");
 }
 
+void RequirementRouting() {
+  const auto source = preview::kSamples[9];
+  const auto graph = CheckGraphPresets(source);
+  const auto tests = Find(graph, "RenewalTests").bounds;
+  Check(EdgeHit(graph, 3).line.front() != EdgeHit(graph, 4).line.front(), "Separate shared test connections");
+  for (int i = 0; i < 6; ++i) {
+    const auto& hit = EdgeHit(graph, i);
+    const auto label = graph.HitTest(Middle(hit.label));
+    Check(label && label->id == "edge:" + std::to_string(i), "Traceability label hit");
+    if (i == 3 || i == 4) {
+      const auto child = Find(graph, i == 3 ? "Holds" : "DueDate").bounds;
+      Check(std::abs(hit.line.front().y - tests.y) < .01F &&
+                std::abs(hit.line.back().y - child.y - child.height) < .01F, "Verification points to requirement");
+    }
+  }
+  auto palette = DiagramPalette::Dark();
+  palette.requirement_header_fill = Color::Rgb(34, 45, 56);
+  palette.element_header_fill = Color::Rgb(56, 67, 78);
+  palette.return_edge = Color::Rgb(123, 45, 67);
+  const auto svg = Render(source, {.palette = palette, .layout_mode = DiagramLayoutMode::Orthogonal,
+                                   .appearance = DiagramAppearance::Layered}).ToSvg();
+  Check(svg.find("rgb(34,45,56)") != svg.npos && svg.find("rgb(56,67,78)") != svg.npos &&
+            svg.find("rgb(123,45,67)") == svg.npos, "Trace roles independent of return edges");
+  const std::string peers = R"(requirementDiagram
+    requirement Root {
+      id: R
+    }
+    requirement A {
+      text: Read
+      risk: Low
+    }
+    requirement B {
+      text: Write
+    }
+    Root - contains -> A
+    Root - contains -> B)";
+  const auto aligned = CheckGraphPresets(peers);
+  Check(Find(aligned, "A").bounds.height == Find(aligned, "B").bounds.height, "Align adjacent card edges");
+  for (std::string direction : {"LR", "RL", "BT"}) {
+    auto rotated = std::string(source);
+    rotated.replace(rotated.find("TB"), 2, direction);
+    CheckGraphPresets(rotated);
+  }
+}
+
 void Requirements() {
   const auto source = preview::kSamples[9];
   const auto layout = Render(source);
@@ -2014,6 +2060,7 @@ int main() {
   run("PlantUML Gantt", PlantGantt);
   run("Gantt", Gantt);
   run("Requirements", Requirements);
+  run("Requirement routing", RequirementRouting);
   run("Swimlanes", Swimlanes);
   run("Diagnostics", Diagnostics);
   run("CacheAndExport", CacheAndExport);

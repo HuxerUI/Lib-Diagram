@@ -41,7 +41,8 @@ void Validate(const DiagramLayoutOptions& o) {
   if (o.palette) {
     const auto& p = *o.palette;
     if (p.background) Validate(*p.background);
-    for (auto color : {p.decision_fill, p.port_fill, p.class_header_fill, p.return_edge, p.entity_header_fill})
+    for (auto color : {p.decision_fill, p.port_fill, p.class_header_fill, p.return_edge, p.entity_header_fill,
+                       p.requirement_header_fill, p.element_header_fill})
       if (color) Validate(*color);
     for (auto c : {p.text, p.node_fill, p.node_border, p.edge, p.edge_label, p.group_fill, p.group_border, p.accent,
                    p.note_fill, p.note_border})

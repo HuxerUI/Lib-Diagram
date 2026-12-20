@@ -129,7 +129,7 @@ public:
   void Element(DiagramElement item, HitRegion hit = {});
   void Finish();
   Size MeasureRequirement(const Node& node);
-  void DrawRequirement(const Node& node, Rect bounds);
+  void DrawRequirement(const Node& node, Rect bounds, bool verifier);
   Size MeasureEntity(const Node& entity);
   void DrawEntity(const Node& entity, Rect bounds, const NodeStyle& style);
   float CardinalityLength() const;

@@ -91,18 +91,28 @@ Size Builder::MeasureRequirement(const Node& node) {
   return MeasureCard(*this, node).size;
 }
 
-void Builder::DrawRequirement(const Node& node, Rect bounds) {
+void Builder::DrawRequirement(const Node& node, Rect bounds, bool verifier) {
   const auto card = MeasureCard(*this, node);
   const bool external = node.shape == NodeShape::RequirementElement;
-  const auto accent = external ? SeriesColor(2) : palette.node_border;
+  const bool layered = options.appearance == DiagramAppearance::Layered;
+  const auto accent = external ? SeriesColor(layered && verifier ? 3 : 2) : palette.node_border;
   const auto ink = MixColor(accent, palette.text, .45F);
-  const auto fill = palette.background.value_or(palette.node_fill);
+  const auto fill = layered ? MixColor(palette.node_fill, LabelInk(palette.text), .7F) :
+                              palette.background.value_or(palette.node_fill);
   const auto radius = em * .58F;
   const auto x = bounds.x + em;
-  RectBox(bounds, MixColor(fill, accent, .04F), accent, radius);
+  // Keep the original card outline at the default graph stroke setting.
+  const float width = options.node_border_width == DiagramLayoutOptions{}.node_border_width ?
+                      1.4F : options.node_border_width;
+  RectBox(bounds, MixColor(fill, accent, .04F), accent, radius, width);
   const auto header = Rect{bounds.x + 1, bounds.y + 1, bounds.width - 2, card.heading - 1};
-  RectBox(header, MixColor(fill, accent, .15F), {}, radius, 0);
-  Text(card.title, {x, Center(header).y}, ink, true, false, false, true);
+  const auto custom = external ? palette.element_header_fill : palette.requirement_header_fill;
+  const auto heading = custom.value_or(MixColor(fill, accent, layered ? .21F : .15F));
+  if (layered || custom)
+    Header(bounds, card.heading, radius, width, heading);
+  else
+    RectBox(header, heading, {}, radius, 0);
+  Text(card.title, {x, Center(header).y}, custom ? LabelInk(heading) : ink, true, false, false, true);
   float y = bounds.y + card.heading;
   auto row = [&](std::string_view label, Color color) {
     if (label.empty()) return;
@@ -113,6 +123,15 @@ void Builder::DrawRequirement(const Node& node, Rect bounds) {
   };
   row(card.class_label, ink);
   row(card.body, palette.text);
+  const auto& risk = node.requirement->risk;
+  if (layered && !risk.empty()) {
+    Color color = SeriesColor(2);
+    if (risk.front() == 'H' || risk.front() == 'h') color = MixColor(Color::Rgb(227, 76, 74), palette.text, .12F);
+    if (risk.front() == 'M' || risk.front() == 'm') color = SeriesColor(1);
+    const Point center{x - em * .5F, y + em * .42F + line_height / 2};
+    const float size = em * .38F;
+    RectBox(Centered(center, {size, size}), color, {}, size / 2, 0);
+  }
   row(card.metadata, MixColor(palette.text, palette.edge, .45F));
   Element({external ? DiagramElementKind::RequirementElement : DiagramElementKind::Requirement,
            node.id, node.label, bounds, node.range});

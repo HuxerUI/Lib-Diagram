@@ -405,6 +405,25 @@ private:
     }
   }
 
+  // The ranker has already reserved its largest depth. Align comparable cards within that space.
+  void AlignCards(const dagre::Result& layout, const std::vector<int>& children, bool vertical) {
+    std::map<std::pair<double, NodeShape>, float> depths;
+    auto depth = [vertical](Rect& box) -> float& { return vertical ? box.height : box.width; };
+    auto rank = [&](std::size_t i) {
+      const auto& pos = layout.nodes[i];
+      return std::pair{vertical ? pos.y : pos.x, g.nodes[children[i]].shape};
+    };
+    for (std::size_t i = 0; i < children.size(); ++i) {
+      auto& maximum = depths[rank(i)];
+      maximum = std::max(maximum, depth(nodes[children[i]]));
+    }
+    for (std::size_t i = 0; i < children.size(); ++i) {
+      auto& size = depth(nodes[children[i]]);
+      const float maximum = depths.at(rank(i));
+      if (maximum - size <= 3 * b.em) size = maximum;
+    }
+  }
+
   void Place(int group) {
     dagre::Input input;
     const auto* box = group < 0 ? nullptr : &g.subgraphs[group];
@@ -460,6 +479,8 @@ private:
       input.edges.push_back(std::move(edge));
     }
     const auto out = children.empty() ? dagre::Result{} : dagre::layout(input);
+    if (b.scene.document.Type() == DiagramType::Requirement && b.options.layout_mode == DiagramLayoutMode::Orthogonal)
+      AlignCards(out, children, vertical);
     Point inset{};
     if (box && box->region) {
       nodes[Group(group)] = {0, 0, static_cast<float>(out.width), static_cast<float>(out.height)};
@@ -483,10 +504,13 @@ private:
     for (std::size_t i = 0; i < arcs.size(); ++i) {
       auto& route = routes[arcs[i]];
       for (auto p : out.edges[i].points) route.points.push_back(point(p));
-      if (ReverseForRanking(g.edges[arcs[i]])) std::reverse(route.points.begin(), route.points.end());
+      const bool flipped = ReverseForRanking(g.edges[arcs[i]]);
+      if (flipped) std::reverse(route.points.begin(), route.points.end());
       if (route.points.size() < 2) throw std::runtime_error("Edge routing failed");
       const auto delta = Center(nodes[End(g.edges[arcs[i]], false)]) - Center(nodes[End(g.edges[arcs[i]], true)]);
-      const float advance = vertical ? delta.y : delta.x;
+      float advance = vertical ? delta.y : delta.x;
+      // A trace from an external element back to its requirement is a forward rank connection.
+      if (flipped && b.scene.document.Type() == DiagramType::Requirement) advance = -advance;
       route.returning = reverse ? advance > 0 : advance < 0;
       route.label = out.edges[i].has_label ? point(out.edges[i].label) : route.points[route.points.size() / 2];
     }
@@ -585,6 +609,10 @@ void DrawEdge(Builder& b, const Model& model, const Placement& layout, std::size
   const bool styled = b.graph_style;
   const float width = styled ? b.options.edge_width : 1.6F;
   auto color = palette.edge;
+  if (model.kind == DiagramType::Requirement && b.options.appearance == DiagramAppearance::Layered) {
+    if (edge.label == "verifies") color = b.SeriesColor(3);
+    if (edge.label == "satisfies") color = b.SeriesColor(2);
+  }
   if (styled && route.returning)
     color = palette.return_edge.value_or(b.options.appearance == DiagramAppearance::Layered ? b.SeriesColor(1) : color);
   const float stroke = edge.style == LineStyle::Thick ? 2 * width : width;
@@ -646,7 +674,11 @@ void ComponentSymbol(Builder& b, Point center, Color fill, Color stroke, float w
 void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
   const auto& graph = model.graph;
   if (node.requirement) {
-    b.DrawRequirement(node, r);
+    const bool verifier = node.shape == NodeShape::RequirementElement &&
+                          std::any_of(graph.edges.begin(), graph.edges.end(), [&](const Edge& edge) {
+                            return &graph.nodes[edge.src] == &node && edge.label == "verifies";
+                          });
+    b.DrawRequirement(node, r, verifier);
     return;
   }
   auto style = graph.Style(node.id);
@@ -794,13 +826,14 @@ void DrawNode(Builder& b, const Model& model, const Node& node, Rect r) {
   if (!node.compartments.empty()) {
     float y = t;
     const bool state = model.kind == DiagramType::State;
-    const auto titleFill = state ? std::optional<Color>{} : palette.class_header_fill;
+    const bool customHeader = !state && palette.class_header_fill.has_value();
     for (const auto& part : node.compartments) {
       const bool heading = &part == &node.compartments.front();
-      if (heading && !style.fill && (layered || titleFill)) {
+      if (heading && !style.fill && (layered || customHeader)) {
         float height = b.em * .9F;
         for (const auto& line : part) height += b.Measure(line.text, true, line.isAbstract).height;
-        const auto header = titleFill.value_or(MixColor(palette.node_fill, palette.accent, .08F));
+        const auto header = customHeader ? *palette.class_header_fill :
+                                           MixColor(palette.node_fill, palette.accent, .08F);
         b.Header(r, height, state ? e : 0, width, header);
       }
       if (!heading)
