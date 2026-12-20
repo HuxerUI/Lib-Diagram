@@ -180,6 +180,7 @@ theme, interaction and export APIs as Mermaid. No Java runtime, Graphviz install
 | --- | --- |
 | [Sequence](https://plantuml.com/en/sequence-diagram) | Participants, actors, aliases, forward and reverse arrows, replies, self-messages, notes, activation, numbering and grouped messages |
 | [Class](https://plantuml.com/en/class-diagram) | Classes, interfaces, enums, abstract classes, aliases, member visibility, static and abstract members, packages, notes, inheritance, realization, aggregation, composition and multiplicity |
+| [State](https://plantuml.com/en/state-diagram) | Initial and final states, transitions, aliases, descriptions, composite states, choices, forks, joins and side notes |
 
 ```text
 @startuml
@@ -201,6 +202,10 @@ Declare a class before using an ambiguous association such as `A --> B`. Without
 or a distinguishing marker, a message arrow selects a sequence diagram. Use `class Book {` to open
 a member block and `}` on its own line to close it. The member prefixes `{static}` and `{abstract}`
 apply underline and italic styling.
+
+Declare states with `state` or use `[*]` to mark a starting or ending transition.
+For example, `[*] --> Reading` starts in the Reading state. Each composite state has its own initial
+and final symbols. Keep both endpoints of a transition in the same scope.
 
 Use one statement per line. Full-line apostrophe comments and standalone `/' ... '/` comment blocks
 are skipped. Titles and single-line `skinparam` settings generate warnings. Preprocessor commands

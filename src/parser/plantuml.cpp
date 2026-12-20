@@ -45,6 +45,8 @@ DiagramType Family(const std::vector<SourceLine>& lines) {
       note = line.text.find(':') == string_view::npos;
       continue;
     }
+    if (word == "state" || line.text.substr(0, line.text.find(':')).find("[*]") != string_view::npos)
+      return DiagramType::State;
     if (word == "class" || word == "interface" || word == "abstract" || word == "enum")
       return DiagramType::Class;
     const auto statement = line.text.substr(0, line.text.find(':'));
@@ -154,6 +156,8 @@ void ParsePlantUmlSource(std::vector<SourceLine>& lines, Model& model) {
     ParseSequence(lines, model);
   else if (model.kind == DiagramType::Class)
     ParseClass(lines, model);
+  else if (model.kind == DiagramType::State)
+    ParseState(lines, model);
   else
     Reject(lines.front(), DiagramErrorCode::UnsupportedDiagram, "Unsupported PlantUML diagram");
 }

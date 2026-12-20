@@ -220,6 +220,15 @@ Catalog "1" o-- "*" Book : lists
 Book <|-- Ebook
 Ebook : +pages : int
 @enduml)"},
+    PlantSample{3, R"(@startuml
+[*] --> Review
+state decision <<choice>>
+Review --> decision : Submit
+decision --> Approved : Pass
+decision --> Rejected : Fail
+Approved --> [*]
+Rejected --> [*]
+@enduml)"},
 };
 
 } // namespace preview

@@ -365,6 +365,39 @@ void States() {
   Check(notes.ToSvg().find("To start") != std::string::npos, "Multiline state note");
 }
 
+void PlantStates() {
+  const auto demo = Render(preview::kPlantSamples[2].source);
+  Check(demo.Document().Type() == DiagramType::State && Find(demo, "decision").kind == DiagramElementKind::State,
+        "PlantUML state choice");
+  const std::string source = R"(@startuml
+left to right direction
+[*] --> Active
+state "办理中" as Active {
+  Idle <- [*]
+  state Idle as "等待"
+  Idle : Waiting for input
+  Idle->Busy : Submit
+  note right of Busy : Read only
+  Busy --> [*] : Done
+}
+Active --> [*]
+@enduml)";
+  const auto layout = Render(source);
+  Check(Find(layout, "Active").kind == DiagramElementKind::Group, "PlantUML composite");
+  Check(Find(layout, "Idle").label == "等待\nWaiting for input", "State alias and description");
+  Check(layout.ToSvg().find("Read only") != std::string::npos, "PlantUML state note");
+  auto transition = Find(layout, "edge:2");
+  Check(source.substr(transition.source_range.begin, transition.source_range.end - transition.source_range.begin) ==
+            "Idle->Busy : Submit", "Transition source");
+  Check(Render("@startuml\n[*] --> Open\nOpen --> [*]\n@enduml").Document().Type() == DiagramType::State,
+        "Implicit states");
+  Render("@startuml\nstate Sync <<fork>>\nstate Done <<join>>\nSync -> A\nA --> Done\n@enduml");
+  PlantError("[*] -->");
+  PlantError("state A {\n[*] --> X");
+  PlantError("state A {\nstate B {\nstate C\n}\n}", DiagramErrorCode::LimitExceeded, {.max_nesting = 1});
+  PlantError("[*] --> A\nA --> [*]", DiagramErrorCode::LimitExceeded, {.max_edges = 1});
+}
+
 void Entities() {
   const std::string input = R"(erDiagram
   direction LR
@@ -1047,6 +1080,23 @@ void Preview() {
   Check(before != ui.CaptureSnapshot(), "Dark toggle");
   ui.SetWindowMetrics({.viewport = {1024, 768}});
   ui.Pump();
+  languages.Tap();
+  ui.Pump();
+  ui.Find(UiSelector::Text("PlantUML")).Tap();
+  ui.Pump();
+  samples.Tap();
+  ui.Pump();
+  ui.Find(UiSelector::Text("State")).Tap();
+  ui.Pump();
+  Check(ui.Find(UiSelector::Text("state decision <<choice>>")).Exists(), "PlantUML state in wide preview");
+  languages.Tap();
+  ui.Pump();
+  ui.Find(UiSelector::Text("Mermaid")).Tap();
+  ui.Pump();
+  samples.Tap();
+  ui.Pump();
+  ui.Find(UiSelector::Text("Flowchart")).Tap();
+  ui.Pump();
   const auto source = ui.Find(UiSelector::Key("source"));
   Check(source.Exists(), "Missing source panel");
   const auto grid = ui.Find(UiSelector::Key("grid"));
@@ -1194,6 +1244,7 @@ int main() {
   run("Classes", Classes);
   run("PlantUML classes", PlantClasses);
   run("States", States);
+  run("PlantUML states", PlantStates);
   run("Entities", Entities);
   run("Use cases", UseCases);
   run("Mind maps", MindMaps);

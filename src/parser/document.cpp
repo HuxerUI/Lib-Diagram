@@ -134,6 +134,7 @@ void Parse(Model& d) {
   try {
     if (d.language == DiagramLanguage::Auto)
       d.language = HasPlantUmlHeader(d.source) ? DiagramLanguage::PlantUml : DiagramLanguage::Mermaid;
+    d.graph.limits.language = d.language;
     if (d.language == DiagramLanguage::PlantUml)
       ParsePlantUmlSource(lines, d);
     else
