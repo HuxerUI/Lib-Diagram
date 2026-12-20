@@ -47,6 +47,10 @@ struct Scene {
   void Paint(PaintContext& paint, Point origin, std::optional<Color> backdrop) const;
 };
 
+struct LayoutAccess {
+  static const Scene& Get(const DiagramLayout& layout) { return *layout.scene_; }
+};
+
 inline Color MixColor(Color a, Color b, float t) {
   return {a.red + (b.red - a.red) * t, a.green + (b.green - a.green) * t,
           a.blue + (b.blue - a.blue) * t, a.alpha + (b.alpha - a.alpha) * t};

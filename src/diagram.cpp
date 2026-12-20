@@ -18,6 +18,7 @@ struct DiagramConfig {
   std::optional<DiagramOverflow> overflow{};
   HorizontalAlignment align = HorizontalAlignment::Center;
   bool zoomable = false;
+  std::shared_ptr<DiagramBinding> controller;
   std::optional<DiagramErrorMode> error_mode{};
   DiagramParseOptions parse{};
   std::optional<std::shared_ptr<DiagramCache>> cache{};
@@ -88,6 +89,18 @@ Transform Viewport(const Presentation& p, Size size, Navigation nav) {
            std::clamp(nav.pan.y - size.height * (nav.zoom - 1) / 2, -dy, 0.F)}};
 }
 
+// The mounted extension owns its input. Keeping only a weak reference lets handles
+// outlive the view without retaining callbacks, layouts or app resources.
+struct Input;
+}  // namespace
+
+struct DiagramBinding {
+  State<Navigation> navigation{Navigation{}};
+  std::weak_ptr<Input> mounted;
+};
+
+namespace {
+
 struct Input {
   class Extension;
   DiagramLayout layout;
@@ -95,26 +108,36 @@ struct Input {
   Navigation navigation;
   std::shared_ptr<Size> viewport;
   std::function<void(const DiagramElement&)> click;
+  std::shared_ptr<DiagramBinding> controller;
+  ScrollController scroll;
 };
+
+std::shared_ptr<Input> Mounted(const std::shared_ptr<DiagramBinding>& binding) {
+  auto input = binding ? binding->mounted.lock() : nullptr;
+  if (!input || input->controller != binding || input->viewport->width <= 0 || input->viewport->height <= 0)
+    return {};
+  return input;
+}
 
 class Input::Extension final : public NodeExtension {
 public:
-  Extension(ViewNode&, const Input& value) : input_(value) {}
+  Extension(ViewNode&, const Input& value) : input_(std::make_shared<Input>(value)) {}
 
   void Update(ViewNode&, const Input& value) {
-    if (input_.layout != value.layout || input_.navigation != value.navigation) down_.reset();
-    input_ = value;
+    if (input_->layout != value.layout || input_->navigation != value.navigation) down_.reset();
+    *input_ = value;
   }
 
   PaintInvalidation PrepareGeometry(ViewNode& node, TextMeasurer&) override {
-    *input_.viewport = node.LayoutSize();
+    *input_->viewport = node.LayoutSize();
+    if (input_->controller) input_->controller->mounted = input_;
     return PaintInvalidation::None;
   }
 
-  bool HitTest(ViewNode&, Point) const override { return static_cast<bool>(input_.click); }
+  bool HitTest(ViewNode&, Point) const override { return static_cast<bool>(input_->click); }
 
   PointerResult OnPointer(ViewNode& node, const PointerEvent& e) override {
-    if (!node.IsEnabled() || !input_.click || e.type == PointerEventType::Cancel) {
+    if (!node.IsEnabled() || !input_->click || e.type == PointerEventType::Cancel) {
       down_.reset();
       return PointerResult::Ignored;
     }
@@ -137,34 +160,49 @@ public:
     down_.reset();
     if (e.changed_button != PointerButton::Primary || e.pressed_buttons != PointerButton::None)
       return PointerResult::Ignored;
-    const auto t = Viewport(input_.presentation, node.LayoutSize(), input_.navigation);
+    const auto t = Viewport(input_->presentation, node.LayoutSize(), input_->navigation);
     if (t.scale <= 0) return PointerResult::Ignored;
-    auto hit = input_.layout.HitTest((e.position - t.offset) / t.scale);
-    auto initial = input_.layout.HitTest((from - t.offset) / t.scale);
+    auto hit = input_->layout.HitTest((e.position - t.offset) / t.scale);
+    auto initial = input_->layout.HitTest((from - t.offset) / t.scale);
     if (!hit || !initial || hit->kind != initial->kind || hit->id != initial->id) return PointerResult::Ignored;
-    input_.click(*hit);
+    input_->click(*hit);
     return PointerResult::Handled;
   }
 
 private:
-  Input input_;
+  std::shared_ptr<Input> input_;
   std::optional<Point> down_;
   std::int64_t pointer_ = 0;
 };
 
-View Interactive(View canvas, const Presentation& p, const State<Navigation>& nav, std::shared_ptr<Size> viewport) {
-  auto update = [nav, p, viewport](float by, Point pan, std::optional<Point> focus) {
-    const Size size = *viewport;
-    const Point center{size.width / 2, size.height / 2};
-    const auto old = Viewport(p, size, nav);
-    const float zoom = std::clamp(nav->zoom * by, 1.F, 12.F);
-    const auto pivot = focus.value_or(center);
-    const auto offset = pivot - (pivot - pan - old.offset) * (zoom / nav->zoom);
-    const auto next = Viewport(p, size, {zoom, offset + center * (zoom - 1)});
-    const Navigation value{zoom, next.offset + center * (zoom - 1)};
-    if (value == static_cast<Navigation>(nav)) return false;
-    nav = value;
-    return true;
+Point VisibleCenter(const Presentation& p, Size size, const ScrollController& scroll) {
+  Point center{size.width / 2, size.height / 2};
+  if (p.overflow == DiagramOverflow::HorizontalScroll) {
+    const auto metrics = scroll.Metrics();
+    if (metrics.viewport_extent > 0) center.x = metrics.offset + metrics.viewport_extent / 2;
+  }
+  return center;
+}
+
+Navigation Place(const Presentation& p, Size size, float zoom, Point offset) {
+  const Point shift = Point{size.width / 2, size.height / 2} * (zoom - 1);
+  return {zoom, Viewport(p, size, {zoom, offset + shift}).offset + shift};
+}
+
+bool Navigate(const State<Navigation>& nav, const Presentation& p, Size size, float by, Point pan, Point pivot) {
+  const auto old = Viewport(p, size, nav);
+  const float zoom = std::clamp(nav->zoom * by, 1.F, 12.F);
+  const auto offset = pivot - (pivot - pan - old.offset) * (zoom / nav->zoom);
+  const auto value = Place(p, size, zoom, offset);
+  if (value == static_cast<Navigation>(nav)) return false;
+  nav = value;
+  return true;
+}
+
+View Interactive(View canvas, const Presentation& p, const State<Navigation>& nav, std::shared_ptr<Size> viewport,
+                 ScrollController scroll) {
+  auto update = [nav, p, viewport, scroll](float by, Point pan, std::optional<Point> focus) {
+    return Navigate(nav, p, *viewport, by, pan, focus ? *focus : VisibleCenter(p, *viewport, scroll));
   };
   // Leave single-finger drags to an enclosing scroll view until there is content to pan.
   if (nav->zoom > 1.F || p.overflow == DiagramOverflow::Clip) {
@@ -184,7 +222,10 @@ View Interactive(View canvas, const Presentation& p, const State<Navigation>& na
   const auto& theme = UseTheme();
   const auto style = config->style.value_or(UseEnvironment<DiagramStyle>());
   const auto local = UseState(std::make_shared<DiagramCache>(1));
-  const auto nav = UseState(Navigation{});
+  const auto local_nav = UseState(Navigation{});
+  const auto controller = config->zoomable ? config->controller : nullptr;
+  const auto nav = controller ? controller->navigation : local_nav;
+  const auto scroll = UseScrollController();
   const auto metrics = UseState(std::make_shared<Size>());
   DiagramLayout layout;
   if (const auto* ready = std::get_if<DiagramLayout>(&config->source)) {
@@ -228,17 +269,76 @@ View Interactive(View canvas, const Presentation& p, const State<Navigation>& na
     paint.PopClip();
   });
   if (config->click || config->zoomable)
-    canvas = std::move(canvas).With(Input{layout, p, current, metrics, config->click});
-  if (config->zoomable) canvas = Interactive(std::move(canvas), p, nav, metrics);
+    canvas = std::move(canvas).With(Input{layout, p, current, metrics, config->click, controller, scroll});
+  if (config->zoomable) canvas = Interactive(std::move(canvas), p, nav, metrics, scroll);
   if (p.overflow == DiagramOverflow::HorizontalScroll)
     canvas = ScrollView(std::move(canvas).With(Frame{.width = size.width, .height = size.height}))
-                 .ScrollAxis(Axis::Horizontal);
+                 .ScrollAxis(Axis::Horizontal)
+                 .Controller(scroll);
   return DiagramContainer {std::move(canvas)}
     .LayoutValue<PresentationKey>(p)
     .With(Semantics{.role = SemanticRole::Image, .label = std::string(layout.Document().Source())});
 }
 }  // namespace
 }  // namespace detail
+
+DiagramController UseDiagramController(const std::source_location& location) {
+  DiagramController result;
+  result.binding_ = UseState(std::make_shared<detail::DiagramBinding>(), location);
+  return result;
+}
+
+float DiagramController::Zoom() const {
+  return binding_ ? binding_->navigation->zoom : 1.F;
+}
+
+bool DiagramController::ZoomBy(float factor) const {
+  const auto input = detail::Mounted(binding_);
+  if (!input || !std::isfinite(factor) || factor <= 0) return false;
+  const auto& p = input->presentation;
+  const auto size = *input->viewport;
+  detail::Navigate(binding_->navigation, p, size, factor, {}, detail::VisibleCenter(p, size, input->scroll));
+  return true;
+}
+
+bool DiagramController::ResetView() const {
+  const auto input = detail::Mounted(binding_);
+  if (!input) return false;
+  binding_->navigation = detail::Navigation{};
+  if (input->presentation.overflow == DiagramOverflow::HorizontalScroll) input->scroll.ScrollTo(0);
+  return true;
+}
+
+bool DiagramController::FocusElement(const DiagramElementKey& key) const {
+  const auto input = detail::Mounted(binding_);
+  if (!input) return false;
+  const auto& scene = detail::LayoutAccess::Get(input->layout);
+  const auto& p = input->presentation;
+  const auto size = *input->viewport;
+  for (std::size_t i = 0; i < scene.elements.size(); ++i) {
+    const auto& element = scene.elements[i];
+    if (element.kind != key.kind || element.id != key.id) continue;
+    auto rect = element.bounds;
+    const auto label = scene.hits[i].label;
+    if (!label.IsEmpty())
+      rect = detail::Bounds({{rect.x, rect.y}, {rect.x + rect.width, rect.y + rect.height},
+                             {label.x, label.y}, {label.x + label.width, label.y + label.height}});
+    const auto center = detail::Center(rect);
+    float width = size.width;
+    if (p.overflow == DiagramOverflow::HorizontalScroll) {
+      const auto metrics = input->scroll.Metrics();
+      if (metrics.viewport_extent > 0) width = std::min(width, metrics.viewport_extent);
+      input->scroll.ScrollTo(std::max(0.F, center.x - width / 2));
+    }
+    const float base = detail::Viewport(p, size, {}).scale;
+    const float fit = std::min(width / (rect.width + 32.F), size.height / (rect.height + 32.F));
+    const float zoom = std::clamp(fit / base, 1.F, 12.F);
+    const auto pivot = detail::VisibleCenter(p, size, input->scroll);
+    binding_->navigation = detail::Place(p, size, zoom, pivot - center * (zoom * base));
+    return true;
+  }
+  return false;
+}
 
 DiagramStyle DiagramStyle::Default() {
   return {};
@@ -305,6 +405,10 @@ Diagram Diagram::Align(HorizontalAlignment alignment) && {
 
 Diagram Diagram::Zoomable(bool enabled) && {
   return Change([&](auto& c) { c.zoomable = enabled; });
+}
+
+Diagram Diagram::Controller(DiagramController controller) && {
+  return Change([&](auto& c) { c.controller = std::move(controller.binding_); });
 }
 
 Diagram Diagram::ErrorMode(DiagramErrorMode mode) && {

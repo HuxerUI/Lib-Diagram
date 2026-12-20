@@ -376,6 +376,7 @@ View SourceListing(std::string_view text, std::size_t selected, const ColorSchem
                                         State<std::size_t> selected, State<bool> expanded) {
   const auto& c = UseTheme().colors;
   auto grid = UseState(true);
+  auto controller = UseDiagramController();
   auto heading = Row {
     Glyph(icons::preview, c.primary, 19.F),
     Text("Preview").Style(Label(15.F, c.on_surface, FontWeight::SemiBold)),
@@ -403,6 +404,7 @@ View SourceListing(std::string_view text, std::size_t selected, const ColorSchem
   } else {
     diagram = Diagram(layout)
       .Zoomable()
+      .Controller(controller)
       .OnElementClick([selected, layout](const DiagramElement& element) {
         const auto prefix = layout.Document().Source().substr(0, element.source_range.begin);
         selected = 1 + std::count(prefix.begin(), prefix.end(), '\n');
@@ -419,19 +421,32 @@ View SourceListing(std::string_view text, std::size_t selected, const ColorSchem
     }),
     Stack {std::move(diagram)}.With(Align(HorizontalAlignment::Center, VerticalAlignment::Center)),
   }.With(Align(HorizontalAlignment::Stretch, VerticalAlignment::Stretch), ClipChildren());
-  const auto size = layout.MeasuredSize();
   auto footer = Row {
     Text(selected ? "Source line " + std::to_string(selected) : "Select an element to see its source")
       .Style(Label(12.F, selected ? c.primary : c.on_surface_variant))
       .LineLimit(1)
       .Overflow(TextOverflow::Ellipsis)
       .With(Grow()),
-    Text::Format("{} × {}", std::lround(size.width), std::lround(size.height))
-      .Style({Font::Monospace(12.F), c.on_surface_variant}),
+    IconButton(icons::minus, "Zoom out")
+      .OnClick([controller] { controller.ZoomBy(0.8F); })
+      .With(Enabled{!layout.Empty() && controller.Zoom() > 1.F}, Tooltip("Zoom out"))
+      .Key("zoom-out"),
+    Text::Format("{}%", std::lround(controller.Zoom() * 100))
+      .Style({Font::Monospace(12.F), c.on_surface})
+      .Align(TextAlign::Center)
+      .With(Frame{.width = 44.F}),
+    IconButton(icons::plus, "Zoom in")
+      .OnClick([controller] { controller.ZoomBy(1.25F); })
+      .With(Enabled{!layout.Empty() && controller.Zoom() < 12.F}, Tooltip("Zoom in"))
+      .Key("zoom-in"),
+    IconButton(icons::fit, "Reset view")
+      .OnClick([controller] { controller.ResetView(); })
+      .With(Enabled{!layout.Empty()}, Tooltip("Reset view"))
+      .Key("fit"),
   }.With(
-    Spacing(8.F),
+    Spacing(3.F),
     CrossAlign(CrossAxisAlignment::Center),
-    Padding(EdgeInsets::Symmetric(16.F, 12.F))
+    Padding(EdgeInsets::Symmetric(12.F, 5.F))
   );
   return Panel(std::move(heading), std::move(body), std::move(footer), c);
 }

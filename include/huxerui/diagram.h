@@ -6,6 +6,7 @@
 /// Include this header and link HuxerUI::Diagram to use the complete API.
 
 #include <functional>
+#include <source_location>
 #include <huxerui/diagram/layout.h>
 #include <huxerui/environment.h>
 #include <huxerui/view.h>
@@ -70,7 +71,53 @@ struct DiagramStyle {
 
 namespace detail {
 struct DiagramConfig;
+struct DiagramBinding;
 }
+
+/// @brief App-thread handle for the navigation state of one zoomable Diagram.
+/// Copies share a binding. Commands return false before measurement, after detachment,
+/// or when zooming is disabled. They never change the scene or exported image.
+class DiagramController final {
+public:
+  /// Creates a disconnected handle. Use UseDiagramController() to create a live handle.
+  DiagramController() = default;
+
+  /// @return Observable scale relative to the initial presentation, from 1 to 12.
+  float Zoom() const;
+
+  /// @brief Zooms around the visible viewport center, clamping to the gesture limits.
+  /// @param factor Positive finite multiplier applied to the current zoom.
+  /// @return True for an accepted command, even when the zoom is already at a limit.
+  bool ZoomBy(float factor) const;
+
+  /// @brief Restores the initial scale, pan and horizontal scroll position.
+  /// @return True when the view accepted the command.
+  bool ResetView() const;
+
+  /// @brief Frames an element and its label within the available viewport.
+  /// @param key Element kind and identifier in the currently displayed layout.
+  /// @return True when the element was found in a measured zoomable view.
+  bool FocusElement(const DiagramElementKey& key) const;
+
+  bool operator==(const DiagramController&) const = default;
+
+private:
+  std::shared_ptr<detail::DiagramBinding> binding_;
+  friend class Diagram;
+  friend DiagramController UseDiagramController(const std::source_location&);
+};
+
+/// @brief Remembers a diagram controller in the current composition scope.
+/// @param location Call site identifying this controller across recompositions.
+/// @return A handle to bind to one Diagram using Controller().
+/// @code{.cpp}
+/// auto controller = UseDiagramController();
+/// return Column {
+///   Button("Reset").OnClick([controller] { controller.ResetView(); }),
+///   Diagram(layout).Zoomable().Controller(controller),
+/// };
+/// @endcode
+DiagramController UseDiagramController(const std::source_location& location = std::source_location::current());
 
 /// @brief Displays a Mermaid diagram on a native HuxerUI canvas.
 ///
@@ -127,6 +174,10 @@ public:
   /// @brief Enables wheel and pinch zoom from 1x to 12x relative to the fitted scale.
   /// @param enabled Enables zoom and drag navigation. Disabled by default.
   Diagram Zoomable(bool enabled = true) &&;
+
+  /// @brief Shares the view's zoom and pan state with a composition-retained controller.
+  /// @param controller Handle returned by UseDiagramController(). Enable Zoomable() to accept commands.
+  Diagram Controller(DiagramController controller) &&;
 
   /// @brief Overrides the fallback for a failed parse or layout.
   /// @param mode Content to display when no usable scene can be produced.

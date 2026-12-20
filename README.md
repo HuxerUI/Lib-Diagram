@@ -257,6 +257,32 @@ Set component options before general view modifiers such as `.With(...)` and `.K
 - `.Zoomable()` enables wheel and pinch zoom from 1× to 12× and drag navigation. Panning and zooming affect
   the viewport only. Export always includes the entire diagram.
 
+### Viewport commands
+
+Bind a controller to one zoomable view in a composition scope. The toolbar and gestures use the same
+navigation state. Reading `Zoom()` in composition subscribes to its scale relative to the initial view.
+
+```cpp
+auto controller = UseDiagramController();
+return Column {
+  Row {
+    Button("Zoom in").OnClick([controller] { controller.ZoomBy(1.25F); }),
+    Button("Reset").OnClick([controller] { controller.ResetView(); }),
+    Button("Locate").OnClick([controller] {
+      controller.FocusElement({DiagramElementKind::Node, "B"});
+    }),
+  },
+  Diagram("flowchart LR\nA --> B --> C")
+    .Zoomable()
+    .Controller(controller)
+    .With(Grow()),
+};
+```
+
+Commands return false if the view is unmounted, unmeasured or has zoom disabled. `ZoomBy` takes a positive
+finite multiplier. `FocusElement` uses the current layout and returns false for an unknown kind or ID.
+`ResetView` restores the initial overflow policy and clears horizontal scrolling.
+
 ### Element selection
 
 `.OnElementClick(...)` receives the selected `DiagramElement`. Its `source_range` identifies the original

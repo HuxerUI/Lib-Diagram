@@ -591,6 +591,48 @@ void ViewInteractions() {
   ui.Pump();
 }
 
+[[huxerui::composable]] View ControlledDiagram(DiagramLayout layout, DiagramOverflow mode,
+                                             DiagramController* handle) {
+  auto controller = UseDiagramController();
+  *handle = controller;
+  return FlatTheme {
+    Diagram(layout)
+      .Overflow(mode)
+      .Zoomable()
+      .Controller(controller)
+      .With(Frame{.width = 128.F, .height = 84.F}),
+  };
+}
+
+void Navigation() {
+  static DiagramController controller;
+  static DiagramOverflow mode;
+  Check(controller.Zoom() == 1 && !controller.ZoomBy(2) && !controller.ResetView(), "Unbound handle");
+  static const auto layout = Render("graph LR\nA --> B --> C --> D --> E");
+  const auto svg = layout.ToSvg();
+  for (auto policy : {DiagramOverflow::ScaleDown, DiagramOverflow::Clip, DiagramOverflow::HorizontalScroll}) {
+    mode = policy;
+    const Application app([]() -> View {
+      return ControlledDiagram(layout, mode, &controller);
+    }, {.show_debug_overlay = false});
+    UiTest ui(app, {.viewport = {200, 120}});
+    const auto original = ui.CaptureSnapshot();
+    Check(!controller.ZoomBy(0) && !controller.ZoomBy(-1) && !controller.ZoomBy(INFINITY), "Bad zoom");
+    Check(!controller.FocusElement({DiagramElementKind::Edge, "E"}), "Wrong element kind");
+    Check(controller.FocusElement({DiagramElementKind::Node, "E"}), "Focus last node");
+    ui.Pump();
+    Check(ui.CaptureSnapshot() != original, "Focus moves viewport");
+    Check(controller.ZoomBy(100) && controller.Zoom() == 12.F, "Upper zoom limit");
+    ui.Pump();
+    Check(controller.ZoomBy(.01F) && controller.Zoom() == 1.F, "Lower zoom limit");
+    Check(controller.ResetView(), "Reset accepted");
+    ui.Pump();
+    Check(ui.CaptureSnapshot() == original, "Reset restores initial transform");
+    Check(layout.ToSvg() == svg, "Navigation changed export");
+  }
+  Check(!controller.ResetView(), "Detached controller");
+}
+
 void Themes() {
   static const auto body = []() -> View {
     return ProvideEnvironment(
@@ -630,6 +672,10 @@ void Preview() {
   const Application app(preview::Workspace, {.show_debug_overlay = false});
   UiTest ui(app, {.viewport = {360, 800}, .resource_provider = std::make_shared<PreviewResources>()});
   Check(ui.Find(UiSelector::Key("diagram")).Exists(), "Missing preview diagram");
+  ui.Find(UiSelector::Key("zoom-in")).Tap();
+  Check(ui.Find(UiSelector::Text("125%")).Exists(), "Zoom toolbar");
+  ui.Find(UiSelector::Key("fit")).Tap();
+  Check(ui.Find(UiSelector::Text("100%")).Exists(), "Reset toolbar");
   const auto samples = ui.Find(UiSelector::Key("samples"));
   samples.Tap();
   ui.Pump();
@@ -785,6 +831,7 @@ int main() {
   run("Diagnostics", Diagnostics);
   run("CacheAndExport", CacheAndExport);
   run("ViewInteractions", ViewInteractions);
+  run("Navigation", Navigation);
   run("Themes", Themes);
   run("Preview", Preview);
 #if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)

@@ -137,8 +137,20 @@ struct DiagramElement {
   DiagramSourceRange source_range;
 };
 
+/// @brief Identifies one element within a diagram, independently of its measured position.
+/// Generated ordinal IDs are local to a source revision. Clear them after editing the source.
+struct DiagramElementKey {
+  /// Category of the element returned by DiagramLayout::Elements().
+  DiagramElementKind kind;
+  /// Source identifier or generated identifier from DiagramElement::id.
+  std::string id;
+
+  bool operator==(const DiagramElementKey&) const = default;
+};
+
 namespace detail {
 struct Scene;
+struct LayoutAccess;
 }
 
 /// @brief Immutable measured scene shared by views, hit testing and export.
@@ -204,6 +216,7 @@ public:
 private:
   explicit DiagramLayout(std::shared_ptr<const detail::Scene> scene);
   std::shared_ptr<const detail::Scene> scene_;
+  friend struct detail::LayoutAccess;
   friend Result<DiagramLayout, DiagramDiagnostic> LayoutDiagram(const DiagramDocument&, const DiagramLayoutOptions&,
                                                                 TextMeasurer*);
 };
