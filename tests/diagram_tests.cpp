@@ -1752,7 +1752,7 @@ void CacheAndExport() {
 
 void PlantViews() {
   const auto root = []() -> View {
-    return FlatTheme {
+    return HuxerTheme {
       Column {
         Diagram("@startuml\n:Reader: --> (Search)\n@enduml")
           .ErrorMode(DiagramErrorMode::Empty)
@@ -1775,7 +1775,7 @@ void ViewInteractions() {
   static std::string selected;
   static const auto layout = Render("flowchart LR\nA[Open] --> B[Close]");
   const auto root = []() -> View {
-    return FlatTheme {
+    return HuxerTheme {
       Column {
         Diagram(layout)
           .Zoomable()
@@ -1826,7 +1826,7 @@ void ViewInteractions() {
                                              DiagramController* handle) {
   auto controller = UseDiagramController();
   *handle = controller;
-  return FlatTheme {
+  return HuxerTheme {
     Diagram(layout)
       .Overflow(mode)
       .Zoomable()
@@ -1877,7 +1877,7 @@ struct SelectionFixture {
   using Test = SelectionFixture;
   Test::selected = UseState(std::optional<DiagramElementKey>{});
   Test::related = UseState(false);
-  return FlatTheme {
+  return HuxerTheme {
     Column {
       Diagram(layout)
         .Selection(Test::selected)
@@ -2022,7 +2022,7 @@ void AdaptiveOptions() {
   });
   const Application app([]() -> View {
     const auto source = "gantt\nPlan :a, 2026-03-02, 1d\nBuild :after a, 3d";
-    return FlatTheme {
+    return HuxerTheme {
       ProvideEnvironment(
         DiagramStyle{.layout_mode = DiagramLayoutMode::Adaptive, .appearance = DiagramAppearance::Layered},
         Column {
@@ -2047,8 +2047,8 @@ void Themes() {
       }
     );
   };
-  const Application light([]() -> View { return FlatTheme {body()}; }, {.show_debug_overlay = false});
-  const Application dark([]() -> View { return FlatDarkTheme {body()}; }, {.show_debug_overlay = false});
+  const Application light([]() -> View { return HuxerTheme {body()}; }, {.show_debug_overlay = false});
+  const Application dark([]() -> View { return HuxerDarkTheme {body()}; }, {.show_debug_overlay = false});
   UiTest first(light, {.viewport = {900, 480}});
   UiTest second(dark, {.viewport = {900, 480}});
   Check(first.CaptureSnapshot() != second.CaptureSnapshot(), "Theme adaptation");
@@ -2057,7 +2057,7 @@ void Themes() {
         "Font override");
   const Application styled([]() -> View {
     const auto source = "graph LR; A --> B; B --> A";
-    return FlatTheme {
+    return HuxerTheme {
       ProvideEnvironment(
         DiagramStyle{.layout_mode = DiagramLayoutMode::Orthogonal, .appearance = DiagramAppearance::Layered},
         Column {
@@ -2123,126 +2123,75 @@ void Preview() {
   Check(ui.Find(UiSelector::Text("125%")).Exists(), "Zoom toolbar");
   ui.Find(UiSelector::Key("fit")).Tap();
   Check(ui.Find(UiSelector::Text("100%")).Exists(), "Reset toolbar");
+  const auto choose = [&](const auto& picker, const char* option) {
+    picker.Tap();
+    ui.PumpAndSettle();
+    ui.Find(UiSelector::Text(option)).Tap();
+    ui.PumpAndSettle();
+  };
   const auto languages = ui.Find(UiSelector::Key("language"));
-  languages.Tap();
-  ui.Pump();
-  ui.Find(UiSelector::Text("PlantUML")).Tap();
-  ui.Pump();
+  choose(languages, "PlantUML");
   Check(ui.Find(UiSelector::Text("@startuml")).Exists() && ui.Find(UiSelector::Text("Valid syntax")).Exists(),
         "Switch to PlantUML");
   const auto samples = ui.Find(UiSelector::Key("samples"));
-  samples.Tap();
-  ui.Pump();
-  ui.Find(UiSelector::Text("Activity")).Tap();
-  ui.Pump();
+  choose(samples, "Activity");
   Check(ui.Find(UiSelector::Text(":Scan card;")).Exists(), "Select a PlantUML activity");
   Check(routing.One().enabled && colors.One().enabled, "Activity diagram options");
-  samples.Tap();
-  ui.Pump();
-  ui.Find(UiSelector::Text("Class")).Tap();
-  ui.Pump();
+  choose(samples, "Class");
   Check(ui.Find(UiSelector::Text("class Catalog {")).Exists(), "Select a PlantUML class");
-  languages.Tap();
-  ui.Pump();
-  ui.Find(UiSelector::Text("Mermaid")).Tap();
-  ui.Pump();
+  choose(languages, "Mermaid");
   Check(ui.Find(UiSelector::Text("classDiagram")).Exists(), "Keep the diagram family on language change");
-  samples.Tap();
-  ui.Pump();
-  ui.Find(UiSelector::Text("Swimlane")).Tap();
-  ui.Pump();
+  choose(samples, "Swimlane");
   Check(ui.Find(UiSelector::Text("swimlane TB")).Exists(), "Switch to swimlane");
   Check(routing.One().in_viewport && colors.One().in_viewport, "Swimlane options in compact preview");
   ui.Find(UiSelector::Key("source-3")).Tap();
   ui.Pump();
   Check(ui.Find(UiSelector::Key("locate")).One().enabled, "Swimlane source selection");
-  languages.Tap();
-  ui.Pump();
-  ui.Find(UiSelector::Text("PlantUML")).Tap();
-  ui.Pump();
+  choose(languages, "PlantUML");
   Check(ui.Find(UiSelector::Text("|Loan desk|")).Exists() && routing.One().enabled && colors.One().enabled,
         "PlantUML activity with swimlanes");
-  languages.Tap();
-  ui.Pump();
-  ui.Find(UiSelector::Text("Mermaid")).Tap();
-  ui.Pump();
+  choose(languages, "Mermaid");
   Check(ui.Find(UiSelector::Text("swimlane TB")).Exists(), "Return to the Mermaid swimlane sample");
-  samples.Tap();
-  ui.Pump();
-  ui.Find(UiSelector::Text("Requirement")).Tap();
-  ui.Pump();
+  choose(samples, "Requirement");
   Check(ui.Find(UiSelector::Text("requirementDiagram")).Exists() &&
             !ui.Find(UiSelector::Key("locate")).One().enabled, "Changing samples clears selection");
-  samples.Tap();
-  ui.Pump();
-  ui.Find(UiSelector::Text("Use case")).Tap();
-  ui.Pump();
+  choose(samples, "Use case");
   Check(ui.Find(UiSelector::Text("usecase")).Exists(), "Switch to use case");
   Check(routing.One().enabled && colors.One().enabled, "Use case layout and appearance options");
-  samples.Tap();
-  ui.Pump();
-  ui.Find(UiSelector::Text("Architecture")).Tap();
-  ui.Pump();
+  choose(samples, "Architecture");
   Check(routing.One().in_viewport && colors.One().in_viewport, "Architecture options in compact preview");
-  samples.Tap();
-  ui.Pump();
-  ui.Find(UiSelector::Text("Mind map")).Tap();
-  ui.Pump();
+  choose(samples, "Mind map");
   Check(ui.Find(UiSelector::Text("mindmap")).Exists(), "Switch to mind map");
   Check(routing.One().in_viewport && colors.One().in_viewport && ui.Find(UiSelector::Text("Adaptive")).Exists(),
         "Compact adaptive mind map preview");
-  samples.Tap();
-  ui.Pump();
-  ui.Find(UiSelector::Text("Flowchart")).Tap();
-  ui.Pump();
+  choose(samples, "Flowchart");
   const auto before = ui.CaptureSnapshot();
   ui.Find(UiSelector::Key("dark")).Tap();
   Check(before != ui.CaptureSnapshot(), "Dark toggle");
   ui.SetWindowMetrics({.viewport = {1024, 768}});
   ui.Pump();
-  languages.Tap();
-  ui.Pump();
-  ui.Find(UiSelector::Text("PlantUML")).Tap();
-  ui.Pump();
-  samples.Tap();
-  ui.Pump();
-  ui.Find(UiSelector::Text("State")).Tap();
-  ui.Pump();
+  choose(languages, "PlantUML");
+  choose(samples, "State");
   Check(ui.Find(UiSelector::Text("state decision <<choice>>")).Exists(), "PlantUML state in wide preview");
   Check(routing.One().enabled && colors.One().enabled, "State diagram options");
-  samples.Tap();
-  ui.Pump();
-  ui.Find(UiSelector::Text("Component")).Tap();
-  ui.Pump();
+  choose(samples, "Component");
   Check(ui.Find(UiSelector::Text("[Reader app] as App")).Exists(), "PlantUML component in wide preview");
   Check(routing.One().in_viewport && colors.One().in_viewport, "Wide component options");
   routing.Tap();
   colors.Tap();
   ui.Pump();
   Check(ui.Find(UiSelector::Key("diagram")).Exists(), "Classic component in dark mode");
-  languages.Tap();
-  ui.Pump();
-  ui.Find(UiSelector::Text("Mermaid")).Tap();
-  ui.Pump();
+  choose(languages, "Mermaid");
   Check(ui.Find(UiSelector::Text("sequenceDiagram")).Exists(), "Fallback for PlantUML-only samples");
   Check(ui.Find(UiSelector::Text("Adaptive")).Exists() && colors.One().enabled, "Adaptive sequence preview");
-  samples.Tap();
-  ui.Pump();
-  ui.Find(UiSelector::Text("Gantt")).Tap();
-  ui.Pump();
-  languages.Tap();
-  ui.Pump();
-  ui.Find(UiSelector::Text("PlantUML")).Tap();
-  ui.Pump();
+  choose(samples, "Gantt");
+  choose(languages, "PlantUML");
   Check(ui.Find(UiSelector::Text("@startgantt")).Exists(), "Keep Gantt when switching to PlantUML");
   Check(ui.Find(UiSelector::Text("Adaptive")).Exists() && colors.One().enabled, "Adaptive Gantt preview");
   routing.Tap();
   ui.Pump();
   Check(ui.Find(UiSelector::Key("diagram")).Exists(), "Gantt dependency preview");
-  samples.Tap();
-  ui.Pump();
-  ui.Find(UiSelector::Text("Use case")).Tap();
-  ui.Pump();
+  choose(samples, "Use case");
   Check(ui.Find(UiSelector::Text("PlantUML source")).Exists(), "PlantUML source heading");
   ui.Find(UiSelector::Key("source-3")).Tap();
   ui.Pump();
@@ -2256,14 +2205,8 @@ void Preview() {
   Check(ui.Find(UiSelector::Key("diagram")).Exists(), "Explicit headerless PlantUML preview");
   ui.Find(UiSelector::Key("edit")).Tap();
   ui.Pump();
-  languages.Tap();
-  ui.Pump();
-  ui.Find(UiSelector::Text("Mermaid")).Tap();
-  ui.Pump();
-  samples.Tap();
-  ui.Pump();
-  ui.Find(UiSelector::Text("Flowchart")).Tap();
-  ui.Pump();
+  choose(languages, "Mermaid");
+  choose(samples, "Flowchart");
   const auto source = ui.Find(UiSelector::Key("source"));
   Check(source.Exists(), "Missing source panel");
   const auto grid = ui.Find(UiSelector::Key("grid"));
@@ -2271,9 +2214,9 @@ void Preview() {
   grid.Tap();
   Check(dotted != ui.CaptureSnapshot(), "Grid toggle");
   ui.Find(UiSelector::Key("source-2")).Tap();
-  ui.Pump();
+  ui.PumpAndSettle();
   ui.Find(UiSelector::Text("New order  ·  A")).Tap();
-  ui.Pump();
+  ui.PumpAndSettle();
   Check(ui.Find(UiSelector::Key("locate")).One().enabled, "Locate from ambiguous source line");
   const auto linked = ui.CaptureSnapshot();
   ui.Find(UiSelector::Key("related")).Tap();

@@ -32,7 +32,7 @@ TextStyle Label(float size, Color color, FontWeight weight = FontWeight::Medium)
 }
 
 ThemeDefinition PreviewTheme(bool dark) {
-  auto theme = dark ? FlatDarkThemeSpec() : FlatLightThemeSpec();
+  auto theme = dark ? HuxerDarkThemeSpec() : HuxerLightThemeSpec();
   auto& c = theme.colors;
   c.background = dark ? Color::Rgb(17, 19, 28) : Color::Rgb(244, 245, 250);
   c.surface = dark ? Color::Rgb(27, 30, 42) : Color::White();
@@ -43,15 +43,15 @@ ThemeDefinition PreviewTheme(bool dark) {
   c.primary_container = dark ? Color::Rgb(50, 46, 83) : Color::Rgb(239, 237, 255);
   c.secondary = dark ? Color::Rgb(104, 223, 194) : Color::Rgb(14, 128, 108);
 
-  auto definition = FlatThemeDefinition(theme);
+  auto definition = HuxerThemeDefinition(theme);
   auto icon = IconButtonStyle::Default();
-  icon.foreground = c.on_surface_variant;
+  icon.normal.foreground = c.on_surface_variant;
+  icon.normal.corner_radii = CornerRadii{8.F};
   icon.icon_size = 18.F;
-  icon.corner_radius = 8.F;
   definition.Set(icon);
 
   auto field = TextFieldStyle::Default();
-  field.show_label = false;
+  field.label_placement = TextFieldLabelPlacement::Hidden;
   field.text_style = {Font::Monospace(14.F), c.on_surface};
   field.selection = c.primary_container;
   field.caret = c.primary;
@@ -162,7 +162,7 @@ Task<std::shared_ptr<Prepared>> Prepare(DiagramLayout layout, std::size_t format
             .suggested_name = std::string("diagram.") + type.extension,
             .filter = {.name = "Diagram", .extensions = {type.extension}, .content_types = {type.mime}},
         };
-        if (co_await picker->SaveFileAsync(file->file, options)) toast.Show("Diagram exported");
+        if ((co_await picker->SaveFileAsync(file->file, options)).saved) toast.Show("Diagram exported");
         prepared = std::shared_ptr<Prepared>{};
       } catch (const std::exception& error) {
         toast.Show(std::string(error.what()));
@@ -744,7 +744,8 @@ DiagramLayoutMode EnhancedMode(const DiagramDocument& document) {
   }
 
   auto picker = UseEnvironment<SelectStyle>();
-  picker.background = picker.popup_background = c.surface;
+  picker.background = c.surface;
+  picker.popup_surface.background = c.surface;
   picker.foreground = c.on_surface;
   picker.indicator = c.on_surface_variant;
   picker.border = Border{c.outline};

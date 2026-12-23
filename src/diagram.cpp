@@ -229,7 +229,8 @@ View Interactive(View canvas, const Presentation& p, const State<Navigation>& na
       .With(TransformGesture{})
       .On<TransformEvents::Changed>([update](const TransformEvent& e) { update(e.scale, e.pan, e.centroid); })
       .On<ViewEvents::ScrollInput>([update](const ScrollInputEvent& e) {
-        return e.delta_y != 0 && update(std::exp(std::clamp(-e.delta_y * .0025F, -1.F, 1.F)), {}, {});
+        return e.phase != ScrollPhase::Cancel && e.delta_y != 0 &&
+               update(std::exp(std::clamp(-e.delta_y * .0025F, -1.F, 1.F)), {}, {});
       });
 }
 
