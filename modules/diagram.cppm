@@ -10,10 +10,12 @@ export namespace huxerui::diagram {
   using huxerui::diagram::DiagramAppearance;
   using huxerui::diagram::Diagram;
   using huxerui::diagram::DiagramCache;
+  using huxerui::diagram::DiagramController;
   using huxerui::diagram::DiagramDiagnostic;
   using huxerui::diagram::DiagramDiagnosticSeverity;
   using huxerui::diagram::DiagramDocument;
   using huxerui::diagram::DiagramElement;
+  using huxerui::diagram::DiagramElementKey;
   using huxerui::diagram::DiagramElementKind;
   using huxerui::diagram::DiagramErrorCode;
   using huxerui::diagram::DiagramErrorMode;
@@ -34,4 +36,5 @@ export namespace huxerui::diagram {
   using huxerui::diagram::ParsePlantUml;
   using huxerui::diagram::SupportsAppearance;
   using huxerui::diagram::SupportsLayoutMode;
+  using huxerui::diagram::UseDiagramController;
 }
