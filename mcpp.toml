@@ -16,7 +16,7 @@ namespace       = "huxerui::diagram"
 cpp_modules_gen = false
 
 [dependencies]
-huxerui.huxerui = "0.9.6"
+huxerui.huxerui = "0.9.7"
 
 [targets.huxerui_diagram]
 kind = "lib"
